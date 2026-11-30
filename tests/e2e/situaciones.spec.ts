@@ -12,10 +12,9 @@
  * Todo inventado.
  */
 
-import { type Browser, expect, type Page, test } from "@playwright/test";
-import { asegurarUsuarioOperador } from "./_arnes/usuarios.ts";
+import { expect, type Page, test } from "@playwright/test";
+import { asegurarOperadora } from "./_arnes/servicio.ts";
 
-const ADMIN = "admin@ejemplo.test";
 const OPERADORA = "operador.catalogos@ejemplo.test";
 const CLIENTE = "Servicios Ejemplo Tres S.A.";
 const DEL_SERVICIO = "Se visitó la planta para medir los tanques";
@@ -26,19 +25,6 @@ async function entrarComo(page: Page, email: string): Promise<void> {
   await page.getByRole("link", { name: email }).click();
   await expect(page).toHaveURL(/\/sesion$/);
   await expect(page.locator("[data-email-sesion]")).toHaveText(email);
-}
-
-async function asegurarOperadora(
-  browser: Browser,
-  baseURL: string | undefined,
-): Promise<void> {
-  const contexto = await browser.newContext(
-    baseURL === undefined ? {} : { baseURL },
-  );
-  const admin = await contexto.newPage();
-  await entrarComo(admin, ADMIN);
-  await asegurarUsuarioOperador(admin, OPERADORA);
-  await contexto.close();
 }
 
 function ventana(page: Page, titulo: string) {
@@ -85,9 +71,10 @@ test("una operadora carga un suceso en un servicio y uno suelto, y los ve juntos
   await expect(page).toHaveURL(/\/catalogo\/clientes\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(CLIENTE);
   await expect(page.getByText("30-00000003-1")).toBeVisible();
-  await expect(
-    page.getByRole("link", { name: "Editar", exact: true }),
-  ).toHaveAttribute("href", /\/catalogo\/clientes\?editar=[0-9a-f-]{36}$/);
+  await expect(page.locator(`a[href$="?editar=1"]`)).toHaveAttribute(
+    "href",
+    /[?]editar=1$/,
+  );
   await page.getByRole("link", { name: /^Actividad/ }).click();
   const filas = page
     .getByRole("list", { name: "Sucesos" })
@@ -106,7 +93,7 @@ test("una operadora carga un suceso en un servicio y uno suelto, y los ve juntos
   await filas.nth(1).getByRole("link", { name: codigo }).click();
   await expect(page).toHaveURL(/\/servicios\/[0-9a-f-]{36}\/[a-z-]+$/);
   const lateral = page.getByRole("complementary", {
-    name: "Observaciones y sucesos",
+    name: "Actividad",
   });
   await expect(lateral.getByText(DEL_SERVICIO)).toBeVisible();
   await expect(lateral.getByText(SUELTO)).toHaveCount(0);

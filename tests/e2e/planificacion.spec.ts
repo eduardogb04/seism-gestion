@@ -12,30 +12,16 @@
  * Usa `operador.catalogos@ejemplo.test`, como los otros catálogos. Todo inventado.
  */
 
-import { type Browser, expect, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import {
-  ADMIN,
+  asegurarOperadora,
   entrarComo,
   OPERADORA,
   servicioAdjudicado,
   ventana,
 } from "./_arnes/servicio.ts";
-import { asegurarUsuarioOperador } from "./_arnes/usuarios.ts";
 
 const TITULO = "Planificación de prueba — ejemplo";
-
-async function asegurarOperadora(
-  browser: Browser,
-  baseURL: string | undefined,
-): Promise<void> {
-  const contexto = await browser.newContext(
-    baseURL === undefined ? {} : { baseURL },
-  );
-  const admin = await contexto.newPage();
-  await entrarComo(admin, ADMIN);
-  await asegurarUsuarioOperador(admin, OPERADORA);
-  await contexto.close();
-}
 
 test.beforeEach(async ({ browser, baseURL }) => {
   await asegurarOperadora(browser, baseURL);

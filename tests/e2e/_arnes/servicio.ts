@@ -142,10 +142,16 @@ export async function agregarCamion(
 }
 
 /** Un contexto aparte donde la administradora da de alta a la operadora de los e2e, si falta. */
+let operadoraLista = false;
+
 export async function asegurarOperadora(
   browser: Browser,
   baseURL: string | undefined,
 ): Promise<void> {
+  // El worker es uno solo: una vez dada de alta, no hace falta volver a entrar.
+  if (operadoraLista) {
+    return;
+  }
   const contexto = await browser.newContext(
     baseURL === undefined ? {} : { baseURL },
   );
@@ -153,6 +159,7 @@ export async function asegurarOperadora(
   await entrarComo(admin, ADMIN);
   await asegurarUsuarioOperador(admin, OPERADORA);
   await contexto.close();
+  operadoraLista = true;
 }
 
 /** El código del servicio abierto (SRV-AAAA-NNN), del renglón de arriba del encabezado. */

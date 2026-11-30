@@ -17,10 +17,9 @@
  * Todo inventado.
  */
 
-import { type Browser, expect, type Page, test } from "@playwright/test";
-import { asegurarUsuarioOperador } from "./_arnes/usuarios.ts";
+import { expect, type Page, test } from "@playwright/test";
+import { asegurarOperadora } from "./_arnes/servicio.ts";
 
-const ADMIN = "admin@ejemplo.test";
 const OPERADORA = "operador.catalogos@ejemplo.test";
 
 async function entrarComo(page: Page, email: string): Promise<void> {
@@ -28,19 +27,6 @@ async function entrarComo(page: Page, email: string): Promise<void> {
   await page.getByRole("link", { name: email }).click();
   await expect(page).toHaveURL(/\/sesion$/);
   await expect(page.locator("[data-email-sesion]")).toHaveText(email);
-}
-
-async function asegurarOperadora(
-  browser: Browser,
-  baseURL: string | undefined,
-): Promise<void> {
-  const contexto = await browser.newContext(
-    baseURL === undefined ? {} : { baseURL },
-  );
-  const admin = await contexto.newPage();
-  await entrarComo(admin, ADMIN);
-  await asegurarUsuarioOperador(admin, OPERADORA);
-  await contexto.close();
 }
 
 function fila(page: Page, texto: string | RegExp) {
@@ -105,13 +91,14 @@ test("una operadora paga un egreso en dos partes y otro en dólares desde una cu
   await expect(fila(page, /Curso de capacitación/)).toContainText(
     /USD.?500,00/,
   );
-  // El otro Combustible (12/10) está sin pagar; el del 03/09 («Combustible», sin vencimiento) está pagado entero.
-  await expect(fila(page, /^Combustible Vehículos/)).toHaveCount(0);
+  // El Combustible sin pagar (sin vencimiento) se ve; el pagado entero, solo con la casilla.
+  const combustibles = fila(page, /^Combustible Vehículos/);
+  await expect(combustibles).toHaveCount(1);
   await page.getByRole("link", { name: "Ver también los pagados" }).click();
-  await expect(fila(page, /^Combustible Vehículos/)).toContainText(/ARS.?0,00/);
+  await expect(combustibles).toHaveCount(2);
   // Con la casilla, la fila saldada se ve pero no ofrece pagar; la que debe, sí.
   await expect(
-    fila(page, /^Combustible Vehículos/).getByRole("link", {
+    combustibles.filter({ hasText: /ARS.?0,00/ }).getByRole("link", {
       name: "Registrar pago",
     }),
   ).toHaveCount(0);

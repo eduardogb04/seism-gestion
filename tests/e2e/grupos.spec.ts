@@ -18,11 +18,10 @@
  * da de alta y lo revoca `usuarios.spec.ts`. Todo inventado.
  */
 
-import { type Browser, expect, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { confirmarBaja } from "./_arnes/baja.ts";
-import { asegurarUsuarioOperador } from "./_arnes/usuarios.ts";
+import { asegurarOperadora } from "./_arnes/servicio.ts";
 
-const ADMIN = "admin@ejemplo.test";
 const OPERADORA = "operador.catalogos@ejemplo.test";
 /** El listado, con o sin parámetros: nunca otra ruta. */
 const LISTADO = /\/catalogo\/grupos(\?.*)?$/;
@@ -37,19 +36,6 @@ async function entrarComo(page: Page, email: string): Promise<void> {
 }
 
 /** El administrador da de alta a la operadora, si todavía no existe. */
-async function asegurarOperadora(
-  browser: Browser,
-  baseURL: string | undefined,
-): Promise<void> {
-  const contexto = await browser.newContext(
-    baseURL === undefined ? {} : { baseURL },
-  );
-  const admin = await contexto.newPage();
-  await entrarComo(admin, ADMIN);
-  await asegurarUsuarioOperador(admin, OPERADORA);
-  await contexto.close();
-}
-
 function fila(page: Page, nombre: string) {
   return page.getByRole("row", { name: new RegExp(nombre) });
 }

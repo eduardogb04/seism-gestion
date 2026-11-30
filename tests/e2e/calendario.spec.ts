@@ -30,7 +30,7 @@ test("navega entre meses, filtra por tipo y abre una entrada", async ({
 
   await page.goto("/calendario?mes=2026-10&vista=agenda");
   await expect(
-    page.getByText("Octubre de 2026", { exact: true }),
+    page.getByText("octubre de 2026", { exact: true }),
   ).toBeVisible();
   const egreso = page.getByRole("link", { name: /Curso de capacitación/ });
   await expect(egreso).toContainText("USD");
@@ -42,7 +42,7 @@ test("navega entre meses, filtra por tipo y abre una entrada", async ({
   await page.getByRole("link", { name: "Mes siguiente" }).click();
   await expect(page).toHaveURL(/mes=2026-11/);
   await expect(
-    page.getByText("Noviembre de 2026", { exact: true }),
+    page.getByText("noviembre de 2026", { exact: true }),
   ).toBeVisible();
   await page.getByRole("link", { name: "Mes anterior" }).click();
   await expect(page).toHaveURL(/mes=2026-10/);

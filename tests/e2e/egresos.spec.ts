@@ -18,11 +18,10 @@
  */
 
 import { readFile } from "node:fs/promises";
-import { type Browser, expect, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { confirmarBaja } from "./_arnes/baja.ts";
-import { asegurarUsuarioOperador } from "./_arnes/usuarios.ts";
+import { asegurarOperadora } from "./_arnes/servicio.ts";
 
-const ADMIN = "admin@ejemplo.test";
 const OPERADORA = "operador.catalogos@ejemplo.test";
 
 async function entrarComo(page: Page, email: string): Promise<void> {
@@ -30,19 +29,6 @@ async function entrarComo(page: Page, email: string): Promise<void> {
   await page.getByRole("link", { name: email }).click();
   await expect(page).toHaveURL(/\/sesion$/);
   await expect(page.locator("[data-email-sesion]")).toHaveText(email);
-}
-
-async function asegurarOperadora(
-  browser: Browser,
-  baseURL: string | undefined,
-): Promise<void> {
-  const contexto = await browser.newContext(
-    baseURL === undefined ? {} : { baseURL },
-  );
-  const admin = await contexto.newPage();
-  await entrarComo(admin, ADMIN);
-  await asegurarUsuarioOperador(admin, OPERADORA);
-  await contexto.close();
 }
 
 function fila(page: Page, texto: string | RegExp) {

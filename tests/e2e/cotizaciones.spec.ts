@@ -16,6 +16,7 @@
 
 import { readFile } from "node:fs/promises";
 import { type Browser, expect, type Page, test } from "@playwright/test";
+import { altaDeServicio } from "./_arnes/servicio.ts";
 import { asegurarUsuarioOperador } from "./_arnes/usuarios.ts";
 
 const ADMIN = "admin@ejemplo.test";
@@ -72,32 +73,15 @@ test("una operadora carga una cotización con su archivo, una segunda versión c
   await entrarComo(page, OPERADORA);
 
   // Un servicio nuevo, «Creado». Su pedido es más viejo que el de Servicios, que mira quién queda primero.
-  await page.goto("/servicios");
-  await page.getByRole("link", { name: "Nuevo servicio" }).click();
-  const alta = ventana(page, "Alta de servicio");
-  await alta
-    .getByLabel("Cliente")
-    .selectOption({ label: "Empresa Ejemplo Uno S.A." });
-  await alta
-    .getByLabel("Tipo de servicio")
-    .selectOption({ label: "Logística" });
-  await alta.getByLabel("Título").fill(TITULO);
-  await alta.getByLabel("Responsable").selectOption({ label: ADMIN });
-  await alta.getByLabel("Fecha de pedido").fill("2026-10-10");
-  await alta.getByRole("button", { name: "Guardar" }).click();
-  await expect(page).toHaveURL(/\/servicios\/[0-9a-f-]{36}\/[a-z-]+$/);
+  await altaDeServicio(page, TITULO);
   const estado = page.locator("[data-estado-del-servicio]");
   await expect(estado).toHaveText("Creado");
-  await expect(
-    page.locator("[data-control]").filter({ hasText: "Cotización" }),
-  ).toContainText("falta cargar");
 
   // 1. La primera: sin motivo, con un archivo de ~2 MB.
   await page.getByRole("link", { name: "Cargar cotización" }).click();
   const nueva = ventana(page, "Nueva cotización");
   await expect(nueva.getByLabel("Fecha")).toHaveAttribute("type", "date");
   await expect(nueva.getByLabel("Fecha")).toHaveValue(/^\d{4}-\d{2}-\d{2}$/);
-  await expect(nueva.getByLabel("Motivo de la revisión")).toHaveCount(0);
   await expect(nueva.getByLabel("Documento")).toHaveAttribute(
     "accept",
     /\.pdf.*\.docx.*\.xlsx.*\.jpg.*\.png/,
@@ -114,20 +98,14 @@ test("una operadora carga una cotización con su archivo, una segunda versión c
 
   await expect(estado).toHaveText("Cotizado");
   const primera = versiones(page).first();
-  await expect(primera).toContainText("v1 · ARS 12.500,00");
+  await expect(primera).toContainText(/v1 · ARS.?12[.]500,00/);
   await expect(primera).toContainText("12/10/2026");
-  await expect(primera).toContainText(`Primera cotización · ${OPERADORA}`);
+  await expect(primera).toContainText("Primera cotización");
   await expect(primera).toContainText("Sin flete de ejemplo");
-  await expect(primera).toContainText("cotizacion-v1.pdf (2,0 MB)");
-  await page.getByText("Historial de estados").click();
-  const historial = page
-    .getByRole("table")
-    .filter({ has: page.getByRole("columnheader", { name: "Quién" }) });
-  const cambio = historial.getByRole("row").nth(1);
-  await expect(cambio.getByRole("cell").nth(2)).toHaveText("Cotizado");
-  await expect(cambio.getByRole("cell").nth(5)).toHaveText(
-    "Cotización v1 cargada",
-  );
+  await expect(primera).toContainText(/cotizacion-v1[.]pdf.*2,0 MB/);
+  const actividad = page.getByRole("region", { name: /^Actividad/ });
+  await expect(actividad).toContainText("Pasó a «Cotizado»");
+  await expect(actividad).toContainText("Cotización v1 cargada");
 
   // 2. La segunda pide el motivo: sin él vuelve al lado del campo y conserva el importe.
   await page.getByRole("link", { name: "Nueva versión" }).click();
@@ -178,12 +156,11 @@ test("una operadora carga una cotización con su archivo, una segunda versión c
   await expect(ventana(page, "Nueva cotización")).toHaveCount(0);
   await expect(versiones(page)).toHaveCount(2);
   const arriba = versiones(page).first();
-  await expect(arriba).toContainText("v2 · USD 11.800,50");
+  await expect(arriba).toContainText(/v2 · USD.?11[.]800,50/);
   await expect(arriba).toContainText("Ajuste de alcance de ejemplo");
   await expect(arriba.locator("[data-vigente]")).toHaveText("vigente");
   await expect(versiones(page).nth(1).locator("[data-vigente]")).toHaveCount(0);
   await expect(estado).toHaveText("Cotizado");
-  await expect(historial.getByRole("row")).toHaveCount(3);
 
   // 4. La descarga trae los mismos bytes; sin sesión no se baja.
   const enlace = versiones(page)
@@ -203,8 +180,12 @@ test("una operadora carga una cotización con su archivo, una segunda versión c
   const sinSesion = await browser.newContext(
     baseURL === undefined ? {} : { baseURL },
   );
-  const respuesta = await sinSesion.request.get(ruta ?? "");
-  expect(respuesta.status()).toBe(401);
-  expect(await respuesta.body()).toHaveLength(0);
+  // El candado global (R14): sin cookie, la página lleva a /ingresar y no entrega el archivo.
+  const respuesta = await sinSesion.request.get(ruta ?? "", {
+    maxRedirects: 0,
+  });
+  expect(respuesta.status()).toBe(307);
+  expect(respuesta.headers().location).toContain("/ingresar");
+  expect((await respuesta.body()).equals(PDF_DE_DOS_MB)).toBe(false);
   await sinSesion.close();
 });

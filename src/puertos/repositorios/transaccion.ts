@@ -12,6 +12,10 @@ import type { Secuencias } from "../secuencias.ts";
 import type { EntidadAbm, RepositorioAbm } from "./abm.ts";
 import type { RepositorioAjustesFacturacion } from "./ajustes-facturacion.ts";
 import type { RepositorioAmpliacionesOrdenCompra } from "./ampliaciones-de-oc.ts";
+import type {
+  RepositorioInspecciones,
+  RepositorioServiciosCamiones,
+} from "./camiones-del-cliente.ts";
 import type { RepositorioCobros } from "./cobros.ts";
 import type { RepositorioCotizaciones } from "./cotizaciones.ts";
 import type { RepositorioCuotas } from "./cuotas.ts";
@@ -63,6 +67,9 @@ export type RepositoriosEnTransaccion = {
   readonly recursos: RepositorioRecursos;
   /** Los vencimientos de un trabajo terminado (F4-02). */
   readonly vencimientos: RepositorioVencimientos;
+  /** Los camiones del cliente de un servicio y sus inspecciones (R11). */
+  readonly serviciosCamiones: RepositorioServiciosCamiones;
+  readonly inspecciones: RepositorioInspecciones;
   /** Las sumas del tablero: solo lectura (F2-10). */
   readonly tablero: RepositorioTablero;
 };

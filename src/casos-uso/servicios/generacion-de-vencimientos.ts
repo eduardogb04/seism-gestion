@@ -5,6 +5,7 @@
  * `vencimientos.ts` porque los llama `servicios.ts`, que ese archivo importa.
  */
 
+import { TIPOS_DE_INSPECCION } from "../../dominio/camiones/relojes.ts";
 import type { Actor } from "../../dominio/compartido/actor.ts";
 import {
   crearAuditable,
@@ -23,6 +24,43 @@ import type { GeneradorId } from "../../puertos/generador-id.ts";
 import type { Servicio } from "../../puertos/repositorios/servicios.ts";
 import type { RepositoriosEnTransaccion } from "../../puertos/repositorios/transaccion.ts";
 import { aFechaHora } from "../compartido/movimientos.ts";
+
+/**
+ * Al finalizar el servicio: una inspección por cada tipo tildado de cada camión
+ * del servicio, con la fecha del día de finalización. Quien llama ya tomó la
+ * fila del servicio.
+ */
+export async function registrarInspeccionesAlFinalizar(
+  actor: Actor,
+  repos: RepositoriosEnTransaccion,
+  reloj: Reloj,
+  generadorId: GeneradorId,
+  servicioId: string,
+): Promise<void> {
+  const hoy = formatearISO(reloj.ahora()).slice(0, 10);
+  for (const { valor } of await repos.serviciosCamiones.listarDe(servicioId)) {
+    for (const tipo of TIPOS_DE_INSPECCION) {
+      if (valor.inspecciones.includes(tipo)) {
+        await repos.inspecciones.crear(
+          actor,
+          crearAuditable(
+            {
+              id: identificadorDesde<string>(generadorId.generar()),
+              camionId: valor.camionId,
+              tipo,
+              fecha: hoy,
+              servicioId,
+              resultado: "aprobado",
+              observaciones: null,
+            },
+            actor,
+            reloj,
+          ),
+        );
+      }
+    }
+  }
+}
 
 /**
  * Los vencimientos de `servicio`, recién finalizado, calculados al día del
@@ -45,11 +83,14 @@ export async function generarVencimientos(
       servicioId: servicio.id,
     });
   }
-  const idsDeCamiones = (await repos.recursos.listarDe(servicio.id)).flatMap(
-    ({ valor }) => (valor.camionId === null ? [] : [valor.camionId]),
-  );
-  const camiones = (await repos.abm("Camion").buscarPorIds(idsDeCamiones)).map(
-    ({ valor }) => valor,
+  // Con camiones del cliente (R11) los relojes de sus inspecciones reemplazan el vencimiento de trabajo
+  // por camión: no se duplican avisos. Los de sitio o de servicio siguen igual.
+  await registrarInspeccionesAlFinalizar(
+    actor,
+    repos,
+    reloj,
+    generadorId,
+    servicio.id,
   );
   const idsDeSitios = await repos.servicios.sitiosDe(servicio.id);
   const sitios = (await repos.abm("Sitio").buscarPorIds(idsDeSitios)).map(
@@ -59,9 +100,7 @@ export async function generarVencimientos(
   const finalizacion = aFechaHora(formatearISO(reloj.ahora()).slice(0, 10));
   const objetivos = objetivosDeVencimiento(
     servicio.titulo,
-    idsDeCamiones.flatMap(
-      (id) => camiones.find((camion) => camion.id === id) ?? [],
-    ),
+    [],
     idsDeSitios.flatMap((id) => sitios.find((sitio) => sitio.id === id) ?? []),
   );
   for (const objetivo of objetivos) {

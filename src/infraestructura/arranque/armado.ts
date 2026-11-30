@@ -30,6 +30,10 @@ import {
   crearCasosUsoCalendario,
 } from "../../casos-uso/calendario/calendario.ts";
 import {
+  type CasosUsoInspecciones,
+  crearCasosUsoInspecciones,
+} from "../../casos-uso/camiones/inspecciones.ts";
+import {
   type CasosUsoDocumentos,
   crearCasosUsoDocumentos,
 } from "../../casos-uso/documentos/documentos.ts";
@@ -46,6 +50,10 @@ import {
   type CasosUsoAjustesDeFacturacion,
   crearCasosUsoAjustesDeFacturacion,
 } from "../../casos-uso/servicios/ajustes-facturacion.ts";
+import {
+  type CasosUsoCamionesDelServicio,
+  crearCasosUsoCamionesDelServicio,
+} from "../../casos-uso/servicios/camiones-del-servicio.ts";
 import {
   type CasosUsoCobros,
   crearCasosUsoCobros,
@@ -148,6 +156,10 @@ export type Armado = {
   readonly facturacion: CasosUsoFacturacion;
   /** El responsable, la fecha estimada, los hitos y los recursos de un servicio (F3-02). */
   readonly planificacion: CasosUsoPlanificacion;
+  /** Los camiones del cliente de un servicio y qué inspecciones se les hacen (R11). */
+  readonly camionesDelServicio: CasosUsoCamionesDelServicio;
+  /** Las inspecciones de un camión y sus relojes (R11). */
+  readonly inspecciones: CasosUsoInspecciones;
   /** Los vencimientos de un servicio terminado (F4-02). */
   readonly vencimientos: CasosUsoVencimientos;
   /** Lo que vence o empieza en un mes (F4-04). */
@@ -261,6 +273,17 @@ function armar(): Armado {
       transaccional,
       reloj,
       generadorId,
+    }),
+    camionesDelServicio: crearCasosUsoCamionesDelServicio({
+      transaccional,
+      reloj,
+      generadorId,
+    }),
+    inspecciones: crearCasosUsoInspecciones({
+      transaccional,
+      reloj,
+      generadorId,
+      configuracion: crearLectorConfiguracion(prisma),
     }),
     vencimientos: crearCasosUsoVencimientos({
       transaccional,

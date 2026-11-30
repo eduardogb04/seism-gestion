@@ -94,6 +94,7 @@ const CARGAS = [
   "cobro",
   "suceso",
   "planificacion",
+  "camiones",
   "tildarHito",
   "modalidad",
   "cuota",
@@ -130,6 +131,8 @@ export const ETAPAS_DE_CARGA: Readonly<
   // Las salidas del recorrido (perdido, sin respuesta, cancelado) y «Cerrado» se miran (F5-01).
   suceso: ["creado", "cotizado", "adjudicado", "en_ejecucion", "finalizado"],
   planificacion: ["adjudicado", "en_ejecucion"],
+  // Los camiones del cliente y qué inspecciones se les hacen (R11): hasta finalizar el servicio.
+  camiones: ["cotizado", "adjudicado", "en_ejecucion"],
   tildarHito: ["en_ejecucion"],
   // La modalidad de facturación se elige y se cambia solo en «Adjudicado» (F6-02): en «En ejecución» ya está fija.
   modalidad: ["adjudicado"],

@@ -1,6 +1,6 @@
 /**
  * Los recursos de un servicio (F3-02, F6-02), agrupados en *Humanos* (las
- * personas) y *Materiales* (camiones, equipos y materiales). Recibe los datos y
+ * personas) y *Materiales* (equipos y materiales). Recibe los datos y
  * las acciones por props, para que el panel de cada etapa la ponga. Se cargan
  * (con «+ Agregar recurso» en línea, al final) y se quitan en
  * «Adjudicado» y en «En ejecución» (`?recurso=1` sigue abriendo la ventana, sin enlazarse); en las demás etapas se ven y nada más.
@@ -94,10 +94,6 @@ export async function RecursosAgrupados({
   readonly parametros: Readonly<Record<string, string | string[] | undefined>>;
 }) {
   const puedeCargar = puedeEscribir && planificable;
-  const camiones = puedeCargar
-    ? ((await armado().planificacion.formularioDeRecurso()).elegibles
-        .camionId ?? [])
-    : [];
   // Los mismos campos sirven para agregar y para editar en el lugar.
   const camposEnLinea: readonly CampoEnLinea[] = [
     {
@@ -108,18 +104,9 @@ export async function RecursosAgrupados({
       ancho: 7,
       opciones: [
         { valor: "persona", texto: "Persona" },
-        { valor: "camion", texto: "Camión" },
         { valor: "equipo", texto: "Equipo" },
         { valor: "material", texto: "Material" },
       ],
-    },
-    {
-      nombre: "camionId",
-      etiqueta: "Camión",
-      tipo: "opcion",
-      requerido: true,
-      soloSi: { campo: "tipo", valor: "camion" },
-      opciones: camiones,
     },
     {
       nombre: "descripcion",

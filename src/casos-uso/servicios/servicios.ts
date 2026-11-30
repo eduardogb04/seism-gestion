@@ -47,7 +47,10 @@ import {
   PREFIJO_DE_CODIGO,
   transicionesManualesDesde,
 } from "../../dominio/servicios/estados.ts";
-import { recursoDeLinea } from "../../dominio/servicios/recurso-de-plantilla.ts";
+import {
+  recursoDeLinea,
+  TIPOS_DE_RECURSO_DE_PLANTILLA,
+} from "../../dominio/servicios/recurso-de-plantilla.ts";
 import type { GeneradorId } from "../../puertos/generador-id.ts";
 import {
   type DatosServicio,
@@ -351,7 +354,13 @@ export async function agregarRecursosDeLineas(
 ): Promise<void> {
   for (const linea of lineas) {
     const recurso = recursoDeLinea(linea);
-    if (recurso === null) {
+    // Una línea de camión (de antes de R11) se ignora: los camiones son del cliente.
+    if (
+      recurso === null ||
+      !(TIPOS_DE_RECURSO_DE_PLANTILLA as readonly string[]).includes(
+        recurso.tipo,
+      )
+    ) {
       continue;
     }
     await repos.recursos.crear(

@@ -10,6 +10,10 @@ import { repositorioAbmPrisma } from "./abm/tablas.ts";
 import { crearRepositorioAjustesFacturacionPrisma } from "./ajustes-facturacion.ts";
 import { crearRepositorioAmpliacionesOrdenCompraPrisma } from "./ampliaciones-de-oc.ts";
 import { crearAuditoriaPrisma } from "./auditoria.ts";
+import {
+  crearRepositorioInspeccionesPrisma,
+  crearRepositorioServiciosCamionesPrisma,
+} from "./camiones-del-cliente.ts";
 import { crearRepositorioCobrosPrisma } from "./cobros.ts";
 import { crearRepositorioCotizacionesPrisma } from "./cotizaciones.ts";
 import { crearRepositorioCuotasPrisma } from "./cuotas.ts";
@@ -57,6 +61,8 @@ export function crearTransaccionalPrisma(prisma: PrismaClient): Transaccional {
           hitos: crearRepositorioHitosPrisma(tx),
           recursos: crearRepositorioRecursosPrisma(tx),
           vencimientos: crearRepositorioVencimientosPrisma(tx),
+          serviciosCamiones: crearRepositorioServiciosCamionesPrisma(tx),
+          inspecciones: crearRepositorioInspeccionesPrisma(tx),
           tablero: crearRepositorioTableroPrisma(tx),
         }),
       );

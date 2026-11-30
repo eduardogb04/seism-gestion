@@ -186,56 +186,32 @@ const VALIDACION_DE_HITO = z.object({ texto: obligatorio("el hito", 200) });
 
 const TIPOS_DE_RECURSO: readonly OpcionAbm[] = [
   { valor: "persona", etiqueta: "Persona" },
-  { valor: "camion", etiqueta: "Camión" },
   { valor: "equipo", etiqueta: "Equipo" },
   { valor: "material", etiqueta: "Material" },
 ];
 
 const CAMPOS_DE_RECURSO: CamposAbm = [
   ["tipo", { tipo: "opcion", etiqueta: "Tipo", opciones: TIPOS_DE_RECURSO }],
-  [
-    "camionId",
-    {
-      tipo: "relacion",
-      etiqueta: "Camión",
-      entidad: "Camion",
-      mostrar: "patenteTractor",
-    },
-  ],
   ["descripcion", { tipo: "texto", etiqueta: "Descripción", opcional: true }],
   ["cantidad", { tipo: "texto", etiqueta: "Cantidad", opcional: true }],
   ["desde", { tipo: "fecha", etiqueta: "Desde", opcional: true }],
   ["hasta", { tipo: "fecha", etiqueta: "Hasta", opcional: true }],
 ];
 
-const VALIDACION_DE_RECURSO: z.ZodType<Omit<DatosRecurso, "servicioId">> = z
+// Los camiones no son recursos: son del cliente y van aparte (`camiones-del-servicio.ts`, R11).
+const VALIDACION_DE_RECURSO: z.ZodType<
+  Omit<DatosRecurso, "servicioId" | "camionId">
+> = z
   .object({
-    tipo: z.string(),
-    camionId: z.string().nullable(),
+    tipo: z.enum(["persona", "equipo", "material"], "Elegí el tipo."),
     descripcion: opcional(200),
     cantidad: opcional(100),
     desde: z.string().nullable(),
     hasta: z.string().nullable(),
   })
   .superRefine((recurso, contexto) => {
-    const esCamion = recurso.tipo === "camion";
     const errores = [
-      [esCamion && recurso.camionId === null, "camionId", "Elegí el camión."],
-      [
-        !esCamion && recurso.camionId !== null,
-        "camionId",
-        "Solo un camión lleva camión: elegí «Ninguno».",
-      ],
-      [
-        !esCamion && recurso.descripcion === null,
-        "descripcion",
-        "Escribí la descripción.",
-      ],
-      [
-        esCamion && recurso.descripcion !== null,
-        "descripcion",
-        "Un camión no lleva descripción: dejala vacía.",
-      ],
+      [recurso.descripcion === null, "descripcion", "Escribí la descripción."],
       [
         recurso.tipo !== "material" && recurso.cantidad !== null,
         "cantidad",
@@ -390,17 +366,6 @@ export function crearCasosUsoPlanificacion({
         const planificable = admiteCarga(estado, "planificacion");
         const quien = await nombresDeActores(repos);
         const recursos = await repos.recursos.listarDe(servicioId);
-        const camiones = new Map<string, string>(
-          (
-            await repos
-              .abm("Camion")
-              .buscarPorIds(
-                recursos.flatMap(({ valor: r }) =>
-                  r.camionId === null ? [] : [r.camionId],
-                ),
-              )
-          ).map(({ valor: camion }) => [camion.id, camion.patenteTractor]),
-        );
         return {
           hitos: (await repos.hitos.listarDe(servicioId)).map(
             ({ valor: hito }) => ({
@@ -420,17 +385,13 @@ export function crearCasosUsoPlanificacion({
             tipo:
               TIPOS_DE_RECURSO.find(({ valor: t }) => t === recurso.tipo)
                 ?.etiqueta ?? recurso.tipo,
-            detalle:
-              (recurso.camionId === null
-                ? recurso.descripcion
-                : camiones.get(recurso.camionId)) ?? "",
+            detalle: recurso.descripcion ?? "",
             grupo: recurso.tipo === "persona" ? "humanos" : "materiales",
             cantidad: recurso.cantidad ?? "",
             desde: aTexto(recurso.desde),
             hasta: aTexto(recurso.hasta),
             escrito: {
               tipo: recurso.tipo,
-              camionId: recurso.camionId ?? "",
               descripcion: recurso.descripcion ?? "",
               cantidad: recurso.cantidad ?? "",
               desde: recurso.desde ?? "",
@@ -630,7 +591,7 @@ export function crearCasosUsoPlanificacion({
         await repos.recursos.crear(
           actor,
           crearAuditable(
-            { ...validado.datos, servicioId, id: nuevoId() },
+            { ...validado.datos, camionId: null, servicioId, id: nuevoId() },
             actor,
             reloj,
           ),

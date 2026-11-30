@@ -56,6 +56,10 @@ const NO_ESCRIBEN: Readonly<Record<string, string>> = {
     "fábrica (F6-03): arma los casos de uso de las notas de crédito y de débito y la factura adicional, no escribe nada",
   crearCasosUsoAjustesDeFacturacion:
     "fábrica (R5): arma los casos de uso de los ajustes de facturación propuestos con sus dependencias, no escribe nada",
+  crearCasosUsoCamionesDelServicio:
+    "fábrica (R11): arma los casos de uso de los camiones del cliente de un servicio con sus dependencias, no escribe nada",
+  crearCasosUsoInspecciones:
+    "fábrica (R11): arma los casos de uso de las inspecciones de camiones con sus dependencias, no escribe nada",
   crearCasosUsoCobros:
     "fábrica (F2-07): arma los casos de uso de cobros con sus dependencias, no escribe nada",
   crearCasosUsoSucesos:

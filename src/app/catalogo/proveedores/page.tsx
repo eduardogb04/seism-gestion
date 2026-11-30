@@ -1,5 +1,5 @@
 import { PROVEEDORES } from "../../../casos-uso/abm/proveedores.ts";
-import { formatearCuit } from "../../../dominio/compartido/cuit.ts";
+import { formatearCuit } from "../../../casos-uso/compartido/para-pantallas.ts";
 import { armado } from "../../../infraestructura/arranque/armado.ts";
 import { Boton } from "../../_ui/boton.tsx";
 import { sesionExigida } from "../../(auth)/sesion-actual.ts";

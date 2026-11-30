@@ -6,7 +6,7 @@
 
 import { Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { CLIENTES } from "../../../casos-uso/abm/clientes.ts";
-import { formatearCuit } from "../../../dominio/compartido/cuit.ts";
+import { formatearCuit } from "../../../casos-uso/compartido/para-pantallas.ts";
 import { armado } from "../../../infraestructura/arranque/armado.ts";
 import {
   FilaDeFiltros,

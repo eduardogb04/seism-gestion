@@ -9,7 +9,7 @@ import {
   crearImporte,
   formatearImporte,
   type Moneda,
-} from "../../../dominio/compartido/importe.ts";
+} from "../../../casos-uso/compartido/para-pantallas.ts";
 import type { EstadoServicio } from "../../../dominio/servicios/estados.ts";
 import { armado } from "../../../infraestructura/arranque/armado.ts";
 import { listadoDeServicios } from "../../../server/servicios.ts";

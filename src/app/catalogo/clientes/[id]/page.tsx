@@ -10,13 +10,15 @@ import { Building2, HandCoins, History, MoreHorizontal } from "lucide-react";
 import type { ReactNode } from "react";
 import { CAMIONES } from "../../../../casos-uso/abm/camiones.ts";
 import { CLIENTES } from "../../../../casos-uso/abm/clientes.ts";
+import {
+  formatearCuit,
+  TIPOS_QUE_RESTAN,
+} from "../../../../casos-uso/compartido/para-pantallas.ts";
 import { ROLES_QUE_ESCRIBEN_SERVICIOS } from "../../../../casos-uso/servicios/servicios.ts";
 import {
   codigoDeError,
   pantallaDeCodigo,
 } from "../../../../casos-uso/sesion/errores.ts";
-import { formatearCuit } from "../../../../dominio/compartido/cuit.ts";
-import { TIPOS_QUE_RESTAN } from "../../../../dominio/servicios/comprobante.ts";
 import { armado } from "../../../../infraestructura/arranque/armado.ts";
 import { listadoDeServicios } from "../../../../server/servicios.ts";
 import { diasHasta, fechaCorta, hoyISO } from "../../../_inicio/formato.ts";

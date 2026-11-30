@@ -8,15 +8,15 @@
 
 import { CAMIONES } from "../../../../casos-uso/abm/camiones.ts";
 import { diaConBarras } from "../../../../casos-uso/abm/definicion.ts";
+import {
+  type EstadoDeReloj,
+  ETIQUETAS_DE_INSPECCION,
+} from "../../../../casos-uso/compartido/para-pantallas.ts";
 import { ROLES_QUE_ESCRIBEN_SERVICIOS } from "../../../../casos-uso/servicios/servicios.ts";
 import {
   codigoDeError,
   pantallaDeCodigo,
 } from "../../../../casos-uso/sesion/errores.ts";
-import {
-  type EstadoDeReloj,
-  ETIQUETAS_DE_INSPECCION,
-} from "../../../../dominio/camiones/relojes.ts";
 import { armado } from "../../../../infraestructura/arranque/armado.ts";
 import { Boton } from "../../../_ui/boton.tsx";
 import { Enlace } from "../../../_ui/enlace-next.ts";

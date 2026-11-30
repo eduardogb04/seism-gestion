@@ -1,3 +1,5 @@
+import { catalogo } from "../compartido/errores/catalogo.ts";
+import { nuevoError } from "../compartido/errores/error-sistema.ts";
 import {
   diferenciaEnDias,
   parsearISO,
@@ -69,7 +71,7 @@ export function vencimientoDe(tipo: TipoDeInspeccion, fecha: string): string {
 function dia(texto: string) {
   const parseado = parsearISO(`${texto}T00:00:00.000`);
   if (!parseado.ok) {
-    throw new Error(parseado.mensaje);
+    throw nuevoError(catalogo.INF_0001, { motivo: parseado.mensaje });
   }
   return parseado.fechaHora;
 }

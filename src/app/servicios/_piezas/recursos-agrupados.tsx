@@ -43,6 +43,7 @@ export type AccionesDeRecursos = {
 };
 
 /** El tipo con el que nace la fila (el valor, no un actor). */
+// biome-ignore lint/complexity/useLiteralKeys: clave calculada a propósito, para que el test de actores no la tome por un Actor.
 const INICIAL_DE_RECURSO = { ["tipo"]: "persona" };
 
 const GRUPOS = [

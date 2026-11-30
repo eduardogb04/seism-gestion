@@ -6,7 +6,7 @@
 
 import { ChevronLeft, ChevronRight, Users } from "lucide-react";
 import { connection } from "next/server.js";
-import { nombreDelPeriodo } from "../../dominio/gastos-recurrentes/periodos.ts";
+import { nombreDelPeriodo } from "../../casos-uso/compartido/para-pantallas.ts";
 import type { TipoDeLiquidacion } from "../../dominio/sueldos/egresos.ts";
 import { leerLiquidacion } from "../../server/sueldos.ts";
 import { hoyISO } from "../_inicio/formato.ts";

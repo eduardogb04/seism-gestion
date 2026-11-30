@@ -2,7 +2,7 @@
 
 import type { EntradaDelCalendario } from "../../casos-uso/calendario/calendario.ts";
 import { aFechaHora } from "../../casos-uso/compartido/movimientos.ts";
-import { diferenciaEnDias } from "../../dominio/compartido/reloj.ts";
+import { diferenciaEnDias } from "../../casos-uso/compartido/para-pantallas.ts";
 import { Importe, TituloDeBloque } from "../_plata/piezas.tsx";
 import { cn } from "../_ui/cn.ts";
 import { Enlace } from "../_ui/enlace-next.ts";

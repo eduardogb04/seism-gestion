@@ -7,7 +7,6 @@
  */
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { fechaHoraLocalDe } from "../../adaptadores/reloj/sistema.ts";
 import { EGRESOS } from "../../casos-uso/abm/egresos.ts";
 import {
   type EntradaDelCalendario,
@@ -16,9 +15,10 @@ import {
   type TipoDeEntrada,
   VE_TODO,
 } from "../../casos-uso/calendario/calendario.ts";
+import { formatearISO } from "../../casos-uso/compartido/para-pantallas.ts";
 import { ROLES_QUE_ESCRIBEN_SERVICIOS } from "../../casos-uso/servicios/servicios.ts";
-import { formatearISO } from "../../dominio/compartido/reloj.ts";
 import { armado } from "../../infraestructura/arranque/armado.ts";
+import { relojDelSistema } from "../../infraestructura/arranque/reloj.ts";
 import { FilaDeFiltros, FiltroEnlace, Vacio } from "../_plata/piezas.tsx";
 import { cn } from "../_ui/cn.ts";
 import { Enlace } from "../_ui/enlace-next.ts";
@@ -55,7 +55,7 @@ export default async function Calendario({ searchParams }: Props) {
   const { mes, tipos, entradas, semanas } = await calendario.mes(parametros);
   const { email, rol } = sesion.usuario;
   const puedeRenovar = ROLES_QUE_ESCRIBEN_SERVICIOS.includes(rol);
-  const hoy = formatearISO(fechaHoraLocalDe(new Date())).slice(0, 10);
+  const hoy = formatearISO(relojDelSistema.ahora()).slice(0, 10);
   const vistaPedida = texto(parametros.vista);
   const vista: Vista | null =
     vistaPedida === "mes" || vistaPedida === "agenda" ? vistaPedida : null;

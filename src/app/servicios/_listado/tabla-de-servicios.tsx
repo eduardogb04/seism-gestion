@@ -4,7 +4,7 @@
  */
 
 import { ChevronLeft, ChevronRight, SearchX } from "lucide-react";
-import { ESTADOS_SERVICIO } from "../../../dominio/servicios/estados.ts";
+import { ESTADOS_SERVICIO } from "../../../casos-uso/compartido/para-pantallas.ts";
 import type { ServicioDelListado } from "../../../server/servicios.ts";
 import { cn } from "../../_ui/cn.ts";
 import { Enlace } from "../../_ui/enlace-next.ts";

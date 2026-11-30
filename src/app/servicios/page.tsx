@@ -11,8 +11,8 @@ import {
   MARCADA,
   valoresDeAlta,
 } from "../../casos-uso/abm/definicion.ts";
+import { ESTADOS_SERVICIO } from "../../casos-uso/compartido/para-pantallas.ts";
 import { ROLES_QUE_ESCRIBEN_SERVICIOS } from "../../casos-uso/servicios/servicios.ts";
-import { ESTADOS_SERVICIO } from "../../dominio/servicios/estados.ts";
 import { armado } from "../../infraestructura/arranque/armado.ts";
 import {
   esEstado,

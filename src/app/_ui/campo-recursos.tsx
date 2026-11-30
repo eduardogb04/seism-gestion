@@ -5,7 +5,7 @@ import {
   lineaDeRecurso,
   recursoDeLinea,
   TIPOS_DE_RECURSO_DE_PLANTILLA,
-} from "../../dominio/servicios/recurso-de-plantilla.ts";
+} from "../../casos-uso/compartido/para-pantallas.ts";
 import { Boton } from "./boton.tsx";
 import { controlDe } from "./campo-lista.tsx";
 import { CLASES_DE_CONTROL, ErrorDeCampo } from "./campo-texto.tsx";

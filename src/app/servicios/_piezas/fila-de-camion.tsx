@@ -14,7 +14,7 @@ import {
   ETIQUETAS_DE_INSPECCION,
   TIPOS_DE_INSPECCION,
   type TipoDeInspeccion,
-} from "../../../dominio/camiones/relojes.ts";
+} from "../../../casos-uso/compartido/para-pantallas.ts";
 import { Confirmar } from "../[id]/_molde/confirmar.tsx";
 
 const CHIP =

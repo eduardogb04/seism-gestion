@@ -91,7 +91,9 @@ export async function cuentasDeAjustes(
   const ordenId = orden?.valor.id ?? null;
   const base = orden?.valor.importe ?? cotizacion?.valor.importe;
   if (base === undefined) {
-    throw new Error("cuentasDeAjustes: sin orden ni cotización");
+    throw nuevoError(catalogo.INF_0001, {
+      motivo: "cuentasDeAjustes: sin orden ni cotización",
+    });
   }
   const moneda = base.moneda;
   const ampliaciones =

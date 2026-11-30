@@ -17,6 +17,7 @@ import {
   TrendingUp,
   Truck,
   UserCog,
+  Users,
   Wallet,
   Wrench,
 } from "lucide-react";
@@ -72,6 +73,12 @@ export const GRUPOS: readonly Grupo[] = [
       { texto: "Egresos", ruta: "/egresos", Icono: Receipt, atajo: "e" },
       { texto: "Por pagar", ruta: "/egresos/pagos", Icono: Wallet },
       { texto: "Proveedores", ruta: "/catalogo/proveedores", Icono: Store },
+      {
+        texto: "Sueldos",
+        ruta: "/sueldos",
+        Icono: Users,
+        soloAdministrador: true,
+      },
     ],
   },
   {

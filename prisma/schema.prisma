@@ -517,6 +517,8 @@ model Egreso {
   eliminadoEn       DateTime?   @map("eliminado_en") @db.Timestamptz(3)
   eliminadoPor      Json?       @map("eliminado_por") @db.JsonB
   pagos             Pago[]
+  liquidacionesSueldos Liquidacion[] @relation("egresoSueldos")
+  liquidacionesCargas  Liquidacion[] @relation("egresoCargas")
 
   @@map("egresos")
 }
@@ -1105,4 +1107,63 @@ model Cobro {
   @@index([cuentaId])
   @@index([ordenPagoDocumentoId])
   @@map("cobros")
+}
+
+// Sueldos (R13): el padrón de personal y lo que liquida el contador, mes a mes. Solo administradores.
+// Índices únicos parciales (`personal_cuil_unico`, `liquidaciones_periodo_tipo_unico`) solo en la migración.
+model Personal {
+  id             String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  nombre         String
+  cuil           String?
+  puesto         String?
+  fechaIngreso   DateTime?         @map("fecha_ingreso") @db.Date
+  modalidad      String
+  activo         Boolean
+  observaciones  String?
+  creadoEn       DateTime          @map("creado_en") @db.Timestamptz(3)
+  creadoPor      Json              @map("creado_por") @db.JsonB
+  actualizadoEn  DateTime          @map("actualizado_en") @db.Timestamptz(3)
+  actualizadoPor Json              @map("actualizado_por") @db.JsonB
+  eliminadoEn    DateTime?         @map("eliminado_en") @db.Timestamptz(3)
+  eliminadoPor   Json?             @map("eliminado_por") @db.JsonB
+  items          LiquidacionItem[]
+
+  @@map("personal")
+}
+
+model Liquidacion {
+  id                String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  periodo           String
+  tipo              String
+  cargasCentavos    BigInt?           @map("cargas_centavos")
+  vencimientoCargas DateTime?         @map("vencimiento_cargas") @db.Date
+  fechaPago         DateTime?         @map("fecha_pago") @db.Date
+  estado            String
+  egresoSueldosId   String?           @map("egreso_sueldos_id") @db.Uuid
+  egresoSueldos     Egreso?           @relation("egresoSueldos", fields: [egresoSueldosId], references: [id], onDelete: Restrict)
+  egresoCargasId    String?           @map("egreso_cargas_id") @db.Uuid
+  egresoCargas      Egreso?           @relation("egresoCargas", fields: [egresoCargasId], references: [id], onDelete: Restrict)
+  observaciones     String?
+  creadoEn          DateTime          @map("creado_en") @db.Timestamptz(3)
+  creadoPor         Json              @map("creado_por") @db.JsonB
+  actualizadoEn     DateTime          @map("actualizado_en") @db.Timestamptz(3)
+  actualizadoPor    Json              @map("actualizado_por") @db.JsonB
+  eliminadoEn       DateTime?         @map("eliminado_en") @db.Timestamptz(3)
+  eliminadoPor      Json?             @map("eliminado_por") @db.JsonB
+  items             LiquidacionItem[]
+
+  @@map("liquidaciones")
+}
+
+model LiquidacionItem {
+  id            String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  liquidacionId String      @map("liquidacion_id") @db.Uuid
+  liquidacion   Liquidacion @relation(fields: [liquidacionId], references: [id], onDelete: Cascade)
+  personalId    String      @map("personal_id") @db.Uuid
+  personal      Personal    @relation(fields: [personalId], references: [id], onDelete: Restrict)
+  netoCentavos  BigInt      @map("neto_centavos")
+  observaciones String?
+
+  @@unique([liquidacionId, personalId])
+  @@map("liquidaciones_items")
 }

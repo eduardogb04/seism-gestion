@@ -3,7 +3,8 @@
  * servicio de ejemplo hasta la etapa que haga falta, con la pantalla de hoy.
  */
 
-import { expect, type Page } from "@playwright/test";
+import { type Browser, expect, type Page } from "@playwright/test";
+import { asegurarUsuarioOperador } from "./usuarios.ts";
 
 export const ADMIN = "admin@ejemplo.test";
 export const OPERADORA = "operador.catalogos@ejemplo.test";
@@ -23,7 +24,17 @@ export function ventana(page: Page, titulo: string | RegExp) {
 export async function altaDeServicio(
   page: Page,
   titulo: string,
-  { fechaPedido = "2026-10-10", sinFactura = false } = {},
+  {
+    fechaPedido = "2026-10-10",
+    sinFactura = false,
+    tipo = "Logística",
+    recurrente,
+  }: {
+    fechaPedido?: string;
+    sinFactura?: boolean;
+    tipo?: string;
+    recurrente?: { desde: string; hasta: string };
+  } = {},
 ): Promise<void> {
   await page.goto("/servicios");
   await page.getByRole("link", { name: "Nuevo servicio" }).click();
@@ -33,8 +44,13 @@ export async function altaDeServicio(
     .selectOption({ label: "Empresa Ejemplo Uno S.A." });
   await alta
     .getByLabel("Tipo de servicio")
-    .selectOption({ label: "Logística" });
+    .selectOption({ label: tipo });
   await alta.getByLabel("Título").fill(titulo);
+  if (recurrente !== undefined) {
+    await alta.getByLabel("Contratación").selectOption("recurrente");
+    await alta.getByLabel("Vigencia desde").fill(recurrente.desde);
+    await alta.getByLabel("Vigencia hasta").fill(recurrente.hasta);
+  }
   await alta.getByLabel("Responsable").selectOption({ label: ADMIN });
   await alta.getByLabel("Fecha de pedido").fill(fechaPedido);
   if (sinFactura) {
@@ -88,8 +104,58 @@ export async function servicioAdjudicado(
   page: Page,
   titulo: string,
   numeroDeOrden: string,
+  opciones: Parameters<typeof altaDeServicio>[2] = {},
 ): Promise<void> {
-  await altaDeServicio(page, titulo);
+  await altaDeServicio(page, titulo, opciones);
   await cargarCotizacion(page);
   await cargarOrdenDeCompra(page, numeroDeOrden);
+}
+
+/** En «Adjudicado»: elige la modalidad de facturación puntual. */
+export async function elegirPuntual(page: Page): Promise<void> {
+  await page.getByRole("link", { name: /^Puntual/ }).click();
+  await ventana(page, "Facturación puntual")
+    .getByRole("button", { name: "Elegir puntual" })
+    .click();
+  await expect(ventana(page, "Facturación puntual")).toHaveCount(0);
+}
+
+/** Pasa a otra etapa con el botón de la acción principal y su confirmación. */
+export async function confirmarEtapa(
+  page: Page,
+  boton: string,
+): Promise<void> {
+  await page.getByRole("link", { name: boton, exact: true }).first().click();
+  await ventana(page, boton).getByRole("button", { name: "Confirmar" }).click();
+}
+
+/** Asigna un camión del cliente al servicio (sección «Camiones del cliente»). */
+export async function agregarCamion(
+  page: Page,
+  patente: string,
+): Promise<void> {
+  const camiones = page.getByRole("region", { name: "Camiones del cliente" });
+  await camiones.getByRole("button", { name: "Agregar camión" }).click();
+  const selector = camiones.locator("select[name=camionId]");
+  const valor = await selector
+    .locator("option", { hasText: patente })
+    .first()
+    .getAttribute("value");
+  await selector.selectOption(valor ?? "");
+  await camiones.getByRole("button", { name: "Confirmar" }).click();
+  await expect(camiones).toContainText(patente);
+}
+
+/** Un contexto aparte donde la administradora da de alta a la operadora de los e2e, si falta. */
+export async function asegurarOperadora(
+  browser: Browser,
+  baseURL: string | undefined,
+): Promise<void> {
+  const contexto = await browser.newContext(
+    baseURL === undefined ? {} : { baseURL },
+  );
+  const admin = await contexto.newPage();
+  await entrarComo(admin, ADMIN);
+  await asegurarUsuarioOperador(admin, OPERADORA);
+  await contexto.close();
 }

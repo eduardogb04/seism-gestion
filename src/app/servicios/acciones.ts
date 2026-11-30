@@ -575,7 +575,7 @@ export async function anularSuceso(
           ruta:
             "servicioId" in origen
               ? `${RUTA}/${origen.servicioId}`
-              : `${CLIENTES.ruta}/${origen.clienteId}`,
+              : `${CLIENTES.ruta}/${origen.clienteId}?pesta%C3%B1a=actividad`,
         }
       : anulado;
   });

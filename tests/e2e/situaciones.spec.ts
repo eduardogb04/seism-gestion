@@ -46,11 +46,11 @@ function ventana(page: Page, titulo: string) {
 }
 
 async function cargarSuceso(page: Page, texto: string): Promise<void> {
-  await page.getByRole("link", { name: "Nuevo suceso" }).click();
-  const nuevo = ventana(page, "Nuevo suceso");
+  await page.getByRole("link", { name: /^(Nuevo suceso|Observación)$/ }).first().click();
+  const nuevo = ventana(page, "Nueva observación");
   await nuevo.getByLabel("Qué pasó").fill(texto);
   await nuevo.getByRole("button", { name: "Cargar" }).click();
-  await expect(ventana(page, "Nuevo suceso")).toHaveCount(0);
+  await expect(ventana(page, "Nueva observación")).toHaveCount(0);
 }
 
 test.beforeEach(async ({ browser, baseURL }) => {
@@ -69,8 +69,8 @@ test("una operadora carga un suceso en un servicio y uno suelto, y los ve juntos
     .getByRole("link")
     .click();
   await cargarSuceso(page, DEL_SERVICIO);
-  const titulo = await page.getByRole("heading", { level: 1 }).innerText();
-  const codigo = titulo.slice(0, titulo.indexOf(" · "));
+  const encabezado = await page.getByText(/^SRV-[0-9]{4}-[0-9]{3}/).first().innerText();
+  const codigo = encabezado.slice(0, encabezado.indexOf(" "));
   expect(codigo).toMatch(/^SRV-\d{4}-\d{3}$/);
 
   // 2. La ficha del cliente, desde su listado.
@@ -133,14 +133,14 @@ test("una operadora anula una situación suelta desde la ficha: sigue a la vista
   ).toHaveCount(0);
 
   await filaSuelta.getByRole("link", { name: "Anular" }).click();
-  const anular = ventana(page, "Anular suceso");
+  const anular = ventana(page, "¿Anular esta observación?");
   await anular.getByRole("button", { name: "Confirmar anulación" }).click();
   await expect(
     anular.getByText("Escribí el motivo de la anulación."),
   ).toBeVisible();
   await anular.getByLabel("Motivo de la anulación").fill(motivo);
   await anular.getByRole("button", { name: "Confirmar anulación" }).click();
-  await expect(ventana(page, "Anular suceso")).toHaveCount(0);
+  await expect(ventana(page, "¿Anular esta observación?")).toHaveCount(0);
 
   await expect(filaSuelta).toContainText(motivo);
   await expect(filaSuelta.locator("del")).toHaveText(suelta);

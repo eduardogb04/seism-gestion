@@ -19,6 +19,7 @@
 
 import { readFile } from "node:fs/promises";
 import { type Browser, expect, type Page, test } from "@playwright/test";
+import { asegurarUsuarioOperador } from "./_arnes/usuarios.ts";
 import { confirmarBaja } from "./_arnes/baja.ts";
 
 const ADMIN = "admin@ejemplo.test";
@@ -40,14 +41,7 @@ async function asegurarOperadora(
   );
   const admin = await contexto.newPage();
   await entrarComo(admin, ADMIN);
-  await admin.goto("/configuracion/usuarios");
-  await expect(admin.getByRole("heading", { name: "Usuarios" })).toBeVisible();
-  if ((await admin.locator(`[data-usuario="${OPERADORA}"]`).count()) === 0) {
-    await admin.getByLabel("Email").fill(OPERADORA);
-    await admin.getByLabel("Rol", { exact: true }).selectOption("operador");
-    await admin.getByRole("button", { name: "Dar de alta" }).click();
-    await expect(admin.locator(`[data-usuario="${OPERADORA}"]`)).toBeVisible();
-  }
+  await asegurarUsuarioOperador(admin, OPERADORA);
   await contexto.close();
 }
 

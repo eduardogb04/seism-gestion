@@ -69,17 +69,21 @@ test("el administrador da de alta y revoca; la operadora rebota con AUT-0003 y, 
   await entrarComo(admin, ADMIN);
   await admin.goto("/configuracion/usuarios");
   await expect(admin.getByRole("heading", { name: "Usuarios" })).toBeVisible();
-  const selectorDeRol = admin.getByLabel("Rol", { exact: true });
+  await admin.getByRole("link", { name: "Nuevo usuario" }).click();
+  const ventana = admin.getByRole("dialog", { name: "Nuevo usuario" });
+  const selectorDeRol = ventana.getByLabel("Rol", { exact: true });
   await expect(selectorDeRol).toHaveJSProperty("tagName", "SELECT");
   await expect(selectorDeRol.locator("option")).toHaveText([
+    "Elegí una opción",
     "Administrador",
     "Operador",
   ]);
-  await admin.getByLabel("Email").fill("Operador@Ejemplo.TEST");
+  await ventana.getByLabel("Nombre", { exact: true }).fill("Operadora Prueba");
+  await ventana.getByLabel("Email de Google").fill("Operador@Ejemplo.TEST");
   await selectorDeRol.selectOption("operador");
-  await admin.getByRole("button", { name: "Dar de alta" }).click();
+  await ventana.getByRole("button", { name: "Dar de alta" }).click();
+  await expect(admin.getByRole("dialog")).toHaveCount(0);
 
-  await expect(admin).toHaveURL(/\/administracion\/usuarios$/);
   const fila = admin.locator(`[data-usuario="${OPERADORA}"]`);
   await expect(fila).toBeVisible();
   await expect(admin.locator("[data-codigo-error]")).toHaveCount(0);
@@ -103,17 +107,21 @@ test("el administrador da de alta y revoca; la operadora rebota con AUT-0003 y, 
   await admin.goto("/configuracion/usuarios");
   await admin
     .locator(`[data-usuario="${OPERADORA}"]`)
-    .getByRole("button", { name: "Revocar" })
+    .getByRole("button", { name: "Revocar acceso" })
+    .click();
+  await admin
+    .getByRole("dialog", { name: /Revocar el acceso/ })
+    .getByRole("button", { name: "Revocar acceso" })
     .click();
   await expect(admin.locator(`[data-usuario="${OPERADORA}"]`)).toContainText(
-    "revocado",
+    "Revocado",
   );
 
   // 4. La misma página de la operadora, con la misma cookie, es rechazada.
   expect(await cookieDeSesion(contextoOperadora)).toEqual(cookieAntes);
   await operadora.reload();
   await expect(operadora).toHaveURL(/\/ingresar\/error\?codigo=AUT-0002$/);
-  await expect(operadora.locator("[data-codigo-error]")).toHaveText("AUT-0002");
+  await expect(operadora.getByText("Código AUT-0002")).toBeVisible();
   expect(await cookieDeSesion(contextoOperadora)).toEqual(cookieAntes);
 
   // El latido del deploy sigue abierto, sin sesión.

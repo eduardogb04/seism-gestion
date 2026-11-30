@@ -426,18 +426,13 @@ describe("hitos", () => {
 });
 
 describe("recursos", () => {
-  test("una persona y un equipo llevan descripción; un camión, el camión del ABM; las fechas son opcionales", async () => {
+  test("una persona y un equipo llevan descripción; las fechas son opcionales", async () => {
     await cargarRecurso({ desde: "2031-08-01", hasta: "2031-08-31" });
     await cargarRecurso({ tipo: "equipo", descripcion: "Bomba de trasvase" });
     await llevarA("en_ejecucion");
-    await cargarRecurso({
-      tipo: "camion",
-      camionId,
-      descripcion: "",
-    });
 
     const { recursos } = await planificacion().ver(servicioId);
-    expect(recursos).toEqual([
+    expect(recursos).toMatchObject([
       {
         id: expect.any(String),
         tipo: "Persona",
@@ -456,38 +451,14 @@ describe("recursos", () => {
         grupo: "materiales",
         cantidad: "",
       },
-      {
-        id: expect.any(String),
-        tipo: "Camión",
-        detalle: "ZZ001ZZ",
-        desde: "",
-        hasta: "",
-        grupo: "materiales",
-        cantidad: "",
-      },
     ]);
   });
 
   test.each([
     [
-      "un camión sin camión",
-      { tipo: "camion", descripcion: "" },
-      { camionId: "Elegí el camión." },
-    ],
-    [
-      "un camión con descripción",
-      { tipo: "camion", camionId: "CAMION" },
-      { descripcion: "Un camión no lleva descripción: dejala vacía." },
-    ],
-    [
       "una persona sin descripción",
       { tipo: "persona", descripcion: "" },
       { descripcion: "Escribí la descripción." },
-    ],
-    [
-      "un equipo con camión",
-      { tipo: "equipo", camionId: "CAMION" },
-      { camionId: "Solo un camión lleva camión: elegí «Ninguno»." },
     ],
     [
       "un hasta anterior al desde",
@@ -502,6 +473,12 @@ describe("recursos", () => {
     [
       "un tipo que no existe",
       { tipo: "helicoptero" },
+      { tipo: expect.any(String) },
+    ],
+    // R11: el camión ya no es un recurso: es del cliente y se carga en su propia sección.
+    [
+      "un camión (ya no es un recurso)",
+      { tipo: "camion" },
       { tipo: expect.any(String) },
     ],
   ])(
@@ -526,28 +503,6 @@ describe("recursos", () => {
     },
   );
 
-  test("un camión dado de baja o que no existe se rechaza al lado del campo", async () => {
-    await crearCasosUsoAbm(dependencias()).marcarEliminado(
-      admin,
-      CAMIONES,
-      camionId,
-    );
-
-    for (const elegido of [camionId, "no-es-un-id"]) {
-      expect(
-        await planificacion().crearRecurso(
-          admin,
-          servicioId,
-          escritoDeRecurso({
-            tipo: "camion",
-            camionId: elegido,
-            descripcion: "",
-          }),
-        ),
-      ).toMatchObject({ ok: false, errores: { camionId: expect.any(String) } });
-    }
-  });
-
   test("se da de baja, con su auditoría", async () => {
     const id = await cargarRecurso();
 
@@ -561,12 +516,6 @@ describe("recursos", () => {
       "crear",
       "eliminar",
     ]);
-  });
-
-  test("el formulario de alta ofrece los camiones del ABM", async () => {
-    const { elegibles } = await planificacion().formularioDeRecurso();
-
-    expect(elegibles.camionId?.map(({ texto }) => texto)).toEqual(["ZZ001ZZ"]);
   });
 
   test("alta y baja fuera de «Adjudicado» y «En ejecución» son DOM-0018 y no escriben nada", async () => {
@@ -614,6 +563,7 @@ describe("«Iniciar ejecución» solo exige la modalidad de facturación", () =>
       servicioId,
       "en_ejecucion",
       "",
+      "2031-07-01",
     );
 
     expect(await estado()).toBe("en_ejecucion");
@@ -705,7 +655,6 @@ describe("reordenar y quitar hitos (F6-02)", () => {
 describe("recursos humanos y materiales (F6-02)", () => {
   test("un material lleva descripción obligatoria y cantidad opcional, y el detalle los separa en humanos y materiales", async () => {
     await cargarRecurso();
-    await cargarRecurso({ tipo: "camion", camionId, descripcion: "" });
     await cargarRecurso({
       tipo: "material",
       descripcion: "Manguera de 2 pulgadas",
@@ -724,7 +673,6 @@ describe("recursos humanos y materiales (F6-02)", () => {
       ),
     ).toEqual([
       ["Persona", "humanos", "Operador de turno mañana", ""],
-      ["Camión", "materiales", "ZZ001ZZ", ""],
       ["Material", "materiales", "Manguera de 2 pulgadas", "500 m"],
       ["Material", "materiales", "Bomba de repuesto", ""],
     ]);

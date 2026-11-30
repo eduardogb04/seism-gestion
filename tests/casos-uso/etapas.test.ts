@@ -23,8 +23,8 @@ import { crearTransaccionalPrisma } from "../../src/adaptadores/prisma/transacci
 import { crearCasosUsoAbm } from "../../src/casos-uso/abm/abm.ts";
 import { CUENTAS } from "../../src/casos-uso/abm/cuentas.ts";
 import type { Escrito } from "../../src/casos-uso/abm/definicion.ts";
-import { crearCasosUsoAjustesDeFacturacion } from "../../src/casos-uso/servicios/ajustes-facturacion.ts";
 import { crearCasosUsoAjustes } from "../../src/casos-uso/servicios/ajustes.ts";
+import { crearCasosUsoAjustesDeFacturacion } from "../../src/casos-uso/servicios/ajustes-facturacion.ts";
 import { crearCasosUsoCobros } from "../../src/casos-uso/servicios/cobros.ts";
 import { crearCasosUsoCotizaciones } from "../../src/casos-uso/servicios/cotizaciones.ts";
 import { crearCasosUsoDocumentosDeAlcance } from "../../src/casos-uso/servicios/documentos-de-alcance.ts";
@@ -465,7 +465,8 @@ describe("cada etapa limita lo que se carga (R6)", () => {
         null,
       ),
     );
-    const recargo = (await propuestos.listar(servicioId)).ajustes.at(-1)?.id ?? "";
+    const recargo =
+      (await propuestos.listar(servicioId)).ajustes.at(-1)?.id ?? "";
     await propuestos.aprobar(admin, recargo);
     await cargarAjustes(recargo);
     const [anulado, otro] = await ajustes().listar(servicioId);

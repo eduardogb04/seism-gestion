@@ -24,11 +24,11 @@ import { Ajustes } from "../../src/app/servicios/_piezas/ajustes.tsx";
 import { crearCasosUsoAbm } from "../../src/casos-uso/abm/abm.ts";
 import { CUENTAS } from "../../src/casos-uso/abm/cuentas.ts";
 import type { Escrito } from "../../src/casos-uso/abm/definicion.ts";
-import { crearCasosUsoAjustesDeFacturacion } from "../../src/casos-uso/servicios/ajustes-facturacion.ts";
 import {
   type Ajuste,
   crearCasosUsoAjustes,
 } from "../../src/casos-uso/servicios/ajustes.ts";
+import { crearCasosUsoAjustesDeFacturacion } from "../../src/casos-uso/servicios/ajustes-facturacion.ts";
 import { crearCasosUsoCobros } from "../../src/casos-uso/servicios/cobros.ts";
 import { crearCasosUsoFacturacion } from "../../src/casos-uso/servicios/facturacion.ts";
 import { crearCasosUsoFacturas } from "../../src/casos-uso/servicios/facturas.ts";
@@ -625,9 +625,7 @@ describe("la pieza de pantalla", () => {
     for (const ajuste of ["nota_credito", "nota_debito"]) {
       expect(html).toContain(`href="/servicios/s-1?ajuste=${ajuste}"`);
     }
-    expect(texto(html)).toContain(
-      "Nota de crédito Nota de débito",
-    );
+    expect(texto(html)).toContain("Nota de crédito Nota de débito");
     expect(texto(html)).toContain(
       "Nota de crédito 0001-00000009 15/07/2031 0001-00000001 -363,00 Anular",
     );

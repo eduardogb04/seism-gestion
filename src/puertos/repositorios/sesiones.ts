@@ -31,7 +31,10 @@ export type Sesion = {
 export type DatosSesionNueva = Omit<Sesion, "id" | "ultimoUso">;
 
 export type RepositorioSesiones = {
-  /** Abre una sesión nueva con un token recién generado. `ultimoUso` arranca en `creadaEn`. */
+  /**
+   * Abre una sesión nueva con un token recién generado. `ultimoUso` arranca en
+   * `creadaEn`, y esa fecha queda también como último ingreso del usuario (R14).
+   */
   abrir(datos: DatosSesionNueva): Promise<Sesion>;
   buscarPorId(id: string): Promise<Sesion | null>;
   /** Cierra una sesión (cerrar sesión, F0-31). Si no existe, no hace nada. */

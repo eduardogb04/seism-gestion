@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { usePathname } from "next/navigation.js";
 import { DropdownMenu } from "radix-ui";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { contraerMenu, elegirTema } from "./acciones-de-preferencias.ts";
 import { type AvisosDeLaBarra, CampanaDeAvisos } from "./campana-de-avisos.tsx";
 import { cn } from "./cn.ts";
@@ -33,9 +33,14 @@ const TEMAS: readonly { tema: Tema; texto: string; Icono: typeof Sun }[] = [
   { tema: "sistema", texto: "Como el sistema", Icono: Monitor },
 ];
 
-function iniciales(email: string): string {
-  const nombre = email.split("@")[0] ?? "";
-  const partes = nombre.split(/[._-]+/).filter(Boolean);
+/** Cómo se llama la persona en la barra: su nombre, o la parte del email antes de la arroba. */
+function nombreVisible(nombre: string | null, email: string): string {
+  const propio = nombre?.trim() ?? "";
+  return propio === "" ? (email.split("@")[0] ?? email) : propio;
+}
+
+function iniciales(texto: string): string {
+  const partes = texto.split(/[s._-]+/).filter(Boolean);
   return (
     (partes[0]?.[0] ?? "") + (partes[1]?.[0] ?? partes[0]?.[1] ?? "")
   ).toUpperCase();
@@ -48,12 +53,14 @@ const CONTENIDO_MENU =
 
 export function BarraLateral({
   email,
+  nombre,
   rolTexto,
   esAdministrador,
   avisos,
   usuarioId,
 }: {
   readonly email: string;
+  readonly nombre: string | null;
   readonly rolTexto: string;
   readonly esAdministrador: boolean;
   readonly avisos: AvisosDeLaBarra | null;
@@ -63,6 +70,9 @@ export function BarraLateral({
   const ruta = usePathname();
   const [abiertaEnCelular, setAbiertaEnCelular] = useState(false);
   const [, empezar] = useTransition();
+  // El formulario de salir vive fuera del menú: el menú se desmonta al elegir el ítem, antes del envío.
+  const formularioDeSalir = useRef<HTMLFormElement>(null);
+  const quien = nombreVisible(nombre, email);
   const grupos = seccionesVisibles(esAdministrador);
   const activa = rutaActiva(
     ruta,
@@ -95,6 +105,12 @@ export function BarraLateral({
   return (
     <>
       <Paleta esAdministrador={esAdministrador} />
+      <form
+        ref={formularioDeSalir}
+        method="post"
+        action="/salir"
+        className="hidden"
+      />
 
       {/* Barra superior del celular */}
       <div className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-borde bg-fondo/85 px-3 backdrop-blur md:hidden">
@@ -310,11 +326,11 @@ export function BarraLateral({
                 className="presionable flex w-full items-center gap-2.5 rounded-md p-1.5 text-left hover:bg-superficie-2 group-data-[compacta=si]/barra:justify-center"
               >
                 <span className="grid size-7 shrink-0 place-items-center rounded-full bg-acento-suave text-[11px] font-semibold text-acento">
-                  {iniciales(email ?? "")}
+                  {iniciales(quien)}
                 </span>
                 <span className="min-w-0 flex-1 group-data-[compacta=si]/barra:sr-only">
                   <span className="block truncate text-[13px] font-medium text-texto">
-                    {email.split("@")[0]}
+                    {quien}
                   </span>
                   <span className="block truncate text-xs text-texto-3">
                     {rolTexto}
@@ -353,14 +369,13 @@ export function BarraLateral({
                   ))}
                 </DropdownMenu.RadioGroup>
                 <DropdownMenu.Separator className="my-1.5 h-px bg-borde" />
-                <form method="post" action="/salir">
-                  <DropdownMenu.Item asChild className={ITEM_MENU}>
-                    <button type="submit" className="w-full">
-                      <LogOut aria-hidden="true" className="size-4" />
-                      Salir
-                    </button>
-                  </DropdownMenu.Item>
-                </form>
+                <DropdownMenu.Item
+                  className={ITEM_MENU}
+                  onSelect={() => formularioDeSalir.current?.requestSubmit()}
+                >
+                  <LogOut aria-hidden="true" className="size-4" />
+                  Cerrar sesión
+                </DropdownMenu.Item>
               </DropdownMenu.Content>
             </DropdownMenu.Portal>
           </DropdownMenu.Root>

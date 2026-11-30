@@ -111,7 +111,7 @@ export const GRUPOS: readonly Grupo[] = [
       },
       {
         texto: "Usuarios",
-        ruta: "/administracion/usuarios",
+        ruta: "/configuracion/usuarios",
         Icono: UserCog,
         soloAdministrador: true,
       },

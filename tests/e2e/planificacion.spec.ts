@@ -34,7 +34,7 @@ async function asegurarOperadora(
   );
   const admin = await contexto.newPage();
   await entrarComo(admin, ADMIN);
-  await admin.goto("/administracion/usuarios");
+  await admin.goto("/configuracion/usuarios");
   await expect(admin.getByRole("heading", { name: "Usuarios" })).toBeVisible();
   if ((await admin.locator(`[data-usuario="${OPERADORA}"]`).count()) === 0) {
     await admin.getByLabel("Email").fill(OPERADORA);

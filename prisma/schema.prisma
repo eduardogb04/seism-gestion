@@ -149,6 +149,8 @@ model Usuario {
   nombre         String?
   rol            RolUsuario
   estado         EstadoUsuario @default(activo)
+  // Cuándo abrió sesión por última vez (R14); null si nunca entró.
+  ultimoIngreso  DateTime?     @map("ultimo_ingreso") @db.Timestamptz(3)
   creadoEn       DateTime      @map("creado_en") @db.Timestamptz(3)
   creadoPor      Json          @map("creado_por") @db.JsonB
   actualizadoEn  DateTime      @map("actualizado_en") @db.Timestamptz(3)

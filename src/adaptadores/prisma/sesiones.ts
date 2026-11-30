@@ -47,6 +47,11 @@ export function crearRepositorioSesionesPrisma(
           agente: datos.agente,
         },
       });
+      // Sin auditoría ni actor: es un dato de lectura para la pantalla de usuarios, no de negocio.
+      await cliente.usuario.update({
+        where: { id: datos.usuarioId },
+        data: { ultimoIngreso: aInstante(datos.creadaEn) },
+      });
       return desdeFila(fila);
     },
 

@@ -162,7 +162,11 @@ describe("casos de uso de usuarios", () => {
       const casos = casosDeUso();
 
       await expect(
-        casos.darDeAlta(persona(operador), "nuevo@ejemplo.test", "operador"),
+        casos.darDeAlta(persona(operador), {
+          nombre: "Persona de prueba",
+          email: "nuevo@ejemplo.test",
+          rol: "operador",
+        }),
       ).rejects.toMatchObject({ codigo: "AUT-0003" });
       await expect(
         casos.revocar(persona(operador), otro),
@@ -188,7 +192,11 @@ describe("casos de uso de usuarios", () => {
       const casos = casosDeUso();
 
       await expect(
-        casos.darDeAlta(persona(revocado), "nuevo@ejemplo.test", "operador"),
+        casos.darDeAlta(persona(revocado), {
+          nombre: "Persona de prueba",
+          email: "nuevo@ejemplo.test",
+          rol: "operador",
+        }),
       ).rejects.toMatchObject({ codigo: "AUT-0003" });
       await expect(
         casos.revocar(persona(revocado), otro),
@@ -207,11 +215,11 @@ describe("casos de uso de usuarios", () => {
       const antes = await fotoDeLaBase();
 
       await expect(
-        casosDeUso().darDeAlta(
-          proceso("db-seed"),
-          "nuevo@ejemplo.test",
-          "administrador",
-        ),
+        casosDeUso().darDeAlta(proceso("db-seed"), {
+          nombre: "Persona de prueba",
+          email: "nuevo@ejemplo.test",
+          rol: "administrador",
+        }),
       ).rejects.toMatchObject({ codigo: "AUT-0003" });
 
       expect(await fotoDeLaBase()).toEqual(antes);
@@ -223,11 +231,11 @@ describe("casos de uso de usuarios", () => {
       const inexistente = identificadorDesde<"Usuario">(generadorId.generar());
 
       await expect(
-        casosDeUso().darDeAlta(
-          persona(inexistente),
-          "nuevo@ejemplo.test",
-          "operador",
-        ),
+        casosDeUso().darDeAlta(persona(inexistente), {
+          nombre: "Persona de prueba",
+          email: "nuevo@ejemplo.test",
+          rol: "operador",
+        }),
       ).rejects.toMatchObject({ codigo: "AUT-0003" });
 
       expect(await fotoDeLaBase()).toEqual(antes);
@@ -238,15 +246,15 @@ describe("casos de uso de usuarios", () => {
     test("crea el usuario activo, con el email en minúsculas, el actor y la fecha del reloj", async () => {
       const admin = await existente("admin@ejemplo.test", "administrador");
 
-      const alta = await casosDeUso().darDeAlta(
-        persona(admin),
-        "  Nueva.Persona@Ejemplo.TEST ",
-        "operador",
-      );
+      const alta = await casosDeUso().darDeAlta(persona(admin), {
+        nombre: "Persona de prueba",
+        email: "  Nueva.Persona@Ejemplo.TEST ",
+        rol: "operador",
+      });
 
       expect(alta.valor).toMatchObject({
         email: "nueva.persona@ejemplo.test",
-        nombre: null,
+        nombre: "Persona de prueba",
         rol: "operador",
         estado: "activo",
       });
@@ -258,11 +266,19 @@ describe("casos de uso de usuarios", () => {
     test("el email no distingue mayúsculas: A@ y a@ son el mismo usuario (AUT-0005)", async () => {
       const admin = await existente("admin@ejemplo.test", "administrador");
       const casos = casosDeUso();
-      await casos.darDeAlta(persona(admin), "A@ejemplo.test", "operador");
+      await casos.darDeAlta(persona(admin), {
+        nombre: "Persona de prueba",
+        email: "A@ejemplo.test",
+        rol: "operador",
+      });
       const antes = await fotoDeLaBase();
 
       await expect(
-        casos.darDeAlta(persona(admin), "a@ejemplo.test", "operador"),
+        casos.darDeAlta(persona(admin), {
+          nombre: "Persona de prueba",
+          email: "a@ejemplo.test",
+          rol: "operador",
+        }),
       ).rejects.toMatchObject({ codigo: "AUT-0005" });
 
       expect(await fotoDeLaBase()).toEqual(antes);
@@ -281,7 +297,11 @@ describe("casos de uso de usuarios", () => {
       const antes = await fotoDeLaBase();
 
       await expect(
-        casosDeUso().darDeAlta(persona(admin), email, "operador"),
+        casosDeUso().darDeAlta(persona(admin), {
+          nombre: "Persona de prueba",
+          email: email,
+          rol: "operador",
+        }),
       ).rejects.toMatchObject({ codigo: "AUT-0007" });
 
       expect(await fotoDeLaBase()).toEqual(antes);
@@ -545,11 +565,11 @@ describe("casos de uso de usuarios", () => {
       const admin = await existente("admin@ejemplo.test", "administrador");
       const casos = casosDeUso();
 
-      const alta = await casos.darDeAlta(
-        persona(admin),
-        "auditado@ejemplo.test",
-        "operador",
-      );
+      const alta = await casos.darDeAlta(persona(admin), {
+        nombre: "Persona de prueba",
+        email: "auditado@ejemplo.test",
+        rol: "operador",
+      });
       await casos.cambiarRol(persona(admin), alta.valor.id, "administrador");
       await casos.revocar(persona(admin), alta.valor.id);
 

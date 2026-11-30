@@ -22,7 +22,9 @@ export async function Marco({
   readonly rutaActual?: string;
   readonly children: ReactNode;
 }) {
-  const usuarioId = (await sesionActual())?.usuario.id ?? "";
+  const sesion = await sesionActual();
+  const usuarioId = sesion?.usuario.id ?? "";
+  const nombre = sesion?.usuario.nombre ?? null;
   // Si los avisos fallan, la barra se dibuja igual, sin campana.
   const avisos = await armado()
     .calendario.avisos({ id: usuarioId, rol })
@@ -57,6 +59,7 @@ export async function Marco({
     <div className="min-h-dvh md:flex">
       <BarraLateral
         email={email}
+        nombre={nombre}
         rolTexto={ETIQUETAS_ROL[rol]}
         esAdministrador={rol === "administrador"}
         avisos={avisos}

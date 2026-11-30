@@ -67,7 +67,7 @@ test("el administrador da de alta y revoca; la operadora rebota con AUT-0003 y, 
 
   // 1. La administradora da de alta con el selector y el email en mayúsculas.
   await entrarComo(admin, ADMIN);
-  await admin.goto("/administracion/usuarios");
+  await admin.goto("/configuracion/usuarios");
   await expect(admin.getByRole("heading", { name: "Usuarios" })).toBeVisible();
   const selectorDeRol = admin.getByLabel("Rol", { exact: true });
   await expect(selectorDeRol).toHaveJSProperty("tagName", "SELECT");
@@ -89,7 +89,7 @@ test("el administrador da de alta y revoca; la operadora rebota con AUT-0003 y, 
   await entrarComo(operadora, OPERADORA);
   await operadora.goto("/administracion");
   await expect(operadora.locator("[data-codigo-error]")).toHaveText("AUT-0003");
-  await operadora.goto("/administracion/usuarios");
+  await operadora.goto("/configuracion/usuarios");
   await expect(operadora.locator("[data-codigo-error]")).toHaveText("AUT-0003");
   await expect(
     operadora.getByRole("button", { name: "Dar de alta" }),
@@ -100,7 +100,7 @@ test("el administrador da de alta y revoca; la operadora rebota con AUT-0003 y, 
 
   // 3. La administradora la revoca.
   await entrarComo(admin, ADMIN);
-  await admin.goto("/administracion/usuarios");
+  await admin.goto("/configuracion/usuarios");
   await admin
     .locator(`[data-usuario="${OPERADORA}"]`)
     .getByRole("button", { name: "Revocar" })

@@ -46,7 +46,7 @@ describe("src/app: el actor sale solo de la sesión", () => {
 
     expect(ARCHIVOS.length).toBeGreaterThan(5);
     expect(conAcciones.map(relativo)).toContain(
-      "src/app/administracion/usuarios/acciones.ts",
+      "src/app/configuracion/usuarios/acciones.ts",
     );
   });
 

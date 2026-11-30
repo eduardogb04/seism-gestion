@@ -24,6 +24,8 @@ const LARGO_MAXIMO_EMAIL = 254;
 
 const esquemaRol = z.enum(ROLES);
 const esquemaEmail = z.string().max(LARGO_MAXIMO_EMAIL);
+/** El nombre que carga el administrador: entre 2 y 80 caracteres, sin espacios de más. */
+const esquemaNombre = z.string().trim().min(2).max(80);
 const esquemaUsuarioId = z.uuid();
 
 function leer<T>(esquema: z.ZodType<T>, valor: unknown, campo: string): T {
@@ -35,16 +37,35 @@ function leer<T>(esquema: z.ZodType<T>, valor: unknown, campo: string): T {
 }
 
 export function datosDeAlta(entrada: {
+  readonly nombre: unknown;
   readonly email: unknown;
   readonly rol: unknown;
-}): { readonly email: string; readonly rol: Rol } {
+}): { readonly nombre: string; readonly email: string; readonly rol: Rol } {
   return {
+    nombre: leer(esquemaNombre, entrada.nombre, "nombre"),
     email: leer(esquemaEmail, entrada.email, "email"),
     rol: leer(esquemaRol, entrada.rol, "rol"),
   };
 }
 
-/** El id del usuario sobre el que se actúa (revocar). */
+/** Lo que se edita de un usuario: su nombre y su rol (el email no se cambia). */
+export function datosDeEdicion(entrada: {
+  readonly usuarioId: unknown;
+  readonly nombre: unknown;
+  readonly rol: unknown;
+}): {
+  readonly usuarioId: Identificador<"Usuario">;
+  readonly nombre: string;
+  readonly rol: Rol;
+} {
+  return {
+    usuarioId: datosDeUsuario(entrada),
+    nombre: leer(esquemaNombre, entrada.nombre, "nombre"),
+    rol: leer(esquemaRol, entrada.rol, "rol"),
+  };
+}
+
+/** El id del usuario sobre el que se actúa (revocar, reactivar). */
 export function datosDeUsuario(entrada: {
   readonly usuarioId: unknown;
 }): Identificador<"Usuario"> {

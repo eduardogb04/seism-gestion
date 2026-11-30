@@ -285,6 +285,7 @@ model Proveedor {
   egresos        Egreso[]
   gastosRecurrentes GastoRecurrente[]
 
+  @@unique([clienteId], map: "proveedores_cliente_id_unico", where: raw("eliminado_en IS NULL AND cliente_id IS NOT NULL"))
   @@map("proveedores")
 }
 
@@ -520,6 +521,7 @@ model Egreso {
   liquidacionesSueldos Liquidacion[] @relation("egresoSueldos")
   liquidacionesCargas  Liquidacion[] @relation("egresoCargas")
 
+  @@unique([gastoRecurrenteId, periodo], map: "egresos_gasto_recurrente_periodo_unico", where: raw("eliminado_en IS NULL AND gasto_recurrente_id IS NOT NULL"))
   @@map("egresos")
 }
 
@@ -754,6 +756,7 @@ model ServicioCamion {
 
   @@index([servicioId])
   @@index([camionId])
+  @@unique([servicioId, camionId], map: "servicios_camiones_unico", where: raw("eliminado_en IS NULL"))
   @@map("servicios_camiones")
 }
 
@@ -1128,6 +1131,7 @@ model Personal {
   eliminadoPor   Json?             @map("eliminado_por") @db.JsonB
   items          LiquidacionItem[]
 
+  @@unique([cuil], map: "personal_cuil_unico", where: raw("eliminado_en IS NULL AND cuil IS NOT NULL"))
   @@map("personal")
 }
 
@@ -1152,6 +1156,7 @@ model Liquidacion {
   eliminadoPor      Json?             @map("eliminado_por") @db.JsonB
   items             LiquidacionItem[]
 
+  @@unique([periodo, tipo], map: "liquidaciones_periodo_tipo_unico", where: raw("eliminado_en IS NULL"))
   @@map("liquidaciones")
 }
 

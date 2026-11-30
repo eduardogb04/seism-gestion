@@ -15,6 +15,7 @@ export const PUNTO_DE_TIPO: Readonly<Record<TipoDeEntrada, string>> = {
   cotizacion: "bg-etapa-cotizado",
   ajuste: "bg-etapa-salida",
   cuota: "bg-etapa-cerrado",
+  camion: "bg-etapa-ejecucion",
 };
 
 export type Vista = "mes" | "agenda";

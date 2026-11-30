@@ -12,6 +12,7 @@ import {
   PlayCircle,
   Receipt,
   TriangleAlert,
+  Truck,
   Wallet,
 } from "lucide-react";
 import type { ReactNode } from "react";
@@ -268,6 +269,7 @@ const POR_TIPO: Record<
   cotizacion: { Icono: FileText, accion: "Ver cotización" },
   ajuste: { Icono: FileText, accion: "Validar ajuste" },
   cuota: { Icono: HandCoins, accion: "Facturar cuota" },
+  camion: { Icono: Truck, accion: "Ver camión" },
 };
 
 function tareasDe(avisos: Avisos, embudo: Embudo, sinCambio: number): Tarea[] {

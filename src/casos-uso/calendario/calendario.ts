@@ -13,6 +13,12 @@ import {
   type EtapaDeRenovacion,
   etapaDeRenovacion,
 } from "../../dominio/calendario/renovacion.ts";
+import {
+  ETIQUETAS_DE_INSPECCION,
+  esTipoDeInspeccion,
+  estadoDeReloj,
+  vencimientoDe,
+} from "../../dominio/camiones/relojes.ts";
 import { catalogo } from "../../dominio/compartido/errores/catalogo.ts";
 import { nuevoError } from "../../dominio/compartido/errores/error-sistema.ts";
 import { formatearImporte } from "../../dominio/compartido/importe.ts";
@@ -29,6 +35,7 @@ import type {
   RepositoriosEnTransaccion,
   Transaccional,
 } from "../../puertos/repositorios/transaccion.ts";
+import { diasDeAvisoDeReloj } from "../camiones/dias-de-aviso.ts";
 import { estaVencido, TODAS } from "../compartido/movimientos.ts";
 import { facturasPorCobrar } from "../servicios/cobros.ts";
 import { proximaCuotaDe } from "../servicios/facturacion.ts";
@@ -43,6 +50,7 @@ export const TIPOS_DE_ENTRADA = [
   "cotizacion",
   "ajuste",
   "cuota",
+  "camion",
 ] as const;
 
 export type TipoDeEntrada = (typeof TIPOS_DE_ENTRADA)[number];
@@ -55,6 +63,7 @@ export const ETIQUETAS_DE_TIPO: Readonly<Record<TipoDeEntrada, string>> = {
   cotizacion: "Cotizaciones por vencer",
   ajuste: "Ajustes por validar",
   cuota: "Cuotas a facturar",
+  camion: "Inspecciones de camiones",
 };
 
 export type EntradaDelCalendario = {
@@ -147,6 +156,7 @@ async function entradasEntre(
   tipos: readonly TipoDeEntrada[],
   { desde, hasta }: Rango,
   conRenovados: boolean,
+  diasDeAviso: number,
 ): Promise<EntradaDelCalendario[]> {
   const delTramo = (fecha: string) => fecha >= desde && fecha < hasta;
   const entrada = (
@@ -325,6 +335,29 @@ async function entradasEntre(
       }
     }
   }
+  if (tipos.includes("camion")) {
+    const dia = formatearISO(hoy).slice(0, 10);
+    for (const u of await repos.inspecciones.ultimasPorCamionYTipo()) {
+      if (!esTipoDeInspeccion(u.tipo)) continue;
+      const vence = vencimientoDe(u.tipo, u.fecha);
+      if (
+        estadoDeReloj(vence, dia, diasDeAviso) !== "vigente" &&
+        delTramo(vence)
+      ) {
+        entradas.push({
+          ...entrada({
+            tipo: "camion",
+            fecha: vence,
+            titulo: `${ETIQUETAS_DE_INSPECCION[u.tipo]} · ${u.patente} · ${u.clienteNombre}`,
+            importe: null,
+            enlace: `/catalogo/camiones/${u.camionId}`,
+            vencimiento: null,
+          }),
+          responsableId: null,
+        });
+      }
+    }
+  }
   return entradas.sort((a, b) => a.fecha.localeCompare(b.fecha));
 }
 
@@ -365,6 +398,7 @@ export function crearCasosUsoCalendario({
           tipos,
           mes.rango,
           true,
+          await diasDeAvisoDeReloj(configuracion),
         );
         return {
           mes,
@@ -392,6 +426,7 @@ export function crearCasosUsoCalendario({
             TIPOS_DE_ENTRADA,
             { desde: DESDE_SIEMPRE, hasta },
             false,
+            dias,
           ),
         )
       ).filter(

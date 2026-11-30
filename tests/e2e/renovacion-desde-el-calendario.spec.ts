@@ -11,42 +11,18 @@
  * Usa `operador.catalogos@ejemplo.test`. Todo inventado.
  */
 
-import { type Browser, expect, type Page, test } from "@playwright/test";
-import { asegurarUsuarioOperador } from "./_arnes/usuarios.ts";
+import { expect, test } from "@playwright/test";
+import {
+  asegurarOperadora,
+  codigoDelServicio,
+  desplegar,
+  entrarComo,
+  OPERADORA,
+  servicioFinalizado,
+  ventana,
+} from "./_arnes/servicio.ts";
 
-const ADMIN = "admin@ejemplo.test";
-const OPERADORA = "operador.catalogos@ejemplo.test";
 const TITULO = "Renovación desde el calendario — ejemplo";
-const CODIGO = /SRV-\d{4}-\d{3}/;
-
-async function entrarComo(page: Page, email: string): Promise<void> {
-  await page.goto("/ingresar");
-  await page.getByRole("link", { name: email }).click();
-  await expect(page).toHaveURL(/\/sesion$/);
-  await expect(page.locator("[data-email-sesion]")).toHaveText(email);
-}
-
-async function asegurarOperadora(
-  browser: Browser,
-  baseURL: string | undefined,
-): Promise<void> {
-  const contexto = await browser.newContext(
-    baseURL === undefined ? {} : { baseURL },
-  );
-  const admin = await contexto.newPage();
-  await entrarComo(admin, ADMIN);
-  await asegurarUsuarioOperador(admin, OPERADORA);
-  await contexto.close();
-}
-
-function ventana(page: Page, titulo: string) {
-  return page.getByRole("dialog", { name: titulo });
-}
-
-async function confirmar(page: Page, boton: string): Promise<void> {
-  await page.getByRole("link", { name: boton, exact: true }).click();
-  await ventana(page, boton).getByRole("button", { name: "Confirmar" }).click();
-}
 
 test.beforeEach(async ({ browser, baseURL }) => {
   await asegurarOperadora(browser, baseURL);
@@ -57,66 +33,17 @@ test("desde el calendario se cotiza la renovación de un vencimiento: lleva al s
 }) => {
   await entrarComo(page, OPERADORA);
 
-  // Un servicio con un camión, hasta «Finalizado»: su vencimiento se lleva a una fecha fija.
-  await page.goto("/servicios");
-  await page.getByRole("link", { name: "Nuevo servicio" }).click();
-  const alta = ventana(page, "Alta de servicio");
-  await alta
-    .getByLabel("Cliente")
-    .selectOption({ label: "Empresa Ejemplo Uno S.A." });
-  await alta
-    .getByLabel("Tipo de servicio")
-    .selectOption({ label: "Certificación de camiones" });
-  await alta.getByLabel("Título").fill(TITULO);
-  await alta.getByLabel("Responsable").selectOption({ label: ADMIN });
-  await alta.getByLabel("Fecha de pedido").fill("2026-10-10");
-  await alta.getByRole("button", { name: "Guardar" }).click();
-  await expect(page).toHaveURL(/\/servicios\/[0-9a-f-]{36}\/[a-z-]+$/);
-  await page.getByRole("link", { name: "Cargar cotización" }).click();
-  const cotizacion = ventana(page, "Nueva cotización");
-  await cotizacion.getByLabel("Fecha").fill("2026-10-11");
-  await cotizacion.getByLabel("Importe", { exact: true }).fill("1.000,00");
-  await cotizacion.getByLabel("Documento").setInputFiles({
-    name: "cotizacion.pdf",
-    mimeType: "application/pdf",
-    buffer: Buffer.from("%PDF-1.4\nCotización de ejemplo\n"),
+  // Un servicio recurrente con un camión, hasta «Finalizado»: su vencimiento se lleva a una fecha fija.
+  await servicioFinalizado(page, TITULO, "OC-E2E-CAL", {
+    tipo: "Certificación de camiones",
+    recurrente: { desde: "2026-11-01", hasta: "2027-10-31" },
+    camion: "ZZ001ZZ",
   });
-  await cotizacion.getByRole("button", { name: "Cargar" }).click();
-  await expect(ventana(page, "Nueva cotización")).toHaveCount(0);
-  await page.getByRole("link", { name: "Cargar orden de compra" }).click();
-  const orden = ventana(page, "Nueva orden de compra");
-  await orden.getByLabel("Número").fill("OC-E2E-CAL");
-  await orden.getByLabel("Fecha").fill("2026-10-12");
-  await orden.getByLabel("Importe sin IVA", { exact: true }).fill("1.000,00");
-  await orden.getByRole("button", { name: "Cargar" }).click();
-  await expect(ventana(page, "Nueva orden de compra")).toHaveCount(0);
   const estado = page.locator("[data-estado-del-servicio]");
-  await expect(estado).toHaveText("Adjudicado");
-  await page.getByRole("link", { name: "Nuevo recurso" }).click();
-  const recurso = ventana(page, "Nuevo recurso");
-  await recurso.getByLabel("Tipo", { exact: true }).selectOption("camion");
-  await recurso.getByLabel("Camión").selectOption({ label: "ZZ001ZZ" });
-  await recurso.getByRole("button", { name: "Guardar" }).click();
-  await expect(ventana(page, "Nuevo recurso")).toHaveCount(0);
-  // «Iniciar ejecución» exige la modalidad de facturación (F6-02).
-  await page.getByRole("link", { name: /^Puntual/ }).click();
-  const modalidad = ventana(page, "Modalidad de facturación");
-  await modalidad
-    .getByLabel("Modalidad de facturación")
-    .selectOption({ label: "Puntual" });
-  await modalidad.getByRole("button", { name: "Guardar" }).click();
-  await expect(ventana(page, "Modalidad de facturación")).toHaveCount(0);
-  await confirmar(page, "Iniciar ejecución");
-  await expect(estado).toHaveText("En ejecución");
-  await confirmar(page, "Finalizar servicio");
-  await expect(estado).toHaveText("Finalizado");
-  const codigoOriginal = (await page.locator("h1").innerText()).match(CODIGO);
-  expect(
-    codigoOriginal,
-    "el título del original no trae su código",
-  ).not.toBeNull();
+  const codigoOriginal = await codigoDelServicio(page);
+  await desplegar(page, "Vencimientos");
   await page
-    .locator('[data-vencimiento="Camión ZZ001ZZ"]')
+    .locator('[data-vencimiento="Renovar contrato"]')
     .getByRole("link", { name: "Corregir fecha" })
     .click();
   const correccion = ventana(page, "Corregir la fecha");
@@ -127,7 +54,7 @@ test("desde el calendario se cotiza la renovación de un vencimiento: lleva al s
   // 1. En la agenda de ese mes, con «Cotizar renovación» en el panel de la entrada.
   await page.goto("/calendario?mes=2040-02&vista=agenda");
   const entrada = page.getByRole("link", {
-    name: new RegExp(codigoOriginal?.[0] ?? ""),
+    name: new RegExp(codigoOriginal),
   });
   await entrada.click();
   await expect(
@@ -141,16 +68,15 @@ test("desde el calendario se cotiza la renovación de un vencimiento: lleva al s
     .getByRole("link", { name: "Cotizar renovación" })
     .click();
   const renovacion = ventana(page, "Cotizar renovación");
-  await expect(renovacion).toContainText("Camión ZZ001ZZ");
+  await expect(renovacion).toContainText("Renovar contrato");
   await renovacion.getByRole("button", { name: "Confirmar" }).click();
-  await expect(page).toHaveURL(/\/servicios\/[0-9a-f-]{36}\/[a-z-]+$/);
+  await expect(page).toHaveURL(/[/]servicios[/][0-9a-f-]{36}[/][a-z-]+$/);
   await expect(estado).toHaveText("Creado");
   await expect(page.locator("h1")).toContainText(
-    `Renovación de ${codigoOriginal?.[0]}`,
+    `Renovación de ${codigoOriginal}`,
   );
   const urlNuevo = page.url();
-  const codigoNuevo = (await page.locator("h1").innerText()).match(CODIGO);
-  expect(codigoNuevo, "el título del nuevo no trae su código").not.toBeNull();
+  const codigoNuevo = await codigoDelServicio(page);
 
   // 3. Sigue en el calendario, renovado, con el enlace al servicio nuevo.
   await page.goto("/calendario?mes=2040-02&vista=agenda");
@@ -160,8 +86,6 @@ test("desde el calendario se cotiza la renovación de un vencimiento: lleva al s
   await expect(
     panel.getByRole("link", { name: "Cotizar renovación" }),
   ).toHaveCount(0);
-  await panel
-    .getByRole("link", { name: codigoNuevo?.[0] ?? "", exact: true })
-    .click();
+  await panel.getByRole("link", { name: codigoNuevo, exact: true }).click();
   await expect(page).toHaveURL(urlNuevo);
 });

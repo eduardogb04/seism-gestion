@@ -159,3 +159,47 @@ export async function asegurarOperadora(
   await asegurarUsuarioOperador(admin, OPERADORA);
   await contexto.close();
 }
+
+/** El código del servicio abierto (SRV-AAAA-NNN), del renglón de arriba del encabezado. */
+export async function codigoDelServicio(page: Page): Promise<string> {
+  const texto = await page
+    .getByText(/^SRV-[0-9]{4}-[0-9]{3}/)
+    .first()
+    .innerText();
+  return texto.match(/SRV-[0-9]{4}-[0-9]{3}/)?.[0] ?? texto;
+}
+
+/** Despliega una sección plegada del panel (los paneles de «Finalizado» las traen cerradas). */
+export async function desplegar(page: Page, seccion: string): Promise<void> {
+  const region = page.getByRole("region", { name: seccion, exact: true });
+  const boton = region.getByRole("button", { name: seccion, exact: true });
+  if ((await boton.getAttribute("aria-expanded")) === "false") {
+    await boton.click();
+  }
+}
+
+/**
+ * Alta + cotización + orden de compra + (camión) + modalidad puntual +
+ * ejecución + finalización: el servicio queda en «Finalizado».
+ */
+export async function servicioFinalizado(
+  page: Page,
+  titulo: string,
+  numeroDeOrden: string,
+  opciones: Parameters<typeof altaDeServicio>[2] & { camion?: string } = {},
+): Promise<void> {
+  const { camion, ...paraElAlta } = opciones;
+  await servicioAdjudicado(page, titulo, numeroDeOrden, paraElAlta);
+  if (camion !== undefined) {
+    await agregarCamion(page, camion);
+  }
+  await elegirPuntual(page);
+  await confirmarEtapa(page, "Iniciar ejecución");
+  await expect(page.locator("[data-estado-del-servicio]")).toHaveText(
+    "En ejecución",
+  );
+  await confirmarEtapa(page, "Finalizar servicio");
+  await expect(page.locator("[data-estado-del-servicio]")).toHaveText(
+    "Finalizado",
+  );
+}

@@ -70,7 +70,7 @@ test("una operadora carga un suceso en un servicio y uno suelto, y los ve juntos
     .click();
   await cargarSuceso(page, DEL_SERVICIO);
   const encabezado = await page.getByText(/^SRV-[0-9]{4}-[0-9]{3}/).first().innerText();
-  const codigo = encabezado.slice(0, encabezado.indexOf(" "));
+  const codigo = encabezado.match(/SRV-[0-9]{4}-[0-9]{3}/)?.[0] ?? encabezado;
   expect(codigo).toMatch(/^SRV-\d{4}-\d{3}$/);
 
   // 2. La ficha del cliente, desde su listado.

@@ -42,9 +42,7 @@ export async function altaDeServicio(
   await alta
     .getByLabel("Cliente")
     .selectOption({ label: "Empresa Ejemplo Uno S.A." });
-  await alta
-    .getByLabel("Tipo de servicio")
-    .selectOption({ label: tipo });
+  await alta.getByLabel("Tipo de servicio").selectOption({ label: tipo });
   await alta.getByLabel("Título").fill(titulo);
   if (recurrente !== undefined) {
     await alta.getByLabel("Contratación").selectOption("recurrente");
@@ -121,10 +119,7 @@ export async function elegirPuntual(page: Page): Promise<void> {
 }
 
 /** Pasa a otra etapa con el botón de la acción principal y su confirmación. */
-export async function confirmarEtapa(
-  page: Page,
-  boton: string,
-): Promise<void> {
+export async function confirmarEtapa(page: Page, boton: string): Promise<void> {
   await page.getByRole("link", { name: boton, exact: true }).first().click();
   await ventana(page, boton).getByRole("button", { name: "Confirmar" }).click();
 }

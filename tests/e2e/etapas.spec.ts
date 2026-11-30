@@ -197,9 +197,7 @@ for (const { estado, cotizado, motivo } of CIERRES) {
       .getByRole("button", { name: "Confirmar" })
       .click();
 
-    await expect(page.locator("[data-estado-del-servicio]")).toHaveText(
-      estado,
-    );
+    await expect(page.locator("[data-estado-del-servicio]")).toHaveText(estado);
     await expect(page).toHaveURL(/[/]salida$/);
     const cierreVisible = page.locator("[data-cierre]");
     await expect(cierreVisible).toContainText(motivo);

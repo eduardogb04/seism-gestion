@@ -46,7 +46,10 @@ function ventana(page: Page, titulo: string) {
 }
 
 async function cargarSuceso(page: Page, texto: string): Promise<void> {
-  await page.getByRole("link", { name: /^(Nuevo suceso|Observación)$/ }).first().click();
+  await page
+    .getByRole("link", { name: /^(Nuevo suceso|Observación)$/ })
+    .first()
+    .click();
   const nuevo = ventana(page, "Nueva observación");
   await nuevo.getByLabel("Qué pasó").fill(texto);
   await nuevo.getByRole("button", { name: "Cargar" }).click();
@@ -69,7 +72,10 @@ test("una operadora carga un suceso en un servicio y uno suelto, y los ve juntos
     .getByRole("link")
     .click();
   await cargarSuceso(page, DEL_SERVICIO);
-  const encabezado = await page.getByText(/^SRV-[0-9]{4}-[0-9]{3}/).first().innerText();
+  const encabezado = await page
+    .getByText(/^SRV-[0-9]{4}-[0-9]{3}/)
+    .first()
+    .innerText();
   const codigo = encabezado.match(/SRV-[0-9]{4}-[0-9]{3}/)?.[0] ?? encabezado;
   expect(codigo).toMatch(/^SRV-\d{4}-\d{3}$/);
 

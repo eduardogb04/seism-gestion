@@ -62,13 +62,6 @@ function ventana(page: Page, titulo: string) {
   return page.getByRole("dialog", { name: titulo });
 }
 
-/** El dato del encabezado del servicio con esa etiqueta. */
-function delEncabezado(page: Page, etiqueta: string) {
-  return page
-    .locator("header dt", { hasText: new RegExp(`^${etiqueta}$`) })
-    .locator("xpath=following-sibling::dd[1]");
-}
-
 function tablaConColumna(page: Page, columna: string) {
   return page
     .getByRole("table")
@@ -237,7 +230,9 @@ test("una operadora cobra facturas en partes, con retención y en pesos de una f
   await expect(porCobrar.getByRole("cell").nth(2)).toContainText(
     /Vencida hace [0-9]+ días/,
   );
-  await expect(porCobrar.getByRole("cell").nth(4)).toHaveText(/^ARS.?1[.]210,00$/);
+  await expect(porCobrar.getByRole("cell").nth(4)).toHaveText(
+    /^ARS.?1[.]210,00$/,
+  );
   // La fila entera lleva a la factura: sus datos, lo que falta cobrar y el mismo botón.
   await porCobrar.getByRole("link", { name: FACTURA_EN_PESOS }).click();
   await expect(page).toHaveURL(/\/servicios\/facturas\/[0-9a-f-]{36}$/);
@@ -261,7 +256,9 @@ test("una operadora cobra facturas en partes, con retención y en pesos de una f
     cuenta: "Caja · ARS",
     ordenDePago: "OP-E2E-1",
   });
-  await expect(primero.locator("[data-pendiente]")).toHaveText(/^ARS.?1[.]210,00$/);
+  await expect(primero.locator("[data-pendiente]")).toHaveText(
+    /^ARS.?1[.]210,00$/,
+  );
   await primero.getByRole("button", { name: "Cobrar" }).click();
   await expect(ventana(page, "Cobrar factura")).toHaveCount(0);
   await expect(page).toHaveURL(/\/servicios\/por-cobrar/);
@@ -280,7 +277,9 @@ test("una operadora cobra facturas en partes, con retención y en pesos de una f
     "05/10/2026",
   );
   await expect(filaDelPrimero.getByRole("cell").nth(1)).toHaveText("34");
-  await expect(filaDelPrimero.getByRole("cell").nth(2)).toHaveText(/^ARS.?500,00$/);
+  await expect(filaDelPrimero.getByRole("cell").nth(2)).toHaveText(
+    /^ARS.?500,00$/,
+  );
   await expect(filaDelPrimero.getByRole("cell").nth(4)).toHaveText(/^Caja/);
   await expect(filaDelPrimero.getByRole("cell").nth(9)).toHaveText("OP-E2E-1");
 
@@ -361,10 +360,13 @@ test("una operadora cobra facturas en partes, con retención y en pesos de una f
   const filaEnDolares = cobros
     .getByRole("row")
     .filter({ hasText: "Cotización de prueba" });
-  await expect(filaEnDolares.getByRole("cell").nth(2)).toHaveText(/^USD.?50,00$/);
-  await expect(filaEnDolares.getByRole("cell").nth(5)).toHaveText(/^ARS.?60[.]000,00$/);
+  await expect(filaEnDolares.getByRole("cell").nth(2)).toHaveText(
+    /^USD.?50,00$/,
+  );
+  await expect(filaEnDolares.getByRole("cell").nth(5)).toHaveText(
+    /^ARS.?60[.]000,00$/,
+  );
   await expect(filaEnDolares.getByRole("cell").nth(6)).toHaveText(
     "1.200,00 · Cotización de prueba",
   );
-
 });

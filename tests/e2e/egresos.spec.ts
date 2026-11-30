@@ -19,8 +19,8 @@
 
 import { readFile } from "node:fs/promises";
 import { type Browser, expect, type Page, test } from "@playwright/test";
-import { asegurarUsuarioOperador } from "./_arnes/usuarios.ts";
 import { confirmarBaja } from "./_arnes/baja.ts";
+import { asegurarUsuarioOperador } from "./_arnes/usuarios.ts";
 
 const ADMIN = "admin@ejemplo.test";
 const OPERADORA = "operador.catalogos@ejemplo.test";

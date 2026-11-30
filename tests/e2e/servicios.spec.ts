@@ -145,9 +145,14 @@ test("una operadora da de alta un servicio, le marca un sitio, carga un suceso, 
   await expect(page.getByLabel("Planta Ejemplo Sur")).not.toBeChecked();
 
   // 4. Una observación: queda en la actividad, con quién la cargó.
-  await page.getByRole("link", { name: "Observación", exact: true }).first().click();
+  await page
+    .getByRole("link", { name: "Observación", exact: true })
+    .first()
+    .click();
   const suceso = ventana(page, "Nueva observación");
-  await expect(suceso.getByLabel("Fecha")).toHaveValue(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/);
+  await expect(suceso.getByLabel("Fecha")).toHaveValue(
+    /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/,
+  );
   await suceso.getByLabel("Qué pasó").fill("Llamó el cliente para posponer");
   await suceso.getByRole("button", { name: "Cargar" }).click();
   await expect(ventana(page, "Nueva observación")).toHaveCount(0);
@@ -175,9 +180,9 @@ test("una operadora da de alta un servicio, le marca un sitio, carga un suceso, 
   await expect(estado).toHaveText("Cancelado");
 
   // 6. Cancelado se mira (F5-01): ni la baja ni la edición se ofrecen.
-  await expect(
-    page.getByRole("button", { name: "Más acciones" }),
-  ).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Más acciones" })).toHaveCount(
+    0,
+  );
 
   await page.goto("/servicios?vista=tabla");
   await expect(fila(page, new RegExp(TITULO)).first()).toContainText(

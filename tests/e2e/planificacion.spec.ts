@@ -13,7 +13,6 @@
  */
 
 import { type Browser, expect, test } from "@playwright/test";
-import { asegurarUsuarioOperador } from "./_arnes/usuarios.ts";
 import {
   ADMIN,
   entrarComo,
@@ -21,6 +20,7 @@ import {
   servicioAdjudicado,
   ventana,
 } from "./_arnes/servicio.ts";
+import { asegurarUsuarioOperador } from "./_arnes/usuarios.ts";
 
 const TITULO = "Planificación de prueba — ejemplo";
 
@@ -50,7 +50,9 @@ test("una operadora carga un hito y un camión en «Adjudicado», inicia la ejec
 
   // 1. Un hito y un camión. Todavía no se puede tildar.
   await page.getByRole("button", { name: "Agregar hito" }).click();
-  await page.getByRole("textbox", { name: "Hito" }).fill("Entrega del informe de arranque");
+  await page
+    .getByRole("textbox", { name: "Hito" })
+    .fill("Entrega del informe de arranque");
   await page.getByRole("button", { name: "Confirmar" }).click();
   const filaDelHito = page.locator(
     '[data-hito="Entrega del informe de arranque"]',
@@ -59,7 +61,9 @@ test("una operadora carga un hito y un camión en «Adjudicado», inicia la ejec
 
   const camiones = page.getByRole("region", { name: "Camiones del cliente" });
   await camiones.getByRole("button", { name: "Agregar camión" }).click();
-  await camiones.getByLabel("Camión").selectOption({ label: "ZZ001ZZ · ZZ101ZZ" });
+  await camiones
+    .getByLabel("Camión")
+    .selectOption({ label: "ZZ001ZZ · ZZ101ZZ" });
   await camiones.getByRole("button", { name: "Confirmar" }).click();
   await expect(camiones).toContainText("ZZ001ZZ");
 

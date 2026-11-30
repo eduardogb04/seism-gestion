@@ -23,7 +23,9 @@ test("cobrar una factura de un servicio mensual muestra lo devengado a la fecha"
   await entrarComo(page, ADMIN);
 
   await page.goto("/servicios?vista=tabla");
-  await page.getByRole("searchbox", { name: "Buscar servicios" }).fill("Alquiler mensual");
+  await page
+    .getByRole("searchbox", { name: "Buscar servicios" })
+    .fill("Alquiler mensual");
   await page.keyboard.press("Enter");
   await page
     .getByRole("row", { name: new RegExp(TITULO) })

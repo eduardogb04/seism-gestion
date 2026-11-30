@@ -9,6 +9,7 @@ import { FilePen, Upload } from "lucide-react";
 import { CLIENTES } from "../../../casos-uso/abm/clientes.ts";
 import { GRUPOS } from "../../../casos-uso/abm/grupos.ts";
 import { armado } from "../../../infraestructura/arranque/armado.ts";
+import { CamionesDelCliente } from "../_piezas/camiones-del-cliente.tsx";
 import { RecursosAgrupados } from "../_piezas/recursos-agrupados.tsx";
 import { accionPrincipalDe } from "./_molde/accion-principal.ts";
 import {
@@ -167,7 +168,13 @@ export async function PanelCreado({
           parametros={parametros}
         />
       </Seccion>
-      {/* En «Creado» no se cargan recursos, pero los camiones de una renovación llegan copiados: se ven. */}
+      {/* En «Creado» no se cargan camiones ni recursos, pero los de una renovación llegan copiados: se ven. */}
+      <CamionesDelCliente
+        clave="creado.camiones"
+        servicioId={servicio.id}
+        puedeEscribir={puedeEscribir}
+        parametros={parametros}
+      />
       {detalle.recursos.length === 0 ? null : (
         <Seccion
           clave="creado.recursos"

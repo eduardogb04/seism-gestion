@@ -347,6 +347,8 @@ model Camion {
 
   recursos     ServicioRecurso[]
   vencimientos ServicioVencimiento[]
+  servicios    ServicioCamion[]
+  inspecciones CamionInspeccion[]
 
   @@map("camiones")
 }
@@ -626,6 +628,8 @@ model Servicio {
   recursos      ServicioRecurso[]
   vencimientos  ServicioVencimiento[] @relation("VencimientosDelServicio")
   renueva       ServicioVencimiento[] @relation("RenovacionDeVencimiento")
+  camiones      ServicioCamion[]
+  inspecciones  CamionInspeccion[]
 
   @@map("servicios")
 }
@@ -727,6 +731,53 @@ model ServicioRecurso {
   @@index([servicioId])
   @@index([camionId])
   @@map("servicios_recursos")
+}
+
+// Los camiones del cliente sobre los que se trabaja en un servicio (R11) y qué inspecciones se les
+// hacen (`visual_externa`, `visual_interna`, `estanqueidad`, `espesores`). Un camión una sola vez por
+// servicio entre los no eliminados: `servicios_camiones_unico`, solo en la migración.
+model ServicioCamion {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  servicioId     String    @map("servicio_id") @db.Uuid
+  servicio       Servicio  @relation(fields: [servicioId], references: [id], onDelete: Restrict)
+  camionId       String    @map("camion_id") @db.Uuid
+  camion         Camion    @relation(fields: [camionId], references: [id], onDelete: Restrict)
+  inspecciones   String[]
+  creadoEn       DateTime  @map("creado_en") @db.Timestamptz(3)
+  creadoPor      Json      @map("creado_por") @db.JsonB
+  actualizadoEn  DateTime  @map("actualizado_en") @db.Timestamptz(3)
+  actualizadoPor Json      @map("actualizado_por") @db.JsonB
+  eliminadoEn    DateTime? @map("eliminado_en") @db.Timestamptz(3)
+  eliminadoPor   Json?     @map("eliminado_por") @db.JsonB
+
+  @@index([servicioId])
+  @@index([camionId])
+  @@map("servicios_camiones")
+}
+
+// Una inspección hecha a un camión (R11): de cada tipo, la de fecha mayor es el reloj de su
+// vencimiento. Se registran al finalizar el servicio y se corrigen en la ficha del camión.
+model CamionInspeccion {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  camionId       String    @map("camion_id") @db.Uuid
+  camion         Camion    @relation(fields: [camionId], references: [id], onDelete: Restrict)
+  tipo           String
+  fecha          DateTime  @db.Date
+  servicioId     String?   @map("servicio_id") @db.Uuid
+  servicio       Servicio? @relation(fields: [servicioId], references: [id], onDelete: Restrict)
+  // `aprobado` u `observado`.
+  resultado      String    @default("aprobado")
+  observaciones  String?
+  creadoEn       DateTime  @map("creado_en") @db.Timestamptz(3)
+  creadoPor      Json      @map("creado_por") @db.JsonB
+  actualizadoEn  DateTime  @map("actualizado_en") @db.Timestamptz(3)
+  actualizadoPor Json      @map("actualizado_por") @db.JsonB
+  eliminadoEn    DateTime? @map("eliminado_en") @db.Timestamptz(3)
+  eliminadoPor   Json?     @map("eliminado_por") @db.JsonB
+
+  @@index([camionId])
+  @@index([servicioId])
+  @@map("camiones_inspecciones")
 }
 
 // Cuándo vence un trabajo terminado (F4-02, ADR 0045): uno por camión, por sitio

@@ -135,6 +135,7 @@ const QUE: Record<EntradaDelCalendario["tipo"], (titulo: string) => string> = {
   cuota: () => "Cuota a facturar",
   egreso: (titulo) => titulo,
   ajuste: () => "Ajuste por validar",
+  camion: (titulo) => titulo.split(" · ")[0] ?? "Inspección",
 };
 
 function masUrgente(a: AvisoDeServicio, b: AvisoDeServicio): AvisoDeServicio {

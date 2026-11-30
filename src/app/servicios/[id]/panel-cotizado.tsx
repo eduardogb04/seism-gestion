@@ -18,6 +18,7 @@ import { ETIQUETAS_DE_ESTADO } from "../../../casos-uso/servicios/formulario.ts"
 import type { DetalleDeServicio } from "../../../casos-uso/servicios/servicios.ts";
 import { armado } from "../../../infraestructura/arranque/armado.ts";
 import { PORCENTAJE } from "../../_ui/tarjeta-kpi.tsx";
+import { CamionesDelCliente } from "../_piezas/camiones-del-cliente.tsx";
 import { accionPrincipalDe } from "./_molde/accion-principal.ts";
 import { PanelDeEtapa, Seccion } from "./_molde/panel-de-etapa.tsx";
 import {
@@ -152,6 +153,12 @@ export async function PanelCotizado({
           />
         )}
       </Seccion>
+      <CamionesDelCliente
+        clave="cotizado.camiones"
+        servicioId={servicio.id}
+        puedeEscribir={puedeEscribir}
+        parametros={parametros}
+      />
       <Seccion
         clave="cotizado.alcance"
         titulo="Documentación de alcance"

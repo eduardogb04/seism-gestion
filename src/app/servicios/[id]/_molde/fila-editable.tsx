@@ -17,13 +17,15 @@ import { Check, Plus, X } from "lucide-react";
 import { type ReactNode, useActionState, useEffect, useState } from "react";
 import type { EstadoFormulario } from "../../../_ui/formulario-abm.tsx";
 
+type CondicionDeCampo = { readonly campo: string; readonly valor: string };
+
 export type CampoEnLinea = {
   readonly nombre: string;
   readonly etiqueta: string;
   readonly tipo?: "texto" | "fecha" | "opcion";
   readonly opciones?: readonly { valor: string; texto: string }[];
-  /** Se muestra solo cuando otro campo vale esto (el camión, si el tipo es camión). */
-  readonly soloSi?: { readonly campo: string; readonly valor: string };
+  /** Se muestra solo cuando otro campo vale esto (o, en una lista, cuando todas se cumplen). */
+  readonly soloSi?: CondicionDeCampo | readonly CondicionDeCampo[];
   /** Ancho mínimo en rem del control. */
   readonly ancho?: number;
   readonly requerido?: boolean;
@@ -79,9 +81,12 @@ export function FilaEditable({
     >
       <div className="flex flex-wrap items-end gap-2">
         {campos
-          .filter(
-            ({ soloSi }) =>
-              soloSi === undefined || valores[soloSi.campo] === soloSi.valor,
+          .filter(({ soloSi }) =>
+            soloSi === undefined
+              ? true
+              : [soloSi]
+                  .flat()
+                  .every(({ campo, valor }) => valores[campo] === valor),
           )
           .map((campo, lugar) => {
             const propios = {

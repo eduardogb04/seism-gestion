@@ -7,6 +7,7 @@ import {
   type LucideIcon,
   Play,
   Receipt,
+  Truck,
   Wallet,
 } from "lucide-react";
 import { Popover } from "radix-ui";
@@ -24,7 +25,8 @@ export type EntradaDeAviso = {
     | "inicio"
     | "cotizacion"
     | "ajuste"
-    | "cuota";
+    | "cuota"
+    | "camion";
   readonly fecha: string;
   readonly titulo: string;
   readonly importe: string | null;
@@ -49,6 +51,7 @@ const ICONO: Record<EntradaDeAviso["tipo"], LucideIcon> = {
   cotizacion: FileText,
   ajuste: FileText,
   cuota: Receipt,
+  camion: Truck,
 };
 
 /** Lo vencido primero (lo más viejo arriba), después lo próximo por fecha. */

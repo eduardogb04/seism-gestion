@@ -5,6 +5,12 @@
  */
 
 import { KanbanSquare, Plus, Rows3, UserRound } from "lucide-react";
+import { CLIENTES } from "../../casos-uso/abm/clientes.ts";
+import {
+  camposDe,
+  MARCADA,
+  valoresDeAlta,
+} from "../../casos-uso/abm/definicion.ts";
 import { ROLES_QUE_ESCRIBEN_SERVICIOS } from "../../casos-uso/servicios/servicios.ts";
 import { ESTADOS_SERVICIO } from "../../dominio/servicios/estados.ts";
 import { armado } from "../../infraestructura/arranque/armado.ts";
@@ -298,6 +304,10 @@ async function VentanaDeAlta({
 }) {
   const formulario = await armado().servicios.formulario();
   const { campos, elegibles } = formulario;
+  const [elegiblesDeCliente, camposDeCliente] = [
+    await armado().abm.opciones(CLIENTES),
+    camposDe(CLIENTES),
+  ];
   // Desde la ficha del cliente (`?clienteId=`), el alta llega con él elegido.
   const escrito =
     clienteId === undefined
@@ -309,6 +319,15 @@ async function VentanaDeAlta({
         accion={crearServicio}
         campos={campos}
         elegibles={elegibles}
+        cliente={{
+          campos: camposDeCliente,
+          elegibles: elegiblesDeCliente,
+          // Desde un servicio se crea un cliente: viene marcado.
+          inicial: {
+            escrito: { ...valoresDeAlta(CLIENTES), esCliente: MARCADA },
+            errores: {},
+          },
+        }}
         inicial={{ escrito, errores: {} }}
         enviar={{ texto: "Guardar", variante: "primario" }}
         rutaAlCancelar={rutaAlCerrar}

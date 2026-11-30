@@ -103,6 +103,34 @@ export async function crearTipoDeServicio(
       };
 }
 
+export type ResultadoDeClienteNuevo = EstadoFormulario & {
+  readonly creado?: { readonly id: string; readonly nombre: string };
+};
+
+/** Da de alta un cliente desde el alta de un servicio, sin salir de ella: mismos campos y validaciones del ABM. */
+export async function crearClienteEnLinea(
+  _previo: EstadoFormulario,
+  formulario: FormData,
+): Promise<ResultadoDeClienteNuevo> {
+  const escrito = escritoEn(formulario);
+  const resultado = await conActorDeSesion((actor) =>
+    armado().abm.crear(actor, CLIENTES, escrito),
+  );
+  if (!resultado.ok) {
+    return { escrito, errores: {}, error: pantallaDeCodigo(resultado.codigo) };
+  }
+  if (!resultado.valor.ok) {
+    return { escrito, errores: resultado.valor.errores };
+  }
+  const { id, razonSocial } = resultado.valor.registro.valor;
+  return {
+    escrito,
+    errores: {},
+    hecho: true,
+    creado: { id, nombre: razonSocial },
+  };
+}
+
 export async function guardarServicio(
   id: string,
   _previo: EstadoFormulario,

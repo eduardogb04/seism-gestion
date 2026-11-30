@@ -255,6 +255,7 @@ export function FormularioAbm({
   despuesDe,
   enviar: { texto, variante },
   rutaAlCancelar,
+  alCancelar,
 }: {
   readonly accion: (
     previo: EstadoFormulario,
@@ -281,6 +282,8 @@ export function FormularioAbm({
     readonly variante: VarianteDeBoton;
   };
   readonly rutaAlCancelar: string;
+  /** Cancelar sin navegar (una ventana que no es de la URL): en vez del enlace, un botón. */
+  readonly alCancelar?: (() => void) | undefined;
 }) {
   const [estado, alEnviar, enviando] = useActionState(accion, inicial);
   const router = useRouter();
@@ -397,14 +400,20 @@ export function FormularioAbm({
           {enviando ? "Guardando…" : texto}
         </Boton>
         {/* La baja no tiene campos: el foco entra por *Cancelar*, la salida segura. */}
-        <Enlace
-          href={rutaAlCancelar}
-          scroll={false}
-          data-autofocus={campos.length === 0 ? true : undefined}
-          className={clasesDeBoton("fantasma")}
-        >
-          Cancelar
-        </Enlace>
+        {alCancelar === undefined ? (
+          <Enlace
+            href={rutaAlCancelar}
+            scroll={false}
+            data-autofocus={campos.length === 0 ? true : undefined}
+            className={clasesDeBoton("fantasma")}
+          >
+            Cancelar
+          </Enlace>
+        ) : (
+          <Boton variante="fantasma" type="button" onClick={alCancelar}>
+            Cancelar
+          </Boton>
+        )}
       </div>
     </form>
   );

@@ -253,7 +253,7 @@ export function crearCasosUsoPagos({
         const proveedor =
           datos.proveedorId === null
             ? null
-            : await repos.abm("Cliente").buscarPorId(datos.proveedorId);
+            : await repos.abm("Proveedor").buscarPorId(datos.proveedorId);
         const servicio =
           datos.servicioId === null
             ? null

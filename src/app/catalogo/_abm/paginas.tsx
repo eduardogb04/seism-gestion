@@ -118,6 +118,7 @@ export async function ContenidoDeVentana<E extends EntidadAbm>({
   vuelta,
   rutaAlCerrar,
   preseleccion,
+  antesDelAlta,
 }: {
   readonly definicion: DefinicionAbm<E>;
   readonly pedida: VentanaPedida;
@@ -125,6 +126,8 @@ export async function ContenidoDeVentana<E extends EntidadAbm>({
   readonly rutaAlCerrar: string;
   /** Lo que el alta trae elegido desde otra pantalla (el servicio, desde su panel). */
   readonly preseleccion: Escrito;
+  /** Algo para mostrar sobre el formulario del alta (un selector que precarga, por ejemplo). */
+  readonly antesDelAlta?: ReactNode;
 }) {
   const { entidad, singular } = definicion;
   const elegibles = await armado().abm.opciones(
@@ -141,18 +144,21 @@ export async function ContenidoDeVentana<E extends EntidadAbm>({
   try {
     if (pedida.clave === "nuevo") {
       contenido = (
-        <FormularioAbm
-          accion={crearRegistro.bind(null, entidad, vuelta)}
-          campos={camposDe(definicion)}
-          elegibles={elegibles}
-          archivo={archivoDe(definicion)}
-          inicial={{
-            escrito: { ...valoresDeAlta(definicion), ...preseleccion },
-            errores: {},
-          }}
-          enviar={{ texto: "Guardar", variante: "primario" }}
-          rutaAlCancelar={rutaAlCerrar}
-        />
+        <>
+          {antesDelAlta}
+          <FormularioAbm
+            accion={crearRegistro.bind(null, entidad, vuelta)}
+            campos={camposDe(definicion)}
+            elegibles={elegibles}
+            archivo={archivoDe(definicion)}
+            inicial={{
+              escrito: { ...valoresDeAlta(definicion), ...preseleccion },
+              errores: {},
+            }}
+            enviar={{ texto: "Guardar", variante: "primario" }}
+            rutaAlCancelar={rutaAlCerrar}
+          />
+        </>
       );
     } else {
       const { valor } = await armado().abm.obtener(definicion, pedida.valor);
@@ -224,11 +230,16 @@ export async function PaginaListado<E extends EntidadAbm>({
   sesion,
   bajada,
   searchParams,
+  preseleccion: preseleccionPropia,
+  antesDelAlta,
 }: {
   readonly definicion: DefinicionAbm<E>;
   readonly sesion: SesionValida;
   /** Una frase corta que dice para qué sirve el padrón. */
   readonly bajada?: string;
+  /** Lo que el alta trae cargado desde la página (se suma a lo que pida la URL). */
+  readonly preseleccion?: Escrito;
+  readonly antesDelAlta?: ReactNode;
 } & PropsListado) {
   const parametros = await searchParams;
   const listado = await armado().abm.listar(definicion, parametros);
@@ -290,7 +301,9 @@ export async function PaginaListado<E extends EntidadAbm>({
           pedida={pedida}
           vuelta={consultaDe(vista)}
           rutaAlCerrar={enlace(definicion.ruta, vista)}
+          antesDelAlta={antesDelAlta}
           preseleccion={{
+            ...preseleccionPropia,
             ...(typeof parametros.servicio === "string" &&
             "servicioId" in definicion.campos
               ? { servicioId: parametros.servicio }

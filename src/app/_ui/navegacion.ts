@@ -12,6 +12,7 @@ import {
   type LucideIcon,
   MapPin,
   Receipt,
+  Store,
   Tags,
   TrendingUp,
   Truck,
@@ -70,6 +71,7 @@ export const GRUPOS: readonly Grupo[] = [
       },
       { texto: "Egresos", ruta: "/egresos", Icono: Receipt, atajo: "e" },
       { texto: "Por pagar", ruta: "/egresos/pagos", Icono: Wallet },
+      { texto: "Proveedores", ruta: "/catalogo/proveedores", Icono: Store },
     ],
   },
   {
@@ -120,7 +122,8 @@ export const GRUPOS: readonly Grupo[] = [
 export const ALTAS = [
   { texto: "Servicio", ruta: "/servicios?nuevo=1", atajo: "N" },
   { texto: "Egreso", ruta: "/egresos?nuevo=1" },
-  { texto: "Cliente o proveedor", ruta: "/catalogo/clientes?nuevo=1" },
+  { texto: "Cliente", ruta: "/catalogo/clientes?nuevo=1" },
+  { texto: "Proveedor", ruta: "/catalogo/proveedores?nuevo=1" },
 ] as const;
 
 /** La sección activa: la de ruta más larga que contiene a la actual. */

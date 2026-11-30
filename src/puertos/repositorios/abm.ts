@@ -47,6 +47,18 @@ type EntidadesAbm = {
     readonly emailFacturacion: string | null;
     readonly observaciones: string | null;
   };
+  readonly Proveedor: {
+    readonly razonSocial: string;
+    readonly nombreCorto: string | null;
+    readonly cuit: string | null;
+    readonly rubro: string | null;
+    readonly contacto: string | null;
+    readonly email: string | null;
+    readonly telefono: string | null;
+    /** «También es cliente»: el cliente con el que comparte ficha. */
+    readonly clienteId: string | null;
+    readonly observaciones: string | null;
+  };
   readonly Sitio: {
     readonly clienteId: string;
     readonly nombre: string;

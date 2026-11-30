@@ -19,12 +19,14 @@ import { EGRESOS } from "./egresos.ts";
 import { GRUPOS } from "./grupos.ts";
 import { PLANTILLAS_DE_HITOS } from "./plantillas-de-hitos.ts";
 import { PLANTILLAS_DE_RECURSOS } from "./plantillas-de-recursos.ts";
+import { PROVEEDORES } from "./proveedores.ts";
 import { SITIOS } from "./sitios.ts";
 import { TIPOS_DE_SERVICIO } from "./tipos-de-servicio.ts";
 
 export const DEFINICIONES: { readonly [E in EntidadAbm]: DefinicionAbm<E> } = {
   Grupo: GRUPOS,
   Cliente: CLIENTES,
+  Proveedor: PROVEEDORES,
   Sitio: SITIOS,
   Camion: CAMIONES,
   TipoServicio: TIPOS_DE_SERVICIO,

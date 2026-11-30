@@ -249,12 +249,42 @@ model Cliente {
   eliminadoEn      DateTime?        @map("eliminado_en") @db.Timestamptz(3)
   eliminadoPor     Json?            @map("eliminado_por") @db.JsonB
   sitios           Sitio[]
-  egresos          Egreso[]
   camiones         Camion[]
   servicios        Servicio[]
   sucesos          ServicioSuceso[]
+  proveedores      Proveedor[]
 
   @@map("clientes")
+}
+
+// Proveedores (R9): el padrón de a quién se le paga, aparte de los clientes.
+// `clienteId` es el vínculo cruzado «también es cliente»: quien es las dos cosas
+// tiene su ficha de cliente y la de proveedor, enlazadas. La razón social (sin
+// distinguir mayúsculas), el CUIT (si lo tiene) y el cliente vinculado son únicos
+// entre los no eliminados: índices `proveedores_razon_social_unico`,
+// `proveedores_cuit_unico` y `proveedores_cliente_id_unico`, solo en la
+// migración (Prisma no declara índices parciales ni sobre expresiones).
+model Proveedor {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  razonSocial    String    @map("razon_social")
+  nombreCorto    String?   @map("nombre_corto")
+  cuit           String?
+  rubro          String?
+  contacto       String?
+  email          String?
+  telefono       String?
+  observaciones  String?
+  clienteId      String?   @map("cliente_id") @db.Uuid
+  cliente        Cliente?  @relation(fields: [clienteId], references: [id], onDelete: Restrict)
+  creadoEn       DateTime  @map("creado_en") @db.Timestamptz(3)
+  creadoPor      Json      @map("creado_por") @db.JsonB
+  actualizadoEn  DateTime  @map("actualizado_en") @db.Timestamptz(3)
+  actualizadoPor Json      @map("actualizado_por") @db.JsonB
+  eliminadoEn    DateTime? @map("eliminado_en") @db.Timestamptz(3)
+  eliminadoPor   Json?     @map("eliminado_por") @db.JsonB
+  egresos        Egreso[]
+
+  @@map("proveedores")
 }
 
 // Sitios (F1-05): donde está la instalación de un cliente. Los tanques no son
@@ -458,7 +488,7 @@ model Egreso {
   centroCostoId     String      @map("centro_costo_id") @db.Uuid
   centroCosto       CentroCosto @relation(fields: [centroCostoId], references: [id], onDelete: Restrict)
   proveedorId       String?     @map("proveedor_id") @db.Uuid
-  proveedor         Cliente?    @relation(fields: [proveedorId], references: [id], onDelete: Restrict)
+  proveedor         Proveedor?  @relation(fields: [proveedorId], references: [id], onDelete: Restrict)
   numeroComprobante String?     @map("numero_comprobante")
   importeCentavos   BigInt      @map("importe_centavos")
   importeMoneda     String      @map("importe_moneda")

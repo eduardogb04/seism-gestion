@@ -41,6 +41,7 @@ export async function altaDeServicio(
     tipoServicioId: tipo.id,
     titulo,
     modalidad: "puntual",
+    llevaFactura: "si",
     responsableId,
     fechaPedido: "2031-07-01",
     vigenciaDesde: "",
@@ -76,6 +77,7 @@ export async function sembrarServicio(
     nombre: "Auditoría de ejemplo",
     descripcion: "",
     modalidad: "puntual",
+    llevaFactura: "si",
     activo: "si",
   });
   if (!cliente.ok || !tipo.ok) {

@@ -24,6 +24,7 @@ import { Ajustes } from "../../src/app/servicios/_piezas/ajustes.tsx";
 import { crearCasosUsoAbm } from "../../src/casos-uso/abm/abm.ts";
 import { CUENTAS } from "../../src/casos-uso/abm/cuentas.ts";
 import type { Escrito } from "../../src/casos-uso/abm/definicion.ts";
+import { crearCasosUsoAjustesDeFacturacion } from "../../src/casos-uso/servicios/ajustes-facturacion.ts";
 import {
   type Ajuste,
   crearCasosUsoAjustes,
@@ -152,12 +153,48 @@ function escritoDe(cambios: Escrito = {}): Escrito {
   };
 }
 
-function cargar(ajuste: Ajuste, cambios: Escrito = {}) {
-  return ajustes().crear(admin, servicioId, ajuste, escritoDe(cambios), null);
+function cargar(ajuste: Ajuste, cambios: Escrito = {}, desdeAjusteId?: string) {
+  return ajustes().crear(
+    admin,
+    servicioId,
+    ajuste,
+    escritoDe(cambios),
+    null,
+    desdeAjusteId,
+  );
+}
+
+/** Un recargo propuesto y aprobado (R5): de ahí sale la factura adicional. */
+async function recargoAprobado(importe: string): Promise<string> {
+  const propuestos = crearCasosUsoAjustesDeFacturacion(conAdjuntos());
+  exigirOk(
+    await propuestos.proponer(
+      admin,
+      servicioId,
+      {
+        clase: "recargo",
+        concepto: "Trabajo extra",
+        cantidad: "",
+        precioUnitario: "",
+        importe,
+        motivo: "Pedido del cliente",
+      },
+      null,
+    ),
+    "el recargo",
+  );
+  const { ajustes: lista } = await propuestos.listar(servicioId);
+  const id = lista.at(-1)?.id ?? "";
+  await propuestos.aprobar(admin, id);
+  return id;
 }
 
 async function cargado(ajuste: Ajuste, cambios: Escrito = {}): Promise<string> {
-  exigirOk(await cargar(ajuste, cambios), `el ajuste ${ajuste}`);
+  const desde =
+    ajuste === "adicional"
+      ? await recargoAprobado(escritoDe(cambios).importe ?? "100,00")
+      : undefined;
+  exigirOk(await cargar(ajuste, cambios, desde), `el ajuste ${ajuste}`);
   const fila = await cliente().factura.findFirstOrThrow({
     where: {
       numero: escritoDe(cambios).numero ?? "",
@@ -168,6 +205,14 @@ async function cargado(ajuste: Ajuste, cambios: Escrito = {}): Promise<string> {
     },
   });
   return fila.id;
+}
+
+/** Deja la orden en `centavos`: el cierre exige que no quede nada por facturar (R5). */
+async function ordenIgualA(centavos: bigint): Promise<void> {
+  await cliente().ordenCompra.updateMany({
+    where: { servicioId },
+    data: { importeCentavos: centavos },
+  });
 }
 
 async function altaDeCuenta(): Promise<string> {
@@ -384,7 +429,7 @@ describe("nota de crédito", () => {
     await expect(cargar("nota_credito")).rejects.toMatchObject({
       codigo: catalogo.DOM_0018.codigo,
     });
-    await expect(cargar("adicional")).rejects.toMatchObject({
+    await expect(cargar("adicional", {}, "cualquiera")).rejects.toMatchObject({
       codigo: catalogo.DOM_0018.codigo,
     });
     expect(await cliente().factura.count()).toBe(antes);
@@ -401,6 +446,7 @@ describe("nota de crédito", () => {
   });
 
   test("una nota que deja todo en cero cierra el servicio en la misma transacción", async () => {
+    await ordenIgualA(900_00n);
     await cobrar(facturaId, "1.089,00");
     expect(await estado()).toBe("finalizado");
 
@@ -502,6 +548,7 @@ describe("anular", () => {
   });
 
   test("anular una nota de débito con saldo que era lo único pendiente cierra el servicio", async () => {
+    await ordenIgualA(1_000_00n);
     const debito = await cargado("nota_debito");
     await cobrar(facturaId, "1.210,00");
     expect(await estado()).toBe("finalizado");
@@ -573,13 +620,13 @@ describe("la pieza de pantalla", () => {
     anular: sinAccion,
   };
 
-  test("ofrece los tres botones y la lista con su acción de anular, solo a quien escribe", () => {
+  test("ofrece los dos botones de notas y la lista con su acción de anular, solo a quien escribe", () => {
     const html = renderToStaticMarkup(createElement(Ajustes, base));
-    for (const ajuste of ["nota_credito", "nota_debito", "adicional"]) {
+    for (const ajuste of ["nota_credito", "nota_debito"]) {
       expect(html).toContain(`href="/servicios/s-1?ajuste=${ajuste}"`);
     }
     expect(texto(html)).toContain(
-      "Nota de crédito Nota de débito Factura adicional",
+      "Nota de crédito Nota de débito",
     );
     expect(texto(html)).toContain(
       "Nota de crédito 0001-00000009 15/07/2031 0001-00000001 -363,00 Anular",
@@ -597,7 +644,7 @@ describe("la pieza de pantalla", () => {
     const vacio = texto(
       renderToStaticMarkup(createElement(Ajustes, { ...base, ajustes: [] })),
     );
-    expect(vacio).toContain("No hay notas ni facturas adicionales.");
+    expect(vacio).toContain("No hay notas ni facturas adicionales cargadas.");
     const inexistente = texto(
       renderToStaticMarkup(
         createElement(Ajustes, { ...base, aAnular: undefined }),

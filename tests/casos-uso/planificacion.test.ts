@@ -224,6 +224,7 @@ async function escritoDeServicio(cambios: Escrito = {}): Promise<Escrito> {
     modalidad: "puntual",
     responsableId: fila.responsableId,
     fechaPedido: "2031-07-01",
+    llevaFactura: "si",
     vigenciaDesde: "",
     vigenciaHasta: "",
     observaciones: "",

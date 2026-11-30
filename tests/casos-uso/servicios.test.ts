@@ -169,6 +169,7 @@ function escritoDeServicio(cambios: Escrito = {}): Escrito {
     modalidad: "puntual",
     responsableId: usuarios[0]?.id ?? "",
     fechaPedido: "2031-07-01",
+    llevaFactura: "si",
     vigenciaDesde: "",
     vigenciaHasta: "",
     observaciones: "",

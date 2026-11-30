@@ -7,11 +7,11 @@
 
 import { type NextRequest, NextResponse } from "next/server.js";
 import { armado } from "../../../infraestructura/arranque/armado.ts";
-import { COOKIE_SESION, opcionesCookieSesion } from "../cookies.ts";
+import { nombreCookieSesion, opcionesCookieSesion } from "../cookies.ts";
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
   const { sesion, appEntorno } = armado();
-  const token = request.cookies.get(COOKIE_SESION)?.value;
+  const token = request.cookies.get(nombreCookieSesion(appEntorno))?.value;
   if (token !== undefined && token !== "") {
     await sesion.cerrarSesion(token);
   }
@@ -19,7 +19,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     status: 303,
     headers: { Location: "/ingresar" },
   });
-  respuesta.cookies.set(COOKIE_SESION, "", {
+  respuesta.cookies.set(nombreCookieSesion(appEntorno), "", {
     ...opcionesCookieSesion(appEntorno),
     maxAge: 0,
   });

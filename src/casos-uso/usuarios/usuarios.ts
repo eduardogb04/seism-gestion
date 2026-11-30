@@ -92,6 +92,14 @@ export type CasosUsoUsuarios = {
     usuarioId: Identificador<"Usuario">,
     datos: { readonly nombre: string; readonly rol: Rol },
   ): Promise<Usuario>;
+  /**
+   * Cierra todas las sesiones del usuario sin revocarlo: tiene que volver a
+   * entrar (R14). Dice cuántas cerró. `AUT-0006` si no existe.
+   */
+  cerrarSesiones(
+    actor: Actor,
+    usuarioId: Identificador<"Usuario">,
+  ): Promise<number>;
   /** Vuelve a activar a un revocado (R14). Si ya estaba activo, no cambia nada. */
   reactivar(
     actor: Actor,
@@ -217,6 +225,16 @@ export function crearCasosUsoUsuarios({
       });
       sesiones.invalidarUsuario(usuarioId);
       return editado;
+    },
+
+    async cerrarSesiones(actor, usuarioId) {
+      const cerradas = await transaccional.ejecutar(async (repos) => {
+        await exigirAdministrador(repos.usuarios, actor);
+        await exigirUsuario(repos.usuarios, usuarioId);
+        return repos.sesiones.cerrarTodasDe(usuarioId);
+      });
+      sesiones.invalidarUsuario(usuarioId);
+      return cerradas;
     },
 
     async reactivar(actor, usuarioId) {

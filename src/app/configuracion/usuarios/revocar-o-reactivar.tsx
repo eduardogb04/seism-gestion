@@ -7,7 +7,11 @@
 
 import { Boton } from "../../_ui/boton.tsx";
 import { Confirmar } from "../../servicios/[id]/_molde/confirmar.tsx";
-import { reactivarUsuario, revocarUsuario } from "./acciones.ts";
+import {
+  cerrarSesionesDeUsuario,
+  reactivarUsuario,
+  revocarUsuario,
+} from "./acciones.ts";
 
 export function RevocarOReactivar({
   usuarioId,
@@ -20,18 +24,32 @@ export function RevocarOReactivar({
 }) {
   if (activo) {
     return (
-      <Confirmar
-        titulo={`¿Revocar el acceso de ${nombre}?`}
-        texto="Cierra sus sesiones y no puede volver a entrar."
-        textoDeAccion="Revocar acceso"
-        accion={revocarUsuario.bind(null, usuarioId)}
-      >
-        {(abrir) => (
-          <Boton variante="discreto" type="button" onClick={abrir}>
-            Revocar acceso
-          </Boton>
-        )}
-      </Confirmar>
+      <>
+        <Confirmar
+          titulo={`¿Cerrar las sesiones de ${nombre}?`}
+          texto="Tiene que volver a entrar con su cuenta de Google. No pierde el acceso."
+          textoDeAccion="Cerrar sesiones"
+          accion={cerrarSesionesDeUsuario.bind(null, usuarioId)}
+        >
+          {(abrir) => (
+            <Boton variante="fantasma" type="button" onClick={abrir}>
+              Cerrar sus sesiones
+            </Boton>
+          )}
+        </Confirmar>
+        <Confirmar
+          titulo={`¿Revocar el acceso de ${nombre}?`}
+          texto="Cierra sus sesiones y no puede volver a entrar."
+          textoDeAccion="Revocar acceso"
+          accion={revocarUsuario.bind(null, usuarioId)}
+        >
+          {(abrir) => (
+            <Boton variante="discreto" type="button" onClick={abrir}>
+              Revocar acceso
+            </Boton>
+          )}
+        </Confirmar>
+      </>
     );
   }
   return (

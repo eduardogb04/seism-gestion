@@ -39,7 +39,7 @@ type Props = {
 };
 
 const COLUMNAS =
-  "md:grid-cols-[minmax(0,1fr)_7rem_6rem_9rem_auto] md:items-center";
+  "xl:grid-cols-[minmax(0,1fr)_6.5rem_5.5rem_8rem_15rem] xl:items-center";
 
 function Chip({ activo }: { readonly activo: boolean }) {
   return (
@@ -61,9 +61,12 @@ function Fila({ usuario, ultimoIngreso, haceMs }: UsuarioListado) {
   return (
     <li
       data-usuario={email}
-      className={cn("grid gap-x-4 gap-y-1.5 px-4 py-3", COLUMNAS)}
+      className={cn(
+        "flex flex-wrap items-center gap-x-4 gap-y-1.5 px-4 py-3 xl:grid",
+        COLUMNAS,
+      )}
     >
-      <div className="min-w-0">
+      <div className="w-full min-w-0 xl:w-auto">
         <p className="m-0 truncate font-medium">{nombre ?? "Sin nombre"}</p>
         <p className="m-0 truncate text-[13px] text-texto-3">{email}</p>
       </div>
@@ -81,7 +84,7 @@ function Fila({ usuario, ultimoIngreso, haceMs }: UsuarioListado) {
       >
         {haceMs === null ? "Nunca entró" : haceCuanto(haceMs)}
       </p>
-      <div className="flex items-center gap-1 md:justify-end">
+      <div className="flex flex-wrap items-center gap-1 xl:justify-end">
         <AccionDeFila href={`${LISTA}?editar=${id}`} texto="Editar">
           <Pencil aria-hidden="true" className="size-4" />
         </AccionDeFila>
@@ -154,7 +157,7 @@ export default async function Usuarios({ searchParams }: Props) {
           <li
             aria-hidden="true"
             className={cn(
-              "hidden gap-x-4 px-4 py-2 text-xs font-medium text-texto-3 md:grid",
+              "hidden gap-x-4 px-4 py-2 text-xs font-medium text-texto-3 xl:grid",
               COLUMNAS,
             )}
           >
@@ -162,7 +165,7 @@ export default async function Usuarios({ searchParams }: Props) {
             <span>Rol</span>
             <span>Estado</span>
             <span>Último ingreso</span>
-            <span className="w-[13.5rem]" />
+            <span />
           </li>
           {usuarios.map((fila) => (
             <Fila key={fila.usuario.valor.id} {...fila} />

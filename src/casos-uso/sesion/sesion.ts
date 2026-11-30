@@ -9,7 +9,7 @@
  *   (el token de 256 bits lo genera el repositorio, F0-30). La cookie la pone
  *   la app.
  * - `validarSesion(id)`: cada request valida la sesión **contra la base**
- *   —que exista, que no haya vencido y que su usuario siga activo—, con una
+ *   —que exista, que no haya vencido (12 h, o 2 h sin uso) y que su usuario siga activo—, con una
  *   caché en memoria de **30 s como máximo**, medidos con el reloj inyectado.
  *   Por eso revocar a alguien (que además borra sus sesiones) le corta la
  *   sesión activa a más tardar 30 s después. Si no valida, `AUT-0002`.
@@ -43,6 +43,29 @@ import { milisegundosEntre, sumarSegundos } from "./tiempo.ts";
 
 /** Cuánto dura una sesión desde que se abre (ADR 0027). */
 export const DURACION_SESION_SEGUNDOS = 12 * 60 * 60;
+
+/** Una sesión sin uso por más de esto vence, aunque no hayan pasado las 12 horas (R14). */
+export const INACTIVIDAD_SESION_SEGUNDOS = 2 * 60 * 60;
+
+/** Cada cuánto, como mucho, se anota en la base que la sesión se usó (no se escribe en cada pedido). */
+export const ACTUALIZAR_USO_CADA_SEGUNDOS = 5 * 60;
+
+/** `true` si pasaron 2 horas o más desde el último uso. */
+export function venceSinUso(ultimoUso: FechaHora, ahora: FechaHora): boolean {
+  return (
+    milisegundosEntre(ultimoUso, ahora) >= INACTIVIDAD_SESION_SEGUNDOS * 1000
+  );
+}
+
+/** `true` si el último uso anotado es lo bastante viejo como para volver a anotarlo. */
+export function hayQueAnotarElUso(
+  ultimoUso: FechaHora,
+  ahora: FechaHora,
+): boolean {
+  return (
+    milisegundosEntre(ultimoUso, ahora) >= ACTUALIZAR_USO_CADA_SEGUNDOS * 1000
+  );
+}
 
 /** Lo más que una validación puede venir de la caché sin volver a la base. */
 export const CACHE_SESION_MS = 30_000;
@@ -121,9 +144,15 @@ export function crearCasosUsoSesion({
       if (!esAnterior(ahora, sesion.expiraEn)) {
         throw sesionInvalida("la sesión venció");
       }
+      if (venceSinUso(sesion.ultimoUso, ahora)) {
+        throw sesionInvalida("la sesión venció por inactividad");
+      }
       const usuario = await repos.usuarios.buscarPorId(sesion.usuarioId);
       if (!estaActivo(usuario)) {
         throw sesionInvalida("el usuario de la sesión ya no está activo");
+      }
+      if (hayQueAnotarElUso(sesion.ultimoUso, ahora)) {
+        await repos.sesiones.registrarUso(id, ahora);
       }
       return {
         sesionId: sesion.id,

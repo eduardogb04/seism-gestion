@@ -4,11 +4,15 @@
  * base64url sin relleno (43 caracteres). Nunca `Math.random` ni un UUID (que
  * tiene 122 bits aleatorios y una forma reconocible).
  *
+ * Seguridad (R14): la cookie lleva el token y la tabla guarda `sha256(token)`
+ * (`hashDeToken`): se hashea al abrir, al validar, al anotar el uso y al
+ * cerrar. Un volcado de la base no sirve para entrar.
+ *
  * `cerrar` y `cerrarTodasDe` quitan las filas: una sesión es una credencial, no un dato
  * de negocio (ver el puerto y el ADR 0024).
  */
 
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { identificadorDesde } from "../../dominio/compartido/identificador.ts";
 import type {
   RepositorioSesiones,
@@ -20,9 +24,14 @@ import type { Sesion as FilaSesion, Prisma } from "./generado/client.ts";
 /** 256 bits. */
 const BYTES_DEL_TOKEN = 32;
 
-function desdeFila(fila: FilaSesion): Sesion {
+/** Lo que la base guarda de un token: su SHA-256 en base64url (R14). */
+export function hashDeToken(token: string): string {
+  return createHash("sha256").update(token).digest("base64url");
+}
+
+function desdeFila(fila: FilaSesion, token: string): Sesion {
   return {
-    id: fila.id,
+    id: token,
     usuarioId: identificadorDesde<"Usuario">(fila.usuarioId),
     creadaEn: aFechaHora(fila.creadaEn),
     expiraEn: aFechaHora(fila.expiraEn),
@@ -37,9 +46,10 @@ export function crearRepositorioSesionesPrisma(
 ): RepositorioSesiones {
   return {
     async abrir(datos) {
+      const token = randomBytes(BYTES_DEL_TOKEN).toString("base64url");
       const fila = await cliente.sesion.create({
         data: {
-          id: randomBytes(BYTES_DEL_TOKEN).toString("base64url"),
+          id: hashDeToken(token),
           usuarioId: datos.usuarioId,
           creadaEn: aInstante(datos.creadaEn),
           expiraEn: aInstante(datos.expiraEn),
@@ -52,16 +62,25 @@ export function crearRepositorioSesionesPrisma(
         where: { id: datos.usuarioId },
         data: { ultimoIngreso: aInstante(datos.creadaEn) },
       });
-      return desdeFila(fila);
+      return desdeFila(fila, token);
     },
 
     async buscarPorId(id) {
-      const fila = await cliente.sesion.findUnique({ where: { id } });
-      return fila === null ? null : desdeFila(fila);
+      const fila = await cliente.sesion.findUnique({
+        where: { id: hashDeToken(id) },
+      });
+      return fila === null ? null : desdeFila(fila, id);
+    },
+
+    async registrarUso(id, ultimoUso) {
+      await cliente.sesion.updateMany({
+        where: { id: hashDeToken(id) },
+        data: { ultimoUso: aInstante(ultimoUso) },
+      });
     },
 
     async cerrar(id) {
-      await cliente.sesion.deleteMany({ where: { id } });
+      await cliente.sesion.deleteMany({ where: { id: hashDeToken(id) } });
     },
 
     async cerrarTodasDe(usuarioId) {

@@ -140,6 +140,16 @@ export async function revocarUsuario(
   );
 }
 
+/** Cierra sus sesiones sin revocarlo: tiene que volver a entrar. */
+export async function cerrarSesionesDeUsuario(
+  usuarioId: string,
+  _formulario: FormData,
+): Promise<void> {
+  return cambiarEstado(usuarioId, (actor, id) =>
+    armado().usuarios.cerrarSesiones(actor, id),
+  );
+}
+
 export async function reactivarUsuario(
   usuarioId: string,
   _formulario: FormData,

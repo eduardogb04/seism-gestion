@@ -26,7 +26,10 @@ import {
 } from "vitest";
 import { crearGeneradorIdCrypto } from "../../src/adaptadores/memoria/generador-id.ts";
 import { crearClientePrisma } from "../../src/adaptadores/prisma/cliente.ts";
-import { crearRepositorioSesionesPrisma } from "../../src/adaptadores/prisma/sesiones.ts";
+import {
+  crearRepositorioSesionesPrisma,
+  hashDeToken,
+} from "../../src/adaptadores/prisma/sesiones.ts";
 import { crearTransaccionalPrisma } from "../../src/adaptadores/prisma/transaccion.ts";
 import { crearRepositorioUsuariosPrisma } from "../../src/adaptadores/prisma/usuarios.ts";
 import { crearCasosUsoUsuarios } from "../../src/casos-uso/usuarios/usuarios.ts";
@@ -324,7 +327,9 @@ describe("casos de uso de usuarios", () => {
       expect(revocado.actualizadoEn).toEqual(AHORA);
       expect(await usuario(objetivo)).toEqual(revocado);
       const sesiones = await cliente().sesion.findMany();
-      expect(sesiones.map((sesion) => sesion.id)).toEqual([delAdmin.id]);
+      expect(sesiones.map((sesion) => sesion.id)).toEqual([
+        hashDeToken(delAdmin.id),
+      ]);
     });
 
     test("si la auditoría falla después de cerrar las sesiones, no queda nada hecho", async () => {

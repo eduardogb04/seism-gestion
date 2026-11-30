@@ -15,7 +15,7 @@
  */
 
 import { type NextRequest, NextResponse } from "next/server.js";
-import { COOKIE_SESION } from "./app/(auth)/cookies.ts";
+import { nombreCookieSesion } from "./app/(auth)/cookies.ts";
 
 const PUBLICAS_EXACTAS: ReadonlySet<string> = new Set([
   "/ingresar",
@@ -41,7 +41,11 @@ export function proxy(request: NextRequest): NextResponse {
   if (esPublica(pathname)) {
     return NextResponse.next();
   }
-  const cookie = request.cookies.get(COOKIE_SESION)?.value;
+  const cookie = request.cookies.get(
+    nombreCookieSesion(
+      process.env.APP_ENTORNO === "local" ? "local" : "servidor",
+    ),
+  )?.value;
   if (cookie !== undefined && cookie !== "") {
     return NextResponse.next();
   }

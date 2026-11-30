@@ -1,7 +1,7 @@
 /**
  * Las dos cookies de la identidad (F0-31, ADR 0027):
  *
- * - `seism_sesion`: el token de la sesión (256 bits, F0-30). `httpOnly`,
+ * - `seism_sesion` (en el servidor, `__Host-seism_sesion`): el token de la sesión (256 bits, F0-30). `httpOnly`,
  *   `Secure`, `SameSite=Lax`, `Path=/`, 12 horas (lo que dura la sesión en la
  *   base). **Solo con `APP_ENTORNO=local` va sin `Secure`**: `next dev` y el
  *   e2e corren sobre `http://localhost`, y un navegador no guarda una cookie
@@ -17,13 +17,25 @@ import { z } from "zod";
 import { DURACION_SESION_SEGUNDOS } from "../../casos-uso/sesion/sesion.ts";
 import type { EstadoLogin } from "../../puertos/identidad.ts";
 
-export const COOKIE_SESION = "seism_sesion";
+const COOKIE_SESION_LOCAL = "seism_sesion";
 export const COOKIE_LOGIN = "seism_login";
 
 /** Lo que dura un login empezado: el tiempo de elegir la cuenta en Google. */
 const DURACION_LOGIN_SEGUNDOS = 10 * 60;
 
 type AppEntorno = "local" | "ci" | "servidor";
+
+/**
+ * El nombre de la cookie de sesión. Donde va `Secure` (`ci` y `servidor`)
+ * lleva el prefijo `__Host-`: el navegador solo la acepta con `Secure`,
+ * `Path=/` y sin `Domain`, así que un subdominio no puede pisarla. En local
+ * (http) no se puede: `seism_sesion`.
+ */
+export function nombreCookieSesion(appEntorno: AppEntorno): string {
+  return appEntorno === "local"
+    ? COOKIE_SESION_LOCAL
+    : `__Host-${COOKIE_SESION_LOCAL}`;
+}
 
 export type OpcionesCookie = {
   readonly httpOnly: true;

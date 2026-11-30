@@ -1,6 +1,6 @@
 /**
  * La sesión actual, del lado del servidor (F0-31): lee la cookie
- * `seism_sesion` y la valida **contra la base** (caché de 30 s como máximo,
+ * de sesión (`seism_sesion`) y la valida **contra la base** (caché de 30 s como máximo,
  * `src/casos-uso/sesion/`). `null` si no hay sesión o no valida.
  *
  * Vive aparte de `sesion-actual.ts` porque un Route Handler no puede importar
@@ -15,9 +15,13 @@ import {
   sesionDesdeCookie,
 } from "../../casos-uso/sesion/sesion.ts";
 import { armado } from "../../infraestructura/arranque/armado.ts";
-import { COOKIE_SESION } from "./cookies.ts";
+import { nombreCookieSesion } from "./cookies.ts";
 
 export async function sesionActual(): Promise<SesionValida | null> {
   const almacen = await cookies();
-  return sesionDesdeCookie(almacen.get(COOKIE_SESION)?.value, armado().sesion);
+  const { sesion, appEntorno } = armado();
+  return sesionDesdeCookie(
+    almacen.get(nombreCookieSesion(appEntorno))?.value,
+    sesion,
+  );
 }

@@ -283,6 +283,7 @@ model Proveedor {
   eliminadoEn    DateTime? @map("eliminado_en") @db.Timestamptz(3)
   eliminadoPor   Json?     @map("eliminado_por") @db.JsonB
   egresos        Egreso[]
+  gastosRecurrentes GastoRecurrente[]
 
   @@map("proveedores")
 }
@@ -477,6 +478,7 @@ model CentroCosto {
   eliminadoEn    DateTime? @map("eliminado_en") @db.Timestamptz(3)
   eliminadoPor   Json?     @map("eliminado_por") @db.JsonB
   egresos        Egreso[]
+  gastosRecurrentes GastoRecurrente[]
 
   @@map("centros_costo")
 }
@@ -501,6 +503,11 @@ model Egreso {
   comprobanteId     String?     @map("comprobante_id") @db.Uuid
   comprobante       Documento?  @relation(fields: [comprobanteId], references: [id], onDelete: Restrict)
   observaciones     String?
+  // Gasto recurrente que lo generó (R12) y su período `aaaa-mm`; el índice único parcial
+  // `egresos_gasto_recurrente_periodo_unico` (solo en la migración) evita duplicar un período.
+  gastoRecurrenteId String?     @map("gasto_recurrente_id") @db.Uuid
+  gastoRecurrente   GastoRecurrente? @relation(fields: [gastoRecurrenteId], references: [id], onDelete: Restrict)
+  periodo           String?
   creadoEn          DateTime    @map("creado_en") @db.Timestamptz(3)
   creadoPor         Json        @map("creado_por") @db.JsonB
   actualizadoEn     DateTime    @map("actualizado_en") @db.Timestamptz(3)
@@ -510,6 +517,38 @@ model Egreso {
   pagos             Pago[]
 
   @@map("egresos")
+}
+
+// Gastos recurrentes (R12): servicios, alquileres, seguros... que se repiten. Cada período
+// genera un egreso pendiente (`generarPendientes`). Pausar = `activo` en falso.
+model GastoRecurrente {
+  id               String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  concepto         String
+  categoria        String
+  proveedorId      String?     @map("proveedor_id") @db.Uuid
+  proveedor        Proveedor?  @relation(fields: [proveedorId], references: [id], onDelete: Restrict)
+  centroCostoId    String      @map("centro_costo_id") @db.Uuid
+  centroCosto      CentroCosto @relation(fields: [centroCostoId], references: [id], onDelete: Restrict)
+  servicioId       String?     @map("servicio_id") @db.Uuid
+  servicio         Servicio?   @relation(fields: [servicioId], references: [id], onDelete: Restrict)
+  importeCentavos  BigInt      @map("importe_centavos")
+  importeMoneda    String      @map("importe_moneda")
+  importeEstimado  Boolean     @map("importe_estimado")
+  frecuencia       String
+  diaDeVencimiento Int         @map("dia_de_vencimiento")
+  desde            DateTime    @db.Date
+  hasta            DateTime?   @db.Date
+  activo           Boolean
+  observaciones    String?
+  creadoEn         DateTime    @map("creado_en") @db.Timestamptz(3)
+  creadoPor        Json        @map("creado_por") @db.JsonB
+  actualizadoEn    DateTime    @map("actualizado_en") @db.Timestamptz(3)
+  actualizadoPor   Json        @map("actualizado_por") @db.JsonB
+  eliminadoEn      DateTime?   @map("eliminado_en") @db.Timestamptz(3)
+  eliminadoPor     Json?       @map("eliminado_por") @db.JsonB
+  egresos          Egreso[]
+
+  @@map("gastos_recurrentes")
 }
 
 model Pago {
@@ -580,6 +619,7 @@ model Servicio {
   facturas      Factura[]
   ajustesFacturacion AjusteFacturacion[]
   egresos       Egreso[]
+  gastosRecurrentes GastoRecurrente[]
   sucesos       ServicioSuceso[]
   cuotas        ServicioCuota[]
   hitos         ServicioHito[]

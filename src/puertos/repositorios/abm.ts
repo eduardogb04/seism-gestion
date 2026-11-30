@@ -122,6 +122,25 @@ type EntidadesAbm = {
     readonly comprobanteId: string | null;
     readonly observaciones: string | null;
   };
+  readonly GastoRecurrente: {
+    readonly concepto: string;
+    readonly categoria: string;
+    readonly proveedorId: string | null;
+    readonly centroCostoId: string;
+    /** El servicio al que se imputan sus egresos: obligatorio si el centro es de proyecto. */
+    readonly servicioId: string | null;
+    readonly importe: Importe<Moneda>;
+    /** El importe varía cada período: el egreso nace con este valor y se corrige con la factura. */
+    readonly importeEstimado: boolean;
+    readonly frecuencia: string;
+    /** 1 a 31; si el mes no lo tiene, vence el último día. */
+    readonly diaDeVencimiento: number;
+    /** Un día, aaaa-mm-dd. */
+    readonly desde: string;
+    readonly hasta: string | null;
+    readonly activo: boolean;
+    readonly observaciones: string | null;
+  };
   readonly PlantillaHitos: {
     readonly nombre: string;
     /** `null`: genérica, sirve para cualquier tipo de servicio. */

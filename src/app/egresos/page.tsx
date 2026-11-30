@@ -5,11 +5,15 @@
  * (`?pagar=<id>`, F3-07) en los egresos que todavía deben algo.
  */
 
-import { HandCoins, Pencil, Plus, Trash2 } from "lucide-react";
+import { HandCoins, Pencil, Plus, Repeat, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { SIN_CAMBIO } from "../../casos-uso/abm/cambio.ts";
 import { EGRESOS } from "../../casos-uso/abm/egresos.ts";
 import { armado } from "../../infraestructura/arranque/armado.ts";
+import {
+  generarPendientes,
+  OBSERVACION_ESTIMADO,
+} from "../../server/gastos-recurrentes.ts";
 import { hoyISO } from "../_inicio/formato.ts";
 import { EncabezadoDePlata } from "../_plata/encabezado-de-plata.tsx";
 import { centavosDe, montoDe } from "../_plata/importes-escritos.ts";
@@ -84,6 +88,28 @@ function Vencido() {
   );
 }
 
+/** Chip de un egreso que genera un gasto recurrente: enlaza al gasto. */
+function Recurrente({ gastoId }: { readonly gastoId: string }) {
+  return (
+    <Enlace
+      href={`/egresos/recurrentes?editar=${gastoId}`}
+      scroll={false}
+      className="inline-flex w-fit items-center gap-1 rounded-full bg-superficie-3 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-texto-2 no-underline ring-1 ring-borde ring-inset hover:text-texto"
+    >
+      <Repeat aria-hidden="true" className="size-3" />
+      Recurrente
+    </Enlace>
+  );
+}
+
+function Estimado() {
+  return (
+    <span className="inline-flex w-fit items-center rounded-full bg-aviso-suave px-2 py-0.5 text-xs font-medium whitespace-nowrap text-aviso ring-1 ring-aviso/20 ring-inset">
+      estimado
+    </span>
+  );
+}
+
 function SinCambio() {
   return <span className="block text-[12px] text-texto-3">TC sin cargar</span>;
 }
@@ -91,7 +117,19 @@ function SinCambio() {
 export default async function Egresos({ searchParams }: PropsListado) {
   const sesion = await sesionExigida();
   const parametros = await searchParams;
+  await generarPendientes();
   const listado = await armado().abm.listar(EGRESOS, parametros);
+  const deGasto = new Map(
+    (
+      await armado().prisma.egreso.findMany({
+        where: {
+          id: { in: listado.registros.map(({ valor }) => valor.id) },
+          gastoRecurrenteId: { not: null },
+        },
+        select: { id: true, gastoRecurrenteId: true },
+      })
+    ).map(({ id, gastoRecurrenteId }) => [id, gastoRecurrenteId ?? ""]),
+  );
   const pendientes = new Set(await armado().pagos.pendientes());
   const vista = vistaDe(listado);
   const pedida = ventanaPedida(parametros);
@@ -125,6 +163,8 @@ export default async function Egresos({ searchParams }: PropsListado) {
       sinCambio: cambio === SIN_CAMBIO,
       vence,
       conSaldo,
+      gastoId: deGasto.get(valor.id) ?? null,
+      estimado: (valor.observaciones ?? "").includes(OBSERVACION_ESTIMADO),
       documentoId: valor.comprobanteId,
       vencido:
         conSaldo && valor.vencimiento !== null && valor.vencimiento < hoy,
@@ -182,16 +222,25 @@ export default async function Egresos({ searchParams }: PropsListado) {
         <EncabezadoDePlata
           activa="egresos"
           accion={
-            puedeEscribir ? (
+            <div className="flex flex-wrap items-center gap-2">
               <Enlace
-                href="/egresos?nuevo=1"
-                scroll={false}
-                className={clasesDeBoton("primario")}
+                href="/egresos/recurrentes"
+                className={clasesDeBoton("secundario")}
               >
-                <Plus aria-hidden="true" />
-                Registrar egreso
+                <Repeat aria-hidden="true" />
+                Recurrentes
               </Enlace>
-            ) : undefined
+              {puedeEscribir ? (
+                <Enlace
+                  href="/egresos?nuevo=1"
+                  scroll={false}
+                  className={clasesDeBoton("primario")}
+                >
+                  <Plus aria-hidden="true" />
+                  Registrar egreso
+                </Enlace>
+              ) : null}
+            </div>
           }
         />
         <BuscadorDeListado
@@ -243,6 +292,12 @@ export default async function Egresos({ searchParams }: PropsListado) {
                           {fila.detalle}
                         </span>
                       )}
+                      {fila.gastoId === null ? null : (
+                        <span className="mt-1 flex flex-wrap gap-1">
+                          <Recurrente gastoId={fila.gastoId} />
+                          {fila.estimado ? <Estimado /> : null}
+                        </span>
+                      )}
                     </td>
                     <td className="cifras whitespace-nowrap">
                       {fila.vence === "" ? null : (
@@ -288,6 +343,12 @@ export default async function Egresos({ searchParams }: PropsListado) {
                       .filter((t) => t !== "")
                       .join(" · ")}
                   </span>
+                  {fila.gastoId === null ? null : (
+                    <span className="flex flex-wrap gap-1">
+                      <Recurrente gastoId={fila.gastoId} />
+                      {fila.estimado ? <Estimado /> : null}
+                    </span>
+                  )}
                   {fila.vence === "" ? null : (
                     <span className="cifras flex items-center gap-2 text-[12px] text-texto-3">
                       Vence {fila.vence}

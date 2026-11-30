@@ -5,14 +5,16 @@
  * base ni una validación de los datos del egreso solos.
  */
 
-import type { DatosAbm } from "../../puertos/repositorios/abm.ts";
 import type { RepositoriosEnTransaccion } from "../../puertos/repositorios/transaccion.ts";
 
 const CLASE_PROYECTO = "proyecto";
 
 export async function rechazosPorServicio(
   repos: RepositoriosEnTransaccion,
-  nuevos: DatosAbm<"Egreso">,
+  nuevos: {
+    readonly centroCostoId: string;
+    readonly servicioId: string | null;
+  },
 ): Promise<Readonly<Record<string, string>>> {
   const centro = await repos
     .abm("CentroCosto")

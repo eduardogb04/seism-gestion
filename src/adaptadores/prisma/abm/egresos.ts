@@ -61,7 +61,13 @@ export function columnasDeCambio(cambio: CambioDeDocumento | null) {
   };
 }
 
-export const CONVERSION_EGRESO: Conversion<FilaEgreso, DatosAbm<"Egreso">> = {
+/**
+ * La fila sin las dos columnas que solo escribe la generación de gastos
+ * recurrentes (R12): el ABM no las toca, y al editar un egreso quedan como estaban.
+ */
+type FilaDelAbm = Omit<FilaEgreso, "gastoRecurrenteId" | "periodo">;
+
+export const CONVERSION_EGRESO: Conversion<FilaDelAbm, DatosAbm<"Egreso">> = {
   aDatos({
     fecha,
     vencimiento,

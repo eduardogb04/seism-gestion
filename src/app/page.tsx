@@ -1,6 +1,7 @@
 /** Inicio: qué hay que hacer hoy, la plata pendiente, el mes en números y el embudo de servicios. */
 
 import { armado } from "../infraestructura/arranque/armado.ts";
+import { generarPendientes } from "../server/gastos-recurrentes.ts";
 import { embudo } from "../server/inicio.ts";
 import { Inicio } from "./_inicio/inicio.tsx";
 import { Marco } from "./_ui/marco.tsx";
@@ -12,6 +13,7 @@ type Props = {
 
 export default async function PaginaDeInicio({ searchParams }: Props) {
   const sesion = await sesionExigida();
+  await generarPendientes();
   const [tablero, avisos, datosDelEmbudo] = await Promise.all([
     armado().tablero.tablero(await searchParams),
     armado().calendario.avisos({

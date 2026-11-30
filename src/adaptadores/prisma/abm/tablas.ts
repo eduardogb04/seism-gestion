@@ -11,6 +11,7 @@ import type {
 } from "../../../puertos/repositorios/abm.ts";
 import type { Prisma } from "../generado/client.ts";
 import { CONVERSION_EGRESO } from "./egresos.ts";
+import { CONVERSION_GASTO_RECURRENTE } from "./gastos-recurrentes.ts";
 import {
   CONVERSION_PLANTILLA,
   tablaDePlantillas,
@@ -51,6 +52,13 @@ const REPOSITORIOS: {
       "Egreso",
       cliente.egreso,
       CONVERSION_EGRESO,
+    ),
+  GastoRecurrente: (cliente) =>
+    crearRepositorioConConversion(
+      cliente,
+      "GastoRecurrente",
+      cliente.gastoRecurrente,
+      CONVERSION_GASTO_RECURRENTE,
     ),
   PlantillaHitos: (cliente) =>
     crearRepositorioConConversion(

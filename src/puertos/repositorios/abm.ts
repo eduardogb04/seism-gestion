@@ -141,6 +141,16 @@ type EntidadesAbm = {
     readonly activo: boolean;
     readonly observaciones: string | null;
   };
+  readonly Personal: {
+    readonly nombre: string;
+    readonly cuil: string | null;
+    readonly puesto: string | null;
+    /** Un día, aaaa-mm-dd. */
+    readonly fechaIngreso: string | null;
+    readonly modalidad: string;
+    readonly activo: boolean;
+    readonly observaciones: string | null;
+  };
   readonly PlantillaHitos: {
     readonly nombre: string;
     /** `null`: genérica, sirve para cualquier tipo de servicio. */

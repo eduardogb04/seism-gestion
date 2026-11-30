@@ -18,6 +18,7 @@ import { type ColumnaAbm, camposDe, type DefinicionAbm } from "./definicion.ts";
 import { EGRESOS } from "./egresos.ts";
 import { GASTOS_RECURRENTES } from "./gastos-recurrentes.ts";
 import { GRUPOS } from "./grupos.ts";
+import { PERSONAL } from "./personal.ts";
 import { PLANTILLAS_DE_HITOS } from "./plantillas-de-hitos.ts";
 import { PLANTILLAS_DE_RECURSOS } from "./plantillas-de-recursos.ts";
 import { PROVEEDORES } from "./proveedores.ts";
@@ -35,6 +36,7 @@ export const DEFINICIONES: { readonly [E in EntidadAbm]: DefinicionAbm<E> } = {
   Cuenta: CUENTAS,
   Egreso: EGRESOS,
   GastoRecurrente: GASTOS_RECURRENTES,
+  Personal: PERSONAL,
   PlantillaHitos: PLANTILLAS_DE_HITOS,
   PlantillaRecursos: PLANTILLAS_DE_RECURSOS,
 };

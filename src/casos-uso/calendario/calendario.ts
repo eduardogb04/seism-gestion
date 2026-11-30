@@ -8,6 +8,7 @@
  */
 
 import { z } from "zod";
+import { ocurrenciasEnRango } from "../../dominio/calendario/recordatorios.ts";
 import {
   DIAS_DE_AVISO_DE_RENOVACION,
   type EtapaDeRenovacion,
@@ -51,6 +52,7 @@ export const TIPOS_DE_ENTRADA = [
   "ajuste",
   "cuota",
   "camion",
+  "recordatorio",
 ] as const;
 
 export type TipoDeEntrada = (typeof TIPOS_DE_ENTRADA)[number];
@@ -64,6 +66,7 @@ export const ETIQUETAS_DE_TIPO: Readonly<Record<TipoDeEntrada, string>> = {
   ajuste: "Ajustes por validar",
   cuota: "Cuotas a facturar",
   camion: "Inspecciones de camiones",
+  recordatorio: "Recordatorios y reuniones",
 };
 
 export type EntradaDelCalendario = {
@@ -92,6 +95,14 @@ export type EntradaDelCalendario = {
   readonly etapaDeRenovacion?: EtapaDeRenovacion | null;
   /** Solo lo ve un administrador (los ajustes por validar). */
   readonly soloAdministrador?: boolean;
+  /** Solo en un recordatorio o reunión propio (R15). */
+  readonly recordatorio?: {
+    readonly id: string;
+    readonly hora: string | null;
+    readonly hecho: boolean;
+    /** Días antes en que entra en la campana. */
+    readonly avisoDias: number;
+  } | null;
 };
 
 /** Quién mira los avisos. */
@@ -120,6 +131,9 @@ export type Avisos = {
   readonly entradas: readonly EntradaDelCalendario[];
 };
 
+/** El plazo más largo de aviso de un recordatorio (R15). */
+const MAXIMO_AVISO_DE_RECORDATORIO = 30;
+
 export const CLAVE_DIAS_DE_AVISO = "calendario.dias_de_aviso";
 
 /** Antes de esta fecha no hay nada cargado: el tramo de lo vencido arranca acá. */
@@ -129,10 +143,13 @@ const esquemaDias = z.coerce.number().int().min(1).max(365);
 
 export type CasosUsoCalendario = {
   /** El mes `?mes=AAAA-MM` (el del reloj si no viene) con los tipos de `?tipo=`. */
-  mes(parametros: {
-    readonly mes?: unknown;
-    readonly tipo?: unknown;
-  }): Promise<Calendario>;
+  mes(
+    parametros: {
+      readonly mes?: unknown;
+      readonly tipo?: unknown;
+    },
+    quien?: QuienMira,
+  ): Promise<Calendario>;
   /** Cuántas entradas vencen de hoy a hoy más N días (la clave `calendario.dias_de_aviso`) y cuántas ya vencieron, de cualquier mes. */
   avisos(quien: QuienMira): Promise<Avisos>;
 };
@@ -157,6 +174,9 @@ async function entradasEntre(
   { desde, hasta }: Rango,
   conRenovados: boolean,
   diasDeAviso: number,
+  quien: QuienMira,
+  /** Las que se repiten no cuentan ocurrencias anteriores a este día (los avisos). */
+  repetidasDesde: string | null = null,
 ): Promise<EntradaDelCalendario[]> {
   const delTramo = (fecha: string) => fecha >= desde && fecha < hasta;
   const entrada = (
@@ -358,7 +378,55 @@ async function entradasEntre(
       }
     }
   }
-  return entradas.sort((a, b) => a.fecha.localeCompare(b.fecha));
+  if (tipos.includes("recordatorio")) {
+    const dia = formatearISO(hoy).slice(0, 10);
+    for (const {
+      registro,
+      servicio,
+      cliente,
+    } of await repos.recordatorios.posiblesEntre({ desde, hasta })) {
+      const r = registro.valor;
+      if (!r.compartido && r.responsableId !== quien.id) continue;
+      const repite = r.repeticion !== "no";
+      const hecho = r.hechoEn !== null;
+      const dias = ocurrenciasEnRango(
+        r,
+        repite && repetidasDesde !== null && repetidasDesde > desde
+          ? repetidasDesde
+          : desde,
+        hasta,
+      );
+      for (const fecha of dias) {
+        entradas.push({
+          tipo: "recordatorio",
+          fecha,
+          titulo: r.hora === null ? r.titulo : `${r.hora} · ${r.titulo}`,
+          importe: null,
+          vencida: !repite && !hecho && fecha < dia,
+          enlace:
+            servicio !== null
+              ? `/servicios/${servicio.id}`
+              : cliente !== null
+                ? `/catalogo/clientes/${cliente.id}`
+                : "/calendario",
+          vencimiento: null,
+          renovacion: null,
+          responsableId: r.responsableId,
+          recordatorio: {
+            id: r.id,
+            hora: r.hora,
+            hecho,
+            avisoDias: r.avisoDias,
+          },
+        });
+      }
+    }
+  }
+  return entradas.sort(
+    (a, b) =>
+      a.fecha.localeCompare(b.fecha) ||
+      (a.recordatorio?.hora ?? "").localeCompare(b.recordatorio?.hora ?? ""),
+  );
 }
 
 /** Los días de `hoy` a `fecha` (`aaaa-mm-dd`); negativo si ya pasó. */
@@ -387,7 +455,7 @@ export function crearCasosUsoCalendario({
   configuracion,
 }: Dependencias): CasosUsoCalendario {
   return {
-    mes({ mes: pedido, tipo }) {
+    mes({ mes: pedido, tipo }, quien = VE_TODO) {
       const hoy = reloj.ahora();
       const mes = elegirMes(pedido, hoy);
       const tipos = elegirTipos(tipo);
@@ -399,6 +467,7 @@ export function crearCasosUsoCalendario({
           mes.rango,
           true,
           await diasDeAvisoDeReloj(configuracion),
+          quien,
         );
         return {
           mes,
@@ -418,24 +487,57 @@ export function crearCasosUsoCalendario({
       const hasta = formatearISO(
         sumarDias(hoy, Math.max(dias, DIAS_DE_AVISO_DE_RENOVACION) + 1),
       ).slice(0, 10);
-      const entradas = (
-        await transaccional.ejecutar((repos) =>
-          entradasEntre(
-            repos,
-            hoy,
-            TIPOS_DE_ENTRADA,
-            { desde: DESDE_SIEMPRE, hasta },
-            false,
-            dias,
-          ),
-        )
-      ).filter(
-        (e) =>
-          (e.fecha < hastaDelPlazo || e.etapaDeRenovacion != null) &&
-          (quien.rol === "administrador" ||
-            (e.soloAdministrador !== true &&
-              (e.responsableId == null || e.responsableId === quien.id))),
+      const sinRecordatorios = TIPOS_DE_ENTRADA.filter(
+        (tipo) => tipo !== "recordatorio",
       );
+      const hoyDia = formatearISO(hoy).slice(0, 10);
+      const [generales, propios] = await transaccional.ejecutar(
+        async (repos) =>
+          [
+            await entradasEntre(
+              repos,
+              hoy,
+              sinRecordatorios,
+              { desde: DESDE_SIEMPRE, hasta },
+              false,
+              dias,
+              quien,
+            ),
+            // Los recordatorios avisan según su propio plazo (hasta 30 días antes).
+            await entradasEntre(
+              repos,
+              hoy,
+              ["recordatorio"],
+              {
+                desde: DESDE_SIEMPRE,
+                hasta: formatearISO(
+                  sumarDias(hoy, MAXIMO_AVISO_DE_RECORDATORIO + 1),
+                ).slice(0, 10),
+              },
+              false,
+              dias,
+              quien,
+              hoyDia,
+            ),
+          ] as const,
+      );
+      const delRecordatorio = propios.filter(
+        ({ recordatorio, fecha }) =>
+          recordatorio != null &&
+          !recordatorio.hecho &&
+          fecha <=
+            formatearISO(sumarDias(hoy, recordatorio.avisoDias)).slice(0, 10),
+      );
+      const entradas = generales
+        .filter(
+          (e) =>
+            (e.fecha < hastaDelPlazo || e.etapaDeRenovacion != null) &&
+            (quien.rol === "administrador" ||
+              (e.soloAdministrador !== true &&
+                (e.responsableId == null || e.responsableId === quien.id))),
+        )
+        .concat(delRecordatorio)
+        .sort((a, b) => a.fecha.localeCompare(b.fecha));
       const vencidos = entradas.filter(({ vencida }) => vencida).length;
       return {
         dias,

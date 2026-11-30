@@ -27,6 +27,7 @@ import {
   crearRepositorioHitosPrisma,
   crearRepositorioRecursosPrisma,
 } from "./planificacion.ts";
+import { crearRepositorioRecordatoriosPrisma } from "./recordatorios.ts";
 import { crearSecuenciasPrisma } from "./secuencias.ts";
 import { crearRepositorioServiciosPrisma } from "./servicios.ts";
 import { crearRepositorioSesionesPrisma } from "./sesiones.ts";
@@ -63,6 +64,7 @@ export function crearTransaccionalPrisma(prisma: PrismaClient): Transaccional {
           vencimientos: crearRepositorioVencimientosPrisma(tx),
           serviciosCamiones: crearRepositorioServiciosCamionesPrisma(tx),
           inspecciones: crearRepositorioInspeccionesPrisma(tx),
+          recordatorios: crearRepositorioRecordatoriosPrisma(tx),
           tablero: crearRepositorioTableroPrisma(tx),
         }),
       );

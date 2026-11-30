@@ -4,6 +4,7 @@
  * (regla `app-worker-dominio-solo-tipos`): pasa por acá.
  */
 
+export * from "../../dominio/calendario/recordatorios.ts";
 export * from "../../dominio/camiones/relojes.ts";
 export * from "../../dominio/compartido/cuit.ts";
 export * from "../../dominio/compartido/importe.ts";

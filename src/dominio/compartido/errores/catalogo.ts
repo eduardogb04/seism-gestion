@@ -385,6 +385,14 @@ export const catalogo = definirCatalogo({
     queHacer:
       "Pedile a alguien con un rol que sí pueda que lo haga por vos. Si tendrías que poder, avisale a un administrador para que revise tu rol.",
   },
+  AUT_0010: {
+    codigo: "AUT-0010",
+    tipo: "persona",
+    descripcion:
+      "Este recordatorio no lo podés cambiar: solo lo cambia su responsable o un administrador. No se guardó nada.",
+    queHacer:
+      "Pedile a su responsable que lo cambie, o a un administrador. Si no lo ves, puede que sea de uso personal.",
+  },
   INF_0001: {
     codigo: "INF-0001",
     tipo: "sistema",

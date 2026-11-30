@@ -53,6 +53,7 @@ export const CAMIONES: DefinicionAbm<"Camion"> = {
   singular: "camión",
   plural: "Camiones",
   ruta: "/catalogo/camiones",
+  rutaDeFila: (id) => `/catalogo/camiones/${id}`,
   campos: {
     clienteId: {
       tipo: "relacion",

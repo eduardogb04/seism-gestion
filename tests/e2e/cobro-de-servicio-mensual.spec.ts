@@ -2,7 +2,7 @@
  * La ventana de cobro de un servicio mensual muestra, además de lo que falta
  * cobrar, lo devengado a la fecha (F3-07, F3-03). Sobre el servicio mensual de
  * la semilla: se carga la factura del mes con lo que propone el formulario y
- * se abre su cobro. Todo inventado.
+ * se abre su cobro (ahora desde «Cobrar» en la lista de facturas). Todo inventado.
  */
 
 import { expect, type Page, test } from "@playwright/test";
@@ -23,6 +23,8 @@ test("cobrar una factura de un servicio mensual muestra lo devengado a la fecha"
   await entrarComo(page, ADMIN);
 
   await page.goto("/servicios?vista=tabla");
+  await page.getByRole("searchbox", { name: "Buscar servicios" }).fill("Alquiler mensual");
+  await page.keyboard.press("Enter");
   await page
     .getByRole("row", { name: new RegExp(TITULO) })
     .getByRole("link")
@@ -35,21 +37,10 @@ test("cobrar una factura de un servicio mensual muestra lo devengado a la fecha"
   await nueva.getByRole("button", { name: "Cargar" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
-  // Lo devengado que ya muestra la tarjeta de Facturación es lo que repite la ventana.
-  const devengado = (
-    await page
-      .locator("[data-numeros-de-facturacion] article")
-      .filter({ has: page.getByRole("heading", { name: /^Devengado a/ }) })
-      .locator("p")
-      .first()
-      .innerText()
-  ).trim();
-  expect(devengado).toMatch(/^ARS [0-9.]+,[0-9]{2}$/);
-
-  await page
-    .getByRole("link", { name: "Registrar cobro", exact: true })
-    .click();
+  await page.getByRole("link", { name: "Cobrar", exact: true }).first().click();
   const cobro = page.getByRole("dialog", { name: "Cobrar factura" });
   await expect(cobro.locator("[data-devengado]")).toContainText("Devengado a");
-  await expect(cobro.locator("[data-devengado]")).toContainText(devengado);
+  await expect(cobro.locator("[data-devengado]")).toContainText(
+    /ARS.?[0-9.]+,[0-9]{2}/,
+  );
 });

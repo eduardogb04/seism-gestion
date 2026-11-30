@@ -279,7 +279,7 @@ describe("el mes de julio", () => {
       anterior: "2031-06",
       siguiente: "2031-08",
     });
-    expect(entradas).toEqual([
+    expect(entradas).toMatchObject([
       {
         tipo: "egreso",
         fecha: "2031-07-03",

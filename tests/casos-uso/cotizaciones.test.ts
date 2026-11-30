@@ -311,9 +311,10 @@ describe("cargar la primera cotización", () => {
     expect(campos.map(([nombre]) => nombre)).toEqual([
       "fecha",
       "importe",
+      "vigenciaDias",
       "observaciones",
     ]);
-    expect(inicial).toEqual({ fecha: "2031-07-09" });
+    expect(inicial).toEqual({ fecha: "2031-07-09", vigenciaDias: "30" });
     expect(campos.find(([nombre]) => nombre === "fecha")?.[1].tipo).toBe(
       "fecha",
     );
@@ -345,6 +346,7 @@ describe("la segunda cotización y las que siguen", () => {
     expect(campos.map(([nombre]) => nombre)).toEqual([
       "fecha",
       "importe",
+      "vigenciaDias",
       "motivo",
       "observaciones",
     ]);

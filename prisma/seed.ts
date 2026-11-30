@@ -901,17 +901,51 @@ async function sembrarEgresos(
   const actor = actorSemilla();
   await prisma.$transaction(async (tx) => {
     const egresos = repositorioAbmPrisma(tx, "Egreso");
+    const proveedores = repositorioAbmPrisma(tx, "Proveedor");
     const documentos = crearRepositorioDocumentosPrisma(tx);
     for (const demo of EGRESOS_DE_DEMOSTRACION) {
       const centro = await tx.centroCosto.findFirst({
         where: { nombre: demo.centro, eliminadoEn: null },
       });
-      const proveedor =
+      const cliente =
         demo.cuitProveedor === null
           ? null
           : await tx.cliente.findFirst({
               where: { cuit: demo.cuitProveedor, eliminadoEn: null },
             });
+      // R9: el egreso apunta a un proveedor (tabla aparte), no a un cliente.
+      let proveedor =
+        cliente === null
+          ? null
+          : await tx.proveedor.findFirst({
+              where: { cuit: cliente.cuit, eliminadoEn: null },
+            });
+      if (cliente !== null && proveedor === null) {
+        await proveedores.crear(
+          actor,
+          crearAuditable(
+            {
+              razonSocial: cliente.razonSocial,
+              nombreCorto: null,
+              cuit: cliente.cuit,
+              rubro: null,
+              contacto: null,
+              email: null,
+              telefono: null,
+              clienteId: cliente.id,
+              observaciones: null,
+              id: identificadorDesde<string>(
+                crearGeneradorIdCrypto().generar(),
+              ),
+            },
+            actor,
+            reloj,
+          ),
+        );
+        proveedor = await tx.proveedor.findFirst({
+          where: { cuit: cliente.cuit, eliminadoEn: null },
+        });
+      }
       if (
         centro === null ||
         (await tx.egreso.findFirst({

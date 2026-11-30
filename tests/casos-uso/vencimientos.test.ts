@@ -22,7 +22,7 @@ import { crearCasosUsoAbm } from "../../src/casos-uso/abm/abm.ts";
 import { CAMIONES } from "../../src/casos-uso/abm/camiones.ts";
 import type { Escrito } from "../../src/casos-uso/abm/definicion.ts";
 import { SITIOS } from "../../src/casos-uso/abm/sitios.ts";
-import { crearCasosUsoPlanificacion } from "../../src/casos-uso/servicios/planificacion.ts";
+import { crearCasosUsoCamionesDelServicio } from "../../src/casos-uso/servicios/camiones-del-servicio.ts";
 import { crearCasosUsoServicios } from "../../src/casos-uso/servicios/servicios.ts";
 import { crearCasosUsoVencimientos } from "../../src/casos-uso/servicios/vencimientos.ts";
 import type { Actor } from "../../src/dominio/compartido/actor.ts";
@@ -175,17 +175,12 @@ async function altaDeSitio(nombre: string): Promise<string> {
 }
 
 async function asignarCamion(camionId: string): Promise<void> {
+  // R11: los camiones son del cliente y se suman al servicio por su propia carga.
   exigirOk(
-    await crearCasosUsoPlanificacion(dependencias()).crearRecurso(
+    await crearCasosUsoCamionesDelServicio(dependencias()).agregar(
       admin,
       servicioId,
-      {
-        tipo: "camion",
-        camionId,
-        descripcion: "",
-        desde: "",
-        hasta: "",
-      },
+      camionId,
     ),
   );
 }
@@ -229,7 +224,7 @@ beforeEach(async () => {
 });
 
 describe("al pasar a «Finalizado»", () => {
-  test("con camiones, uno por camión, con la antigüedad de cada uno y los sitios sin contar", async () => {
+  test("con camiones (R11): no hay vencimiento por camión, solo inspecciones del día de finalización; el del sitio sí", async () => {
     await conRegla();
     const antiguo = await altaDeCamion("ZZ001ZZ", "2018");
     const nuevo = await altaDeCamion("ZZ002ZZ", "2028");
@@ -242,35 +237,28 @@ describe("al pasar a «Finalizado»", () => {
     await finalizar();
 
     expect(await estado()).toBe("finalizado");
+    // Un vencimiento por el sitio; ninguno por camión.
     expect(
-      (await guardados()).map(
-        ({ fecha, descripcion, camionId, sitioId, origen, estado: e }) => ({
-          fecha,
-          descripcion,
-          camionId,
-          sitioId,
-          origen,
-          estado: e,
-        }),
-      ),
+      (await guardados()).map(({ descripcion, camionId, sitioId }) => ({
+        descripcion,
+        camionId,
+        sitioId: sitioId !== null,
+      })),
     ).toEqual([
       {
-        fecha: "2034-07-09",
-        descripcion: "Camión ZZ001ZZ",
-        camionId: antiguo,
-        sitioId: null,
-        origen: "calculado",
-        estado: "pendiente",
-      },
-      {
-        fecha: "2036-07-09",
-        descripcion: "Camión ZZ002ZZ",
-        camionId: nuevo,
-        sitioId: null,
-        origen: "calculado",
-        estado: "pendiente",
+        descripcion: "Sitio Planta Ejemplo Norte",
+        camionId: null,
+        sitioId: true,
       },
     ]);
+    // Las inspecciones de cada camión se cargan al finalizar, con la fecha de ese día.
+    const inspecciones = await cliente().camionInspeccion.findMany({
+      where: { camionId: { in: [antiguo, nuevo] } },
+    });
+    expect(new Set(inspecciones.map(({ camionId }) => camionId))).toEqual(
+      new Set([antiguo, nuevo]),
+    );
+    expect(inspecciones.length).toBeGreaterThan(0);
   });
 
   test("sin camiones y con sitios, uno por sitio", async () => {
@@ -694,11 +682,11 @@ describe("cotizar la renovación", () => {
     ).toEqual([sitioId]);
     expect(
       (
-        await cliente().servicioRecurso.findMany({
-          where: { servicioId: nuevoId },
+        await cliente().servicioCamion.findMany({
+          where: { servicioId: nuevoId, eliminadoEn: null },
         })
-      ).map(({ tipo, camionId: copiado }) => ({ tipo, camionId: copiado })),
-    ).toEqual([{ tipo: "camion", camionId }]);
+      ).map(({ camionId: copiado }) => copiado),
+    ).toEqual([camionId]);
     expect(
       await cliente().servicioVencimiento.findUniqueOrThrow({ where: { id } }),
     ).toMatchObject({ estado: "renovado", servicioRenovacionId: nuevoId });

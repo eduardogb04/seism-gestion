@@ -81,6 +81,7 @@ async function escritoCon(hasta: string, titulo?: string): Promise<Escrito> {
     modalidad: hasta === "" ? "puntual" : "recurrente",
     responsableId,
     fechaPedido: "2031-07-01",
+    llevaFactura: "si",
     vigenciaDesde: hasta === "" ? "" : "2031-08-01",
     vigenciaHasta: hasta,
     observaciones: "",

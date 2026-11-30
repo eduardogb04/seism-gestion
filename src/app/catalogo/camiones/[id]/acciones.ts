@@ -6,13 +6,37 @@
  */
 
 import { redirect } from "next/navigation.js";
+import type { ErroresPorCampo } from "../../../../casos-uso/abm/abm.ts";
+import { pantallaDeCodigo } from "../../../../casos-uso/sesion/errores.ts";
+import type { Actor } from "../../../../dominio/compartido/actor.ts";
 import { armado } from "../../../../infraestructura/arranque/armado.ts";
 import type { EstadoFormulario } from "../../../_ui/formulario-abm.tsx";
+import { volverEnElLugar } from "../../../_ui/volver-en-el-lugar.ts";
 import { conActorDeSesion } from "../../../(auth)/sesion-actual.ts";
-import { escribir } from "../../../servicios/acciones.ts";
 import { escritoEn } from "../../_abm/escrito.ts";
 
 const RUTA = "/catalogo/camiones";
+
+type Escritura =
+  | { readonly ok: true; readonly ruta: string }
+  | { readonly ok: false; readonly errores: ErroresPorCampo };
+
+/** Como `escribir` de `servicios/acciones.ts`: el actor sale de la sesión; si sale bien, la ficha se refresca en el lugar. */
+async function escribirInspeccion(
+  formulario: FormData,
+  trabajo: (actor: Actor) => Promise<Escritura>,
+): Promise<EstadoFormulario> {
+  const escrito = escritoEn(formulario);
+  const resultado = await conActorDeSesion(trabajo);
+  if (!resultado.ok) {
+    return { escrito, errores: {}, error: pantallaDeCodigo(resultado.codigo) };
+  }
+  if (!resultado.valor.ok) {
+    return { escrito, errores: resultado.valor.errores };
+  }
+  await volverEnElLugar(resultado.valor.ruta);
+  return { escrito, errores: {}, hecho: true };
+}
 
 /** Cambia la fecha, el resultado y las observaciones de una inspección, en el lugar. */
 export async function editarInspeccion(
@@ -21,7 +45,7 @@ export async function editarInspeccion(
   _previo: EstadoFormulario,
   formulario: FormData,
 ): Promise<EstadoFormulario> {
-  return escribir(formulario, async (actor) => {
+  return escribirInspeccion(formulario, async (actor) => {
     const guardada = await armado().inspecciones.guardar(
       actor,
       id,

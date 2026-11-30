@@ -43,7 +43,7 @@ type Escritura =
   | { readonly ok: true; readonly ruta: string }
   | { readonly ok: false; readonly errores: ErroresPorCampo };
 
-export async function escribir(
+async function escribir(
   formulario: FormData,
   trabajo: (actor: Actor) => Promise<Escritura>,
 ): Promise<EstadoFormulario> {
@@ -613,7 +613,7 @@ export async function ajustarCuota(
   });
 }
 
-export async function enElServicio(
+async function enElServicio(
   id: string,
   trabajo: (actor: Actor) => Promise<void>,
 ): Promise<void> {

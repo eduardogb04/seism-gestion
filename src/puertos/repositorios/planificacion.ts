@@ -31,11 +31,11 @@ export type RepositorioHitos = Pick<
 
 export type DatosRecurso = {
   readonly servicioId: string;
-  /** `persona`, `camion`, `equipo` o `material`. */
+  /** `persona`, `equipo` o `material`: los camiones son del cliente (R11). */
   readonly tipo: string;
-  /** Solo si el tipo es camión. */
+  /** Sin uso desde R11: los camiones van en `servicios_camiones`; siempre `null`. */
   readonly camionId: string | null;
-  /** Solo si el tipo no es camión. */
+  /** La descripción. */
   readonly descripcion: string | null;
   /** Solo si el tipo es material: texto libre. */
   readonly cantidad: string | null;

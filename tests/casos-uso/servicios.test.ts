@@ -372,7 +372,7 @@ describe("alta", () => {
         { valor: usuarios[1]?.id, etiqueta: OPERADOR.email },
       ],
     });
-    expect(escrito).toEqual({ modalidad: "puntual" });
+    expect(escrito).toEqual({ modalidad: "puntual", llevaFactura: "si" });
   });
 });
 
@@ -440,7 +440,17 @@ describe("cambio de estado", () => {
     );
     await conModalidad(cliente(), id);
 
-    await casos().cambiarEstado(operador, id, "en_ejecucion", "  Arrancó  ");
+    // R6: pasar a «En ejecución» pide el inicio real, de hoy hacia atrás.
+    await expect(
+      casos().cambiarEstado(operador, id, "en_ejecucion", "x"),
+    ).rejects.toMatchObject({ codigo: catalogo.DOM_0047.codigo });
+    await casos().cambiarEstado(
+      operador,
+      id,
+      "en_ejecucion",
+      "  Arrancó  ",
+      "2031-07-08",
+    );
     await casos(RelojFijo(fechaDelDia(14))).cambiarEstado(
       admin,
       id,
@@ -837,6 +847,7 @@ describe("edición", () => {
     ).toBe(2);
     expect((await casos().formulario(id)).escrito).toEqual({
       clienteId,
+      llevaFactura: "si",
       tipoServicioId: tipoId,
       titulo: "Otro título de ejemplo",
       modalidad: "puntual",

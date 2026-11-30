@@ -23,6 +23,7 @@ import { crearTransaccionalPrisma } from "../../src/adaptadores/prisma/transacci
 import { crearCasosUsoAbm } from "../../src/casos-uso/abm/abm.ts";
 import { CUENTAS } from "../../src/casos-uso/abm/cuentas.ts";
 import type { Escrito } from "../../src/casos-uso/abm/definicion.ts";
+import { crearCasosUsoAjustesDeFacturacion } from "../../src/casos-uso/servicios/ajustes-facturacion.ts";
 import { crearCasosUsoAjustes } from "../../src/casos-uso/servicios/ajustes.ts";
 import { crearCasosUsoCobros } from "../../src/casos-uso/servicios/cobros.ts";
 import { crearCasosUsoCotizaciones } from "../../src/casos-uso/servicios/cotizaciones.ts";
@@ -413,10 +414,12 @@ describe("cada etapa limita lo que se carga (R6)", () => {
   });
 
   test("ajustes (F6-03): la nota de crédito, la de débito y la adicional entran y se anulan solo en «Finalizado»; en cualquier otra, DOM-0018 sin escribir nada", async () => {
+    await llevarA("cotizado");
+    await cargarOrden("OC-AJ");
     await llevarA("adjudicado");
     const { id } = await cargarFactura();
     let numero = 0;
-    const cargarAjustes = async () => {
+    const cargarAjustes = async (desde = "sin-recargo") => {
       for (const ajuste of [
         "nota_credito",
         "nota_debito",
@@ -438,13 +441,33 @@ describe("cada etapa limita lo que se carga (R6)", () => {
               comprobanteAsociadoId: id,
             },
             null,
+            ajuste === "adicional" ? desde : undefined,
           ),
         );
       }
     };
 
     await llevarA("finalizado");
-    await cargarAjustes();
+    // La adicional sale de un recargo aprobado (R5).
+    const propuestos = crearCasosUsoAjustesDeFacturacion(conAlmacen());
+    exigirOk(
+      await propuestos.proponer(
+        admin,
+        servicioId,
+        {
+          clase: "recargo",
+          concepto: "Extra",
+          cantidad: "",
+          precioUnitario: "",
+          importe: "1,00",
+          motivo: "Pedido",
+        },
+        null,
+      ),
+    );
+    const recargo = (await propuestos.listar(servicioId)).ajustes.at(-1)?.id ?? "";
+    await propuestos.aprobar(admin, recargo);
+    await cargarAjustes(recargo);
     const [anulado, otro] = await ajustes().listar(servicioId);
     exigirOk(
       await ajustes().marcarAnulado(admin, anulado?.id ?? "", {

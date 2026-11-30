@@ -161,6 +161,7 @@ model Usuario {
   sesiones               Sesion[]
   configuracionesTocadas Configuracion[]
   serviciosACargo        Servicio[]
+  recordatorios          Recordatorio[]
 
   @@map("usuarios")
 }
@@ -255,6 +256,7 @@ model Cliente {
   servicios        Servicio[]
   sucesos          ServicioSuceso[]
   proveedores      Proveedor[]
+  recordatorios    Recordatorio[]
 
   @@map("clientes")
 }
@@ -636,6 +638,7 @@ model Servicio {
   renueva       ServicioVencimiento[] @relation("RenovacionDeVencimiento")
   camiones      ServicioCamion[]
   inspecciones  CamionInspeccion[]
+  recordatorios Recordatorio[]
 
   @@map("servicios")
 }
@@ -1173,4 +1176,42 @@ model LiquidacionItem {
 
   @@unique([liquidacionId, personalId])
   @@map("liquidaciones_items")
+}
+
+// Recordatorios y reuniones propios del calendario (R15): se cargan a mano, vinculados o no a un
+// servicio o cliente. `hora` es `HH:MM` de Argentina (null = todo el día); `compartido` false = solo su
+// responsable. Una repetición semanal o mensual es un solo registro: las ocurrencias se calculan.
+model Recordatorio {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  titulo          String
+  // `reunion`, `recordatorio`, `llamada` u `otro`.
+  tipo            String
+  fecha           DateTime  @db.Date
+  hora            String?
+  duracionMinutos Int?      @map("duracion_minutos")
+  lugar           String?
+  descripcion     String?
+  servicioId      String?   @map("servicio_id") @db.Uuid
+  servicio        Servicio? @relation(fields: [servicioId], references: [id], onDelete: Restrict)
+  clienteId       String?   @map("cliente_id") @db.Uuid
+  cliente         Cliente?  @relation(fields: [clienteId], references: [id], onDelete: Restrict)
+  responsableId   String    @map("responsable_id") @db.Uuid
+  responsable     Usuario   @relation(fields: [responsableId], references: [id], onDelete: Restrict)
+  compartido      Boolean
+  // Cuántos días antes entra en la campana (0 = el mismo día).
+  avisoDias       Int       @map("aviso_dias")
+  // `no`, `semanal` o `mensual`.
+  repeticion      String
+  repetirHasta    DateTime? @map("repetir_hasta") @db.Date
+  hechoEn         DateTime? @map("hecho_en") @db.Timestamptz(3)
+  creadoEn        DateTime  @map("creado_en") @db.Timestamptz(3)
+  creadoPor       Json      @map("creado_por") @db.JsonB
+  actualizadoEn   DateTime  @map("actualizado_en") @db.Timestamptz(3)
+  actualizadoPor  Json      @map("actualizado_por") @db.JsonB
+  eliminadoEn     DateTime? @map("eliminado_en") @db.Timestamptz(3)
+  eliminadoPor    Json?     @map("eliminado_por") @db.JsonB
+
+  @@index([fecha])
+  @@index([responsableId])
+  @@map("recordatorios")
 }

@@ -5,6 +5,7 @@
 
 import {
   CalendarClock,
+  CalendarPlus,
   FileText,
   HandCoins,
   type LucideIcon,
@@ -92,6 +93,7 @@ const ICONO: Record<AvisoDeServicio["tipo"], LucideIcon> = {
   ajuste: FileText,
   cuota: HandCoins,
   camion: Truck,
+  recordatorio: CalendarPlus,
 };
 
 /** Rojo si ya venció; ámbar si vence dentro del plazo de aviso; un inicio por venir, neutro. */

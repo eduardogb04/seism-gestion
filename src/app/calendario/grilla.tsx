@@ -1,5 +1,6 @@
 /** La vista Mes: siete columnas de lunes a domingo, cada entrada una píldora de una línea. */
 
+import { Plus } from "lucide-react";
 import type { EntradaDelCalendario } from "../../casos-uso/calendario/calendario.ts";
 import type { DiaDeLaGrilla } from "../../casos-uso/calendario/semanas.ts";
 import { cn } from "../_ui/cn.ts";
@@ -46,7 +47,7 @@ export function GrillaDelMes({
             <li
               // biome-ignore lint/suspicious/noArrayIndexKey: el lugar en la semana es su identidad
               key={lugar}
-              className="min-h-24 min-w-0 border-l border-borde p-1 first:border-l-0 md:min-h-28 md:p-1.5"
+              className="group relative min-h-24 min-w-0 border-l border-borde p-1 first:border-l-0 md:min-h-28 md:p-1.5"
             >
               {dia === null ? null : (
                 <>
@@ -60,6 +61,18 @@ export function GrillaDelMes({
                   >
                     {dia.dia}
                   </p>
+                  <Enlace
+                    href={enlaceDelCalendario(estado, {
+                      nuevo: "recordatorio",
+                      fecha: dia.fecha,
+                    })}
+                    scroll={false}
+                    aria-label={`Nuevo recordatorio el ${dia.dia}`}
+                    title="Nuevo recordatorio o reunión"
+                    className="absolute top-1 right-1 grid size-6 place-items-center rounded-full text-texto-3 no-underline opacity-0 hover:bg-superficie-3 hover:text-texto focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-60"
+                  >
+                    <Plus aria-hidden="true" className="size-3.5" />
+                  </Enlace>
                   <ul className="m-0 flex list-none flex-col gap-1 p-0">
                     {dia.entradas.slice(0, POR_DIA).map((entrada) => (
                       <li key={claveDeEntrada(entrada)}>
@@ -86,7 +99,11 @@ export function GrillaDelMes({
                           <span
                             className={cn(
                               "truncate",
-                              entrada.renovacion !== null && "text-texto-3",
+                              (entrada.renovacion !== null ||
+                                entrada.recordatorio?.hecho === true) &&
+                                "text-texto-3",
+                              entrada.recordatorio?.hecho === true &&
+                                "line-through",
                             )}
                           >
                             {entrada.titulo}

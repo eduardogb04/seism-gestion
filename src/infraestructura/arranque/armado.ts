@@ -30,6 +30,10 @@ import {
   crearCasosUsoCalendario,
 } from "../../casos-uso/calendario/calendario.ts";
 import {
+  type CasosUsoRecordatorios,
+  crearCasosUsoRecordatorios,
+} from "../../casos-uso/calendario/recordatorios.ts";
+import {
   type CasosUsoInspecciones,
   crearCasosUsoInspecciones,
 } from "../../casos-uso/camiones/inspecciones.ts";
@@ -164,6 +168,8 @@ export type Armado = {
   readonly vencimientos: CasosUsoVencimientos;
   /** Lo que vence o empieza en un mes (F4-04). */
   readonly calendario: CasosUsoCalendario;
+  /** Los recordatorios y reuniones propios del calendario (R15). */
+  readonly recordatorios: CasosUsoRecordatorios;
   /** El tablero de inicio y los listados a los que lleva (F2-10). */
   readonly tablero: CasosUsoTablero;
   /** Bajar un documento adjunto, de cualquier registro (F2-05). */
@@ -294,6 +300,11 @@ function armar(): Armado {
       transaccional,
       reloj,
       configuracion: crearLectorConfiguracion(prisma),
+    }),
+    recordatorios: crearCasosUsoRecordatorios({
+      transaccional,
+      reloj,
+      generadorId,
     }),
     tablero: crearCasosUsoTablero({ transaccional, reloj }),
     documentos: crearCasosUsoDocumentos({ transaccional, almacen }),

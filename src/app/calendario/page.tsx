@@ -6,20 +6,22 @@
  * servidor, sin JavaScript de cliente.
  */
 
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { EGRESOS } from "../../casos-uso/abm/egresos.ts";
 import {
   type EntradaDelCalendario,
   ETIQUETAS_DE_TIPO,
+  type QuienMira,
   TIPOS_DE_ENTRADA,
   type TipoDeEntrada,
-  VE_TODO,
 } from "../../casos-uso/calendario/calendario.ts";
 import { formatearISO } from "../../casos-uso/compartido/para-pantallas.ts";
 import { ROLES_QUE_ESCRIBEN_SERVICIOS } from "../../casos-uso/servicios/servicios.ts";
+import { pantallaDeCodigo } from "../../casos-uso/sesion/errores.ts";
 import { armado } from "../../infraestructura/arranque/armado.ts";
 import { relojDelSistema } from "../../infraestructura/arranque/reloj.ts";
 import { FilaDeFiltros, FiltroEnlace, Vacio } from "../_plata/piezas.tsx";
+import { clasesDeBoton } from "../_ui/boton.tsx";
 import { cn } from "../_ui/cn.ts";
 import { Enlace } from "../_ui/enlace-next.ts";
 import { Marco } from "../_ui/marco.tsx";
@@ -35,6 +37,10 @@ import {
 } from "./eventos.ts";
 import { GrillaDelMes } from "./grilla.tsx";
 import { VentanaDeEvento } from "./ventana-de-evento.tsx";
+import {
+  VentanaDeFormularioDeRecordatorio,
+  VentanaDeRecordatorio,
+} from "./ventana-de-recordatorio.tsx";
 
 type Props = {
   readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -51,9 +57,13 @@ const texto = (valor: string | string[] | undefined): string | undefined =>
 export default async function Calendario({ searchParams }: Props) {
   const sesion = await sesionExigida();
   const parametros = await searchParams;
-  const { calendario } = armado();
-  const { mes, tipos, entradas, semanas } = await calendario.mes(parametros);
+  const { calendario, recordatorios } = armado();
   const { email, rol } = sesion.usuario;
+  const quien: QuienMira = { id: sesion.usuario.id, rol };
+  const { mes, tipos, entradas, semanas } = await calendario.mes(
+    parametros,
+    quien,
+  );
   const puedeRenovar = ROLES_QUE_ESCRIBEN_SERVICIOS.includes(rol);
   const hoy = formatearISO(relojDelSistema.ahora()).slice(0, 10);
   const vistaPedida = texto(parametros.vista);
@@ -64,9 +74,10 @@ export default async function Calendario({ searchParams }: Props) {
   // Lo vencido es de cualquier mes: la agenda lo junta arriba.
   let vencidas: readonly EntradaDelCalendario[];
   try {
-    vencidas = (await calendario.avisos(VE_TODO)).entradas.filter(
-      (e) => e.vencida && tipos.includes(e.tipo),
-    );
+    // Ve todo, pero los recordatorios de uso personal solo son de quien mira.
+    vencidas = (
+      await calendario.avisos({ id: quien.id, rol: "administrador" })
+    ).entradas.filter((e) => e.vencida && tipos.includes(e.tipo));
   } catch {
     vencidas = entradas.filter((e) => e.vencida);
   }
@@ -75,6 +86,26 @@ export default async function Calendario({ searchParams }: Props) {
   const abierta = [...vencidas, ...entradas].find(
     (e) => claveDeEntrada(e) === texto(parametros.evento),
   );
+  // Un recordatorio: su panel, el formulario de uno nuevo o el de su edición.
+  const idDeRecordatorio =
+    abierta?.recordatorio?.id ?? texto(parametros.editar);
+  const recordatorioAbierto =
+    idDeRecordatorio === undefined
+      ? null
+      : await recordatorios.ver(quien, idDeRecordatorio).catch(() => null);
+  const quiereNuevo = texto(parametros.nuevo) === "recordatorio";
+  const fechaNueva = /^\d{4}-\d{2}-\d{2}$/.test(texto(parametros.fecha) ?? "")
+    ? (texto(parametros.fecha) ?? "")
+    : hoy;
+  const formularioAbierto =
+    quiereNuevo || texto(parametros.editar) !== undefined;
+  const elegibles = formularioAbierto
+    ? await recordatorios.elegibles(recordatorioAbierto?.escrito)
+    : {};
+  const errorDeAccion =
+    texto(parametros.error) === undefined
+      ? null
+      : pantallaDeCodigo(texto(parametros.error));
   const aRenovar = puedeRenovar
     ? entradas.find(
         ({ vencimiento }) =>
@@ -107,10 +138,22 @@ export default async function Calendario({ searchParams }: Props) {
               Calendario
             </h1>
             <p className="m-0 mt-1 text-texto-2">
-              Vencimientos, cobros, pagos e inicios, mes por mes.
+              Vencimientos, cobros, pagos, inicios y tus propios recordatorios y
+              reuniones, mes por mes.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
+            <Enlace
+              href={enlaceDelCalendario(estado, {
+                nuevo: "recordatorio",
+                fecha: hoy,
+              })}
+              scroll={false}
+              className={clasesDeBoton("primario")}
+            >
+              <Plus aria-hidden="true" />
+              Nuevo
+            </Enlace>
             <nav aria-label="Meses" className="flex items-center gap-2">
               <Enlace
                 href={enlaceDelCalendario({ ...estado, mes: mes.anterior })}
@@ -213,7 +256,31 @@ export default async function Calendario({ searchParams }: Props) {
           </div>
         ) : null}
 
-        {abierta === undefined ? null : (
+        {abierta?.recordatorio != null &&
+        recordatorioAbierto !== null &&
+        !formularioAbierto ? (
+          <VentanaDeRecordatorio
+            recordatorio={recordatorioAbierto}
+            fecha={abierta.fecha}
+            rutaAlCerrar={enlaceDelCalendario(estado)}
+            rutaActual={enlaceDelCalendario(estado, {
+              evento: claveDeEntrada(abierta),
+            })}
+            hrefDeEdicion={enlaceDelCalendario(estado, {
+              editar: recordatorioAbierto.id,
+            })}
+            error={errorDeAccion}
+          />
+        ) : null}
+        {formularioAbierto && (quiereNuevo || recordatorioAbierto !== null) ? (
+          <VentanaDeFormularioDeRecordatorio
+            recordatorio={quiereNuevo ? null : recordatorioAbierto}
+            fecha={fechaNueva}
+            elegibles={elegibles}
+            rutaAlCerrar={enlaceDelCalendario(estado)}
+          />
+        ) : null}
+        {abierta === undefined || abierta.recordatorio != null ? null : (
           <VentanaDeEvento
             entrada={abierta}
             rutaAlCerrar={enlaceDelCalendario(estado)}

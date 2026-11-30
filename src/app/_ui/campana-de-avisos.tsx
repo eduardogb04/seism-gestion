@@ -3,6 +3,7 @@
 import {
   Bell,
   CalendarClock,
+  CalendarPlus,
   FileText,
   type LucideIcon,
   Play,
@@ -12,21 +13,14 @@ import {
 } from "lucide-react";
 import { Popover } from "radix-ui";
 import { useState } from "react";
+import type { TipoDeEntrada } from "../../casos-uso/calendario/calendario.ts";
 import { diasHasta } from "../_inicio/formato.ts";
 import { cn } from "./cn.ts";
 import { Enlace as Link } from "./enlace-next.ts";
 import { EtapaDeRenovacion } from "./etapa-de-renovacion.tsx";
 
 export type EntradaDeAviso = {
-  readonly tipo:
-    | "vencimiento"
-    | "factura"
-    | "egreso"
-    | "inicio"
-    | "cotizacion"
-    | "ajuste"
-    | "cuota"
-    | "camion";
+  readonly tipo: TipoDeEntrada;
   readonly fecha: string;
   readonly titulo: string;
   readonly importe: string | null;
@@ -52,6 +46,7 @@ const ICONO: Record<EntradaDeAviso["tipo"], LucideIcon> = {
   ajuste: FileText,
   cuota: Receipt,
   camion: Truck,
+  recordatorio: CalendarPlus,
 };
 
 /** Lo vencido primero (lo más viejo arriba), después lo próximo por fecha. */

@@ -1,5 +1,6 @@
 /** La vista Agenda: lo vencido arriba y después cada día con sus entradas. */
 
+import { Plus } from "lucide-react";
 import type { EntradaDelCalendario } from "../../casos-uso/calendario/calendario.ts";
 import { aFechaHora } from "../../casos-uso/compartido/movimientos.ts";
 import { diferenciaEnDias } from "../../casos-uso/compartido/para-pantallas.ts";
@@ -61,7 +62,10 @@ function Fila({
           <span
             className={cn(
               "max-w-full truncate font-medium",
-              entrada.renovacion !== null && "text-texto-3",
+              (entrada.renovacion !== null ||
+                entrada.recordatorio?.hecho === true) &&
+                "text-texto-3",
+              entrada.recordatorio?.hecho === true && "line-through",
             )}
           >
             {entrada.titulo}
@@ -95,6 +99,7 @@ function Bloque({
   hoy,
   vistas,
   tono,
+  fechaNueva,
 }: {
   readonly titulo: string;
   readonly entradas: readonly EntradaDelCalendario[];
@@ -103,6 +108,8 @@ function Bloque({
   /** Los días que ya tienen su ancla, para no repetir un `id`. */
   readonly vistas: Set<string>;
   readonly tono?: "peligro";
+  /** El día de este bloque: ofrece agregarle un recordatorio. */
+  readonly fechaNueva?: string;
 }) {
   return (
     <section className="flex flex-col gap-2">
@@ -126,6 +133,19 @@ function Bloque({
           );
         })}
       </ul>
+      {fechaNueva === undefined ? null : (
+        <Enlace
+          href={enlaceDelCalendario(estado, {
+            nuevo: "recordatorio",
+            fecha: fechaNueva,
+          })}
+          scroll={false}
+          className="inline-flex w-fit items-center gap-1 text-[13px] text-texto-2 no-underline hover:text-texto"
+        >
+          <Plus aria-hidden="true" className="size-3.5" />
+          Agregar a este día
+        </Enlace>
+      )}
     </section>
   );
 }
@@ -161,6 +181,7 @@ export function Agenda({
         <Bloque
           key={fecha}
           titulo={nombreDelDia(fecha, hoy)}
+          fechaNueva={fecha}
           entradas={proximas.filter((e) => e.fecha === fecha)}
           estado={estado}
           hoy={hoy}

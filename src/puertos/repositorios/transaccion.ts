@@ -25,6 +25,7 @@ import type { RepositorioFacturas } from "./facturas.ts";
 import type { RepositorioOrdenesCompra } from "./ordenes-de-compra.ts";
 import type { RepositorioPagos } from "./pagos.ts";
 import type { RepositorioHitos, RepositorioRecursos } from "./planificacion.ts";
+import type { RepositorioRecordatorios } from "./recordatorios.ts";
 import type { RepositorioServicios } from "./servicios.ts";
 import type { RepositorioSesiones } from "./sesiones.ts";
 import type { RepositorioSucesos } from "./sucesos.ts";
@@ -70,6 +71,8 @@ export type RepositoriosEnTransaccion = {
   /** Los camiones del cliente de un servicio y sus inspecciones (R11). */
   readonly serviciosCamiones: RepositorioServiciosCamiones;
   readonly inspecciones: RepositorioInspecciones;
+  /** Los recordatorios y reuniones propios del calendario (R15). */
+  readonly recordatorios: RepositorioRecordatorios;
   /** Las sumas del tablero: solo lectura (F2-10). */
   readonly tablero: RepositorioTablero;
 };

@@ -2,6 +2,7 @@ import {
   ArrowDownRight,
   ArrowUpRight,
   CalendarClock,
+  CalendarPlus,
   ChevronLeft,
   ChevronRight,
   CircleCheck,
@@ -31,6 +32,7 @@ import { cn } from "../_ui/cn.ts";
 import { Enlace } from "../_ui/enlace-next.ts";
 import { EtapaDeRenovacion } from "../_ui/etapa-de-renovacion.tsx";
 import {
+  diasHasta,
   distancia,
   fechaCorta,
   fechaLarga,
@@ -270,6 +272,7 @@ const POR_TIPO: Record<
   ajuste: { Icono: FileText, accion: "Validar ajuste" },
   cuota: { Icono: HandCoins, accion: "Facturar cuota" },
   camion: { Icono: Truck, accion: "Ver camión" },
+  recordatorio: { Icono: CalendarPlus, accion: "Ver en el calendario" },
 };
 
 function tareasDe(avisos: Avisos, embudo: Embudo, sinCambio: number): Tarea[] {
@@ -285,7 +288,13 @@ function tareasDe(avisos: Avisos, embudo: Embudo, sinCambio: number): Tarea[] {
       urgencia: e.vencida ? "vencida" : "pronto",
       accion,
       enlace: e.enlace,
-      orden: e.vencida ? 0 : 1,
+      // Un recordatorio o reunión de hoy va primero: es lo que se hace hoy.
+      orden:
+        e.tipo === "recordatorio" && !e.vencida && diasHasta(e.fecha) <= 0
+          ? -1
+          : e.vencida
+            ? 0
+            : 1,
     };
   });
   for (const q of embudo.quietos) {

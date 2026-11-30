@@ -245,7 +245,11 @@ describe("al pasar a «Finalizado»", () => {
         sitioId: sitioId !== null,
       })),
     ).toEqual([
-      { descripcion: "Sitio Planta Ejemplo Norte", camionId: null, sitioId: true },
+      {
+        descripcion: "Sitio Planta Ejemplo Norte",
+        camionId: null,
+        sitioId: true,
+      },
     ]);
     // Las inspecciones de cada camión se cargan al finalizar, con la fecha de ese día.
     const inspecciones = await cliente().camionInspeccion.findMany({

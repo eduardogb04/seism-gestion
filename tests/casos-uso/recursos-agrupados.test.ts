@@ -72,7 +72,9 @@ describe("recursos agrupados", () => {
     expect(humanos).toBeGreaterThan(-1);
     expect(materiales).toBeGreaterThan(humanos);
     expect(texto.slice(humanos, materiales)).toContain("Operador de ejemplo");
-    expect(texto.slice(materiales)).toContain("Cable de ejemplo Cantidad 20 metros");
+    expect(texto.slice(materiales)).toContain(
+      "Cable de ejemplo Cantidad 20 metros",
+    );
   });
 
   test("un grupo sin recursos no se muestra", async () => {

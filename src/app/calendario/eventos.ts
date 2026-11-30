@@ -16,6 +16,7 @@ export const PUNTO_DE_TIPO: Readonly<Record<TipoDeEntrada, string>> = {
   ajuste: "bg-etapa-salida",
   cuota: "bg-etapa-cerrado",
   camion: "bg-etapa-ejecucion",
+  recordatorio: "bg-acento",
 };
 
 export type Vista = "mes" | "agenda";
@@ -30,7 +31,10 @@ export type Estado = {
 /** Identifica una entrada en `?evento=`: tipo, id propio, fecha. */
 export function claveDeEntrada(entrada: EntradaDelCalendario): string {
   const propio =
-    entrada.vencimiento?.id ?? entrada.enlace.split("/").pop() ?? "";
+    entrada.recordatorio?.id ??
+    entrada.vencimiento?.id ??
+    entrada.enlace.split("/").pop() ??
+    "";
   return [
     entrada.tipo,
     propio,
@@ -45,6 +49,11 @@ export function enlaceDelCalendario(
   extra: {
     readonly evento?: string;
     readonly renovar?: string;
+    /** `recordatorio`: abre la ventana de uno nuevo, con `fecha` (`aaaa-mm-dd`) ya puesta. */
+    readonly nuevo?: string;
+    readonly fecha?: string;
+    /** El id de un recordatorio a editar. */
+    readonly editar?: string;
     readonly ancla?: string;
   } = {},
 ): string {
@@ -62,6 +71,15 @@ export function enlaceDelCalendario(
   }
   if (extra.renovar !== undefined) {
     consulta.set("renovar", extra.renovar);
+  }
+  if (extra.nuevo !== undefined) {
+    consulta.set("nuevo", extra.nuevo);
+  }
+  if (extra.fecha !== undefined) {
+    consulta.set("fecha", extra.fecha);
+  }
+  if (extra.editar !== undefined) {
+    consulta.set("editar", extra.editar);
   }
   return `/calendario?${consulta}${extra.ancla === undefined ? "" : `#${extra.ancla}`}`;
 }

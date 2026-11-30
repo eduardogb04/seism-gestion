@@ -2,6 +2,7 @@ import {
   ArrowDownRight,
   ArrowUpRight,
   CalendarClock,
+  CalendarPlus,
   ChevronLeft,
   ChevronRight,
   CircleCheck,
@@ -270,6 +271,7 @@ const POR_TIPO: Record<
   ajuste: { Icono: FileText, accion: "Validar ajuste" },
   cuota: { Icono: HandCoins, accion: "Facturar cuota" },
   camion: { Icono: Truck, accion: "Ver camión" },
+  recordatorio: { Icono: CalendarPlus, accion: "Ver en el calendario" },
 };
 
 function tareasDe(avisos: Avisos, embudo: Embudo, sinCambio: number): Tarea[] {

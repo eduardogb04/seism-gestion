@@ -33,6 +33,8 @@ const REPOSITORIOS: {
     crearRepositorioAbmPrisma(cliente, "Grupo", cliente.grupo),
   Cliente: (cliente) =>
     crearRepositorioAbmPrisma(cliente, "Cliente", cliente.cliente),
+  Proveedor: (cliente) =>
+    crearRepositorioAbmPrisma(cliente, "Proveedor", cliente.proveedor),
   Sitio: (cliente) =>
     crearRepositorioAbmPrisma(cliente, "Sitio", cliente.sitio),
   Camion: (cliente) =>

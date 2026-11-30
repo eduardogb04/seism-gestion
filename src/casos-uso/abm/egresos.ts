@@ -28,9 +28,8 @@ export const EGRESOS: DefinicionAbm<"Egreso"> = {
     proveedorId: {
       tipo: "relacion",
       etiqueta: "Proveedor",
-      entidad: "Cliente",
+      entidad: "Proveedor",
       mostrar: "razonSocial",
-      soloSi: "esProveedor",
     },
     numeroComprobante: {
       tipo: "texto",
@@ -67,7 +66,7 @@ export const EGRESOS: DefinicionAbm<"Egreso"> = {
   busqueda: ["concepto", "numeroComprobante"],
   orden: ["fecha", "importe", "concepto"],
   direccionInicial: "desc",
-  filtros: ["centroCostoId", "fecha"],
+  filtros: ["centroCostoId", "proveedorId", "fecha"],
   rolesQueEscriben: ["administrador", "operador"],
   rutaDeFila: (id) => `/egresos/${id}`,
   historial: [

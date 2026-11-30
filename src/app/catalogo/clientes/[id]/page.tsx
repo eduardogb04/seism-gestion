@@ -81,9 +81,12 @@ const unaPalabra = (t: string) =>
 function Menu({
   ruta,
   editar,
+  comoProveedor,
 }: {
   readonly ruta: string;
   readonly editar: boolean;
+  /** Dónde se da de alta como proveedor; `null` si ya lo es. */
+  readonly comoProveedor: string | null;
 }) {
   if (!editar) {
     return null;
@@ -108,6 +111,14 @@ function Menu({
         >
           Editar
         </Enlace>
+        {comoProveedor === null ? null : (
+          <Enlace
+            href={comoProveedor}
+            className="rounded-md px-3 py-2 text-texto no-underline hover:bg-superficie-2"
+          >
+            Dar de alta como proveedor
+          </Enlace>
+        )}
         <Enlace
           href={`${ruta}?baja=1`}
           scroll={false}
@@ -149,41 +160,52 @@ export default async function FichaDeUnCliente({
     const { prisma, sucesos, cobros } = armado();
     const ficha = await sucesos.delCliente(id);
     const hoy = hoyISO();
-    const [cliente, { servicios }, porCobrar, sitios, camiones, avisoDias] =
-      await Promise.all([
-        prisma.cliente.findFirstOrThrow({
-          where: { id, eliminadoEn: null },
-          select: {
-            cuit: true,
-            contactoNombre: true,
-            contactoTelefono: true,
-            contactoEmail: true,
-            grupo: { select: { nombre: true } },
+    const [
+      cliente,
+      { servicios },
+      porCobrar,
+      sitios,
+      camiones,
+      avisoDias,
+      proveedor,
+    ] = await Promise.all([
+      prisma.cliente.findFirstOrThrow({
+        where: { id, eliminadoEn: null },
+        select: {
+          cuit: true,
+          contactoNombre: true,
+          contactoTelefono: true,
+          contactoEmail: true,
+          grupo: { select: { nombre: true } },
+        },
+      }),
+      listadoDeServicios({
+        buscar: "",
+        clienteId: id,
+        responsableId: "",
+        tipoId: "",
+      }),
+      cobros.porCobrar({}),
+      prisma.sitio.findMany({
+        where: { clienteId: id, eliminadoEn: null },
+        orderBy: { nombre: "asc" },
+      }),
+      prisma.camion.findMany({
+        where: { clienteId: id, eliminadoEn: null },
+        orderBy: { patenteTractor: "asc" },
+        include: {
+          vencimientos: {
+            where: { eliminadoEn: null, estado: "pendiente" },
+            orderBy: { fecha: "asc" },
           },
-        }),
-        listadoDeServicios({
-          buscar: "",
-          clienteId: id,
-          responsableId: "",
-          tipoId: "",
-        }),
-        cobros.porCobrar({}),
-        prisma.sitio.findMany({
-          where: { clienteId: id, eliminadoEn: null },
-          orderBy: { nombre: "asc" },
-        }),
-        prisma.camion.findMany({
-          where: { clienteId: id, eliminadoEn: null },
-          orderBy: { patenteTractor: "asc" },
-          include: {
-            vencimientos: {
-              where: { eliminadoEn: null, estado: "pendiente" },
-              orderBy: { fecha: "asc" },
-            },
-          },
-        }),
-        diasDeAviso(),
-      ]);
+        },
+      }),
+      diasDeAviso(),
+      prisma.proveedor.findFirst({
+        where: { clienteId: id, eliminadoEn: null },
+        select: { id: true },
+      }),
+    ]);
 
     const delCliente = new Set(servicios.map((s) => s.id));
     const filas = porCobrar.filas.filter((f) => delCliente.has(f.servicioId));
@@ -198,7 +220,7 @@ export default async function FichaDeUnCliente({
       }
     }
     const anio = anioActual(hoy);
-    const [facturas, ultimo] = await Promise.all([
+    const [facturas, ultimo, egresosAlProveedor] = await Promise.all([
       prisma.factura.findMany({
         where: {
           eliminadoEn: null,
@@ -215,7 +237,27 @@ export default async function FichaDeUnCliente({
         where: { clienteId: id, eliminadoEn: null },
         _max: { fechaPedido: true },
       }),
+      proveedor === null
+        ? []
+        : prisma.egreso.findMany({
+            where: {
+              eliminadoEn: null,
+              proveedorId: proveedor.id,
+              fecha: {
+                gte: new Date(`${anio}-01-01T00:00:00Z`),
+                lt: new Date(`${anio + 1}-01-01T00:00:00Z`),
+              },
+            },
+            select: { importeCentavos: true, importeMoneda: true },
+          }),
     ]);
+    const pagado = new Map<string, bigint>();
+    for (const e of egresosAlProveedor) {
+      pagado.set(
+        e.importeMoneda,
+        (pagado.get(e.importeMoneda) ?? 0n) + e.importeCentavos,
+      );
+    }
     const facturado = new Map<string, bigint>();
     // Facturas + notas de débito − notas de crédito (Eduardo, 27/11).
     for (const f of facturas) {
@@ -313,7 +355,15 @@ export default async function FichaDeUnCliente({
                 </span>
               )}
             </div>
-            <Menu ruta={ruta} editar={puedeEditar} />
+            <Menu
+              ruta={ruta}
+              editar={puedeEditar}
+              comoProveedor={
+                proveedor === null
+                  ? `/catalogo/proveedores?nuevo=1&desdeCliente=${id}`
+                  : null
+              }
+            />
           </div>
           <p className="m-0 flex flex-wrap gap-x-2 text-texto-2">
             <span className="font-mono text-[13px]">
@@ -323,6 +373,14 @@ export default async function FichaDeUnCliente({
               <span key={c}>· {c}</span>
             ))}
           </p>
+          {proveedor === null ? null : (
+            <p className="m-0 text-[13px] text-texto-2">
+              También es proveedor ·{" "}
+              <Enlace href={`/catalogo/proveedores?editar=${proveedor.id}`}>
+                ver ficha de proveedor
+              </Enlace>
+            </p>
+          )}
         </header>
 
         <div className="aparece grid grid-cols-1 gap-4 [--orden:1] sm:grid-cols-2 xl:grid-cols-4">
@@ -445,6 +503,19 @@ export default async function FichaDeUnCliente({
             ruta={CAMIONES.ruta}
             puedeEscribir={puedeEscribir}
           />
+        ) : null}
+        {activa === "plata" && proveedor !== null ? (
+          <p className="m-0 flex flex-wrap items-baseline gap-x-2 text-texto-2">
+            Egresos a este proveedor en {anio}:
+            {pagado.size === 0 ? (
+              <span className="text-texto">nada</span>
+            ) : (
+              textosDe(pagado).map((t) => <Importe key={t} texto={t} />)
+            )}
+            <Enlace href={`/egresos?proveedorId=${proveedor.id}`}>
+              Ver egresos
+            </Enlace>
+          </p>
         ) : null}
         {activa === "plata" ? (
           <PorVencer

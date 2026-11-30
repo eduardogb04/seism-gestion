@@ -109,7 +109,7 @@ const EGRESOS_CON_PAGADO = Prisma.sql`
                     WHERE p.egreso_id = e.id AND p.eliminado_en IS NULL), 0)::bigint AS pagado_centavos
     FROM egresos e
     JOIN centros_costo cc ON cc.id = e.centro_costo_id
-    LEFT JOIN clientes cl ON cl.id = e.proveedor_id
+    LEFT JOIN proveedores cl ON cl.id = e.proveedor_id
    WHERE e.eliminado_en IS NULL`;
 
 function leer<S extends z.ZodType>(esquema: S, filas: unknown): z.output<S>[] {

@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { armado } from "../../../infraestructura/arranque/armado.ts";
 import { Enlace } from "../../_ui/enlace-next.ts";
+import { CamionesDelCliente } from "../_piezas/camiones-del-cliente.tsx";
 import { TarjetasDeModalidad } from "../_piezas/modalidad.tsx";
 import { PlantillaDeHitos } from "../_piezas/plantilla-de-hitos.tsx";
 import { RecursosAgrupados } from "../_piezas/recursos-agrupados.tsx";
@@ -382,6 +383,12 @@ export async function PanelEnEjecucion({
           acciones={ACCIONES_DE_RECURSOS}
         />
       </Seccion>
+      <CamionesDelCliente
+        clave="en_ejecucion.camiones"
+        servicioId={servicio.id}
+        puedeEscribir={puedeEscribir}
+        parametros={parametros}
+      />
       {/* Sin factura no hay orden de compra (§5.1). */}
       {servicio.llevaFactura ? (
         <Seccion

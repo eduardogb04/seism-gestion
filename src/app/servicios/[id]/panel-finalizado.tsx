@@ -7,6 +7,7 @@
 import { ClipboardCheck } from "lucide-react";
 import { armado } from "../../../infraestructura/arranque/armado.ts";
 import { AjustesDelServicio } from "../_piezas/ajustes.tsx";
+import { CamionesDelCliente } from "../_piezas/camiones-del-cliente.tsx";
 import { PlantillaDeHitos } from "../_piezas/plantilla-de-hitos.tsx";
 import { accionPrincipalDe } from "./_molde/accion-principal.ts";
 import {
@@ -190,6 +191,12 @@ export async function PanelFinalizado({
           sinFilasNoSeDibuja={false}
         />
       </Seccion>
+      <CamionesDelCliente
+        clave="finalizado.camiones"
+        servicioId={servicio.id}
+        puedeEscribir={false}
+        parametros={parametros}
+      />
       <Seccion
         clave="finalizado.hitos"
         titulo="Hitos"

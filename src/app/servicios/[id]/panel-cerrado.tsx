@@ -10,6 +10,7 @@ import { ETIQUETAS_DE_ESTADO } from "../../../casos-uso/servicios/formulario.ts"
 import type { DetalleDeServicio } from "../../../casos-uso/servicios/servicios.ts";
 import { armado } from "../../../infraestructura/arranque/armado.ts";
 import { AjustesDelServicio } from "../_piezas/ajustes.tsx";
+import { CamionesDelCliente } from "../_piezas/camiones-del-cliente.tsx";
 import { PlantillaDeHitos } from "../_piezas/plantilla-de-hitos.tsx";
 import {
   MetricaChica,
@@ -119,6 +120,12 @@ export async function PanelCerrado({
           : []
       }
     >
+      <CamionesDelCliente
+        clave="cerrado.camiones"
+        servicioId={servicio.id}
+        puedeEscribir={false}
+        parametros={parametros}
+      />
       <Seccion
         clave="cerrado.hitos"
         titulo="Hitos"

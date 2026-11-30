@@ -15,6 +15,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { armado } from "../../../infraestructura/arranque/armado.ts";
+import { CamionesDelCliente } from "../_piezas/camiones-del-cliente.tsx";
 import {
   modalidadDesplegada,
   TarjetasDeModalidad,
@@ -255,6 +256,12 @@ export async function PanelAdjudicado({
           acciones={ACCIONES_DE_RECURSOS}
         />
       </Seccion>
+      <CamionesDelCliente
+        clave="adjudicado.camiones"
+        servicioId={servicio.id}
+        puedeEscribir={puedeEscribir}
+        parametros={parametros}
+      />
       {hitosEnModalidad ? null : (
         <Seccion
           clave="adjudicado.hitos"

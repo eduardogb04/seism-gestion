@@ -352,7 +352,14 @@ export function crearCasosUsoRecordatorios({
   return {
     elegibles(previos = {}) {
       return transaccional.ejecutar((repos) =>
-        elegiblesDe(repos, CAMPOS_DE_RECORDATORIO, previos),
+        // Lo que se dejó vacío no es una elección previa.
+        elegiblesDe(
+          repos,
+          CAMPOS_DE_RECORDATORIO,
+          Object.fromEntries(
+            Object.entries(previos).filter(([, valor]) => valor !== ""),
+          ),
+        ),
       );
     },
 

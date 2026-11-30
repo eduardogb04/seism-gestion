@@ -32,6 +32,7 @@ import { cn } from "../_ui/cn.ts";
 import { Enlace } from "../_ui/enlace-next.ts";
 import { EtapaDeRenovacion } from "../_ui/etapa-de-renovacion.tsx";
 import {
+  diasHasta,
   distancia,
   fechaCorta,
   fechaLarga,
@@ -287,7 +288,13 @@ function tareasDe(avisos: Avisos, embudo: Embudo, sinCambio: number): Tarea[] {
       urgencia: e.vencida ? "vencida" : "pronto",
       accion,
       enlace: e.enlace,
-      orden: e.vencida ? 0 : 1,
+      // Un recordatorio o reunión de hoy va primero: es lo que se hace hoy.
+      orden:
+        e.tipo === "recordatorio" && !e.vencida && diasHasta(e.fecha) <= 0
+          ? -1
+          : e.vencida
+            ? 0
+            : 1,
     };
   });
   for (const q of embudo.quietos) {

@@ -94,7 +94,7 @@ export default async function Calendario({ searchParams }: Props) {
       ? null
       : await recordatorios.ver(quien, idDeRecordatorio).catch(() => null);
   const quiereNuevo = texto(parametros.nuevo) === "recordatorio";
-  const fechaNueva = /^d{4}-d{2}-d{2}$/.test(texto(parametros.fecha) ?? "")
+  const fechaNueva = /^\d{4}-\d{2}-\d{2}$/.test(texto(parametros.fecha) ?? "")
     ? (texto(parametros.fecha) ?? "")
     : hoy;
   const formularioAbierto =

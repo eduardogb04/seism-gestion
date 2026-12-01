@@ -52,6 +52,7 @@ describe("leerQrArca", () => {
       nroDocRec: "20000000001",
       tipoCodAut: "E",
       codAut: "70417054367476",
+      camposIgnorados: [],
     });
   });
 
@@ -74,9 +75,11 @@ describe("leerQrArca", () => {
     expect(
       leerQrArca(qrDe(OFICIAL.replace('"ptoVta":10', '"ptoVta":123456'))),
     ).toBeNull();
+    // Una fecha imposible ya no tira el QR entero: se ignora y se avisa.
     expect(
-      leerQrArca(qrDe(OFICIAL.replace("2020-10-13", "2020-13-45"))),
-    ).toBeNull();
+      leerQrArca(qrDe(OFICIAL.replace("2020-10-13", "2020-13-45")))
+        ?.camposIgnorados,
+    ).toEqual(["fecha"]);
     expect(leerQrArca(qrDe(OFICIAL.replace('"E"', '"X"')))).toBeNull();
   });
 
@@ -186,4 +189,54 @@ test("desgloseDe manda las alícuotas que no conoce a «Otros»", () => {
   });
   expect(filas.map((f) => f.concepto)).toEqual(["percepcion_iibb", "otros"]);
   expect(avisos).toHaveLength(1);
+});
+
+describe("QR mal armado por el emisor (caso real de una telefónica, con datos ficticios)", () => {
+  // Fecha en blanco, moneda vacía y cotización 0: lo demás está bien.
+  const ROTO =
+    '{"ver":1,"fecha":"    -  -  ","cuit":30000000007,"ptoVta":2466,"tipoCmp":1,"nroCmp":963086,"importe":114788.98,"moneda":"","ctz":0,"tipoDocRec":80,"nroDocRec":20000000001,"tipoCodAut":"E","codAut":86372625385587}';
+
+  test("se aprovecha lo que identifica al comprobante e ignora lo roto", () => {
+    const qr = leerQrArca(qrDe(ROTO, "https://www.afip.gob.ar/fe/qr/?p="));
+    expect(qr).not.toBeNull();
+    expect(qr?.puntoVenta).toBe(2466);
+    expect(qr?.numero).toBe(963086);
+    expect(qr?.importeCentavos).toBe(11478898n);
+    expect(qr?.fecha).toBeNull();
+    expect(qr?.moneda).toBeNull();
+    expect(qr?.cotizacion).toBeNull();
+    expect(qr?.camposIgnorados).toEqual(["fecha", "moneda", "cotización"]);
+  });
+
+  test("el número del QR corrige el que la imagen leyó mal, y la fecha queda la leída", () => {
+    const qr = leerQrArca(qrDe(ROTO));
+    const cruzado = cruzarComprobante({
+      lectura: {
+        ...vacia,
+        tipo: "factura_a",
+        puntoVenta: 2466,
+        numero: 900986,
+        fecha: "2026-09-11",
+        moneda: "ARS",
+        totalCentavos: 11478898n,
+      },
+      qr,
+      qrAjeno: false,
+      cuitPropio: null,
+    });
+    expect(cruzado.numero).toBe(963086);
+    expect(cruzado.fecha).toBe("2026-09-11");
+    expect(cruzado.moneda).toBe("ARS");
+    expect(cruzado.avisos.join(" ")).toContain("número");
+    expect(cruzado.avisos.join(" ")).toContain("vino incompleto");
+  });
+
+  test("sin CUIT, punto de venta, número o CAE válidos, el QR no se usa", () => {
+    expect(
+      leerQrArca(qrDe(ROTO.replace('"nroCmp":963086', '"nroCmp":0'))),
+    ).toBeNull();
+    expect(
+      leerQrArca(qrDe(ROTO.replace('"codAut":86372625385587', '"codAut":""'))),
+    ).toBeNull();
+  });
 });

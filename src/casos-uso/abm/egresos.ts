@@ -44,11 +44,6 @@ export const EGRESOS: DefinicionAbm<"Egreso"> = {
       entidad: "Proveedor",
       mostrar: "razonSocial",
     },
-    numeroComprobante: {
-      tipo: "texto",
-      etiqueta: "Número de comprobante",
-      opcional: true,
-    },
     tipoComprobante: {
       tipo: "opcion",
       etiqueta: "Tipo de comprobante",
@@ -63,8 +58,16 @@ export const EGRESOS: DefinicionAbm<"Egreso"> = {
     },
     numeroComprobanteFiscal: {
       tipo: "numero",
-      etiqueta: "Número fiscal",
+      etiqueta: "Número",
       decimales: 0,
+      opcional: true,
+    },
+    // El número como texto (antes de B1 era el único). En el alta no se pide:
+    // se arma solo con punto de venta y número; en la edición se ve para los
+    // egresos viejos que solo tienen este.
+    numeroComprobante: {
+      tipo: "texto",
+      etiqueta: "Número de comprobante (texto)",
       opcional: true,
     },
     periodoFiscal: {
@@ -118,12 +121,17 @@ export const EGRESOS: DefinicionAbm<"Egreso"> = {
           "Escribí el mes como aaaa-mm (2026-12).",
         ),
     })
-    // Sin período fiscal escrito, el mes de la fecha.
+    // Sin período fiscal escrito, el mes de la fecha. Con punto de venta y
+    // número, el número como texto es «0002-00001234» (búsqueda, pagos, historial).
     .transform((datos) => ({
       ...datos,
       periodoFiscal: datos.periodoFiscal ?? periodoFiscalDe(datos.fecha),
+      numeroComprobante:
+        datos.puntoVenta !== null && datos.numeroComprobanteFiscal !== null
+          ? `${String(datos.puntoVenta).padStart(4, "0")}-${String(datos.numeroComprobanteFiscal).padStart(8, "0")}`
+          : datos.numeroComprobante,
     })),
-  soloEnEdicion: ["periodoFiscal"],
+  soloEnEdicion: ["periodoFiscal", "numeroComprobante"],
   // Una factura A se carga con el IVA al 21 %: se corrige después en el detalle del egreso.
   despuesDeCrear: async ({ repos, actor, registro, reloj, generadorId }) => {
     if (esFacturaA(registro.valor.tipoComprobante)) {

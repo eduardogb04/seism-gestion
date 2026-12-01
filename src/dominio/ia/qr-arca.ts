@@ -14,19 +14,22 @@ import { normalizarCuit } from "../compartido/cuit.ts";
 
 /** Lo que trae el QR de ARCA (versión 1), ya validado. */
 export type DatosQr = {
-  /** `AAAA-MM-DD`. */
-  readonly fecha: string;
+  /** `AAAA-MM-DD`; `null` si el emisor la mandó mal (pasa: Movistar manda `"    -  -  "`). */
+  readonly fecha: string | null;
   /** Los 11 dígitos del emisor. */
   readonly cuit: string;
   readonly puntoVenta: number;
   /** Código de ARCA del tipo de comprobante (1 = factura A). */
   readonly tipoCmp: number;
   readonly numero: number;
-  readonly importeCentavos: bigint;
-  /** `PES`, `DOL`, etc. */
-  readonly moneda: string;
-  /** Cotización en pesos, como texto decimal (`"65"`, `"1184.25"`). */
-  readonly cotizacion: string;
+  /** `null` si vino mal. */
+  readonly importeCentavos: bigint | null;
+  /** `PES`, `DOL`, etc.; `null` si vino vacía o mal. */
+  readonly moneda: string | null;
+  /** Cotización en pesos, como texto decimal (`"65"`, `"1184.25"`); `null` si vino mal o en 0. */
+  readonly cotizacion: string | null;
+  /** Los campos que el emisor mandó mal y se ignoraron (`fecha`, `importe`, `moneda`, `cotización`). */
+  readonly camposIgnorados: readonly string[];
   readonly tipoDocRec: number | null;
   /** El documento del receptor, solo dígitos. */
   readonly nroDocRec: string | null;
@@ -173,7 +176,11 @@ function textoDecimal(numero: number): string {
 
 /**
  * Los datos del QR de ARCA, validados tipo por tipo y rango por rango, o
- * `null` si no es un QR de ARCA o no cumple la especificación (versión 1).
+ * `null` si no es un QR de ARCA o le falta lo que identifica al comprobante
+ * (emisor, tipo, punto de venta, número y CAE). Hay emisores grandes que
+ * arman mal el resto (fecha en blanco, moneda vacía, cotización 0): esos
+ * campos vuelven en `null` y se nombran en `camposIgnorados`, en lugar de
+ * tirar el QR entero y quedarse solo con la lectura de la imagen.
  */
 export function leerQrArca(texto: string): DatosQr | null {
   const parametro = parametroDeArca(texto);
@@ -204,23 +211,31 @@ export function leerQrArca(texto: string): DatosQr | null {
   const codAut = digitos(crudo.codAut, 14);
   const tipoCodAut = crudo.tipoCodAut;
   if (
-    fecha === null ||
     cuit === null ||
     puntoVenta === null ||
     tipoCmp === null ||
     numero === null ||
-    importe === null ||
-    importe > 9_999_999_999_999.99 ||
-    typeof crudo.moneda !== "string" ||
-    !/^[A-Z0-9]{3}$/.test(crudo.moneda) ||
-    cotizacion === null ||
-    cotizacion <= 0 ||
-    cotizacion >= 1e13 ||
     codAut === null ||
     (tipoCodAut !== "E" && tipoCodAut !== "A")
   ) {
     return null;
   }
+  const importeValido =
+    importe !== null && importe <= 9_999_999_999_999.99 ? importe : null;
+  const moneda =
+    typeof crudo.moneda === "string" && /^[A-Z0-9]{3}$/.test(crudo.moneda)
+      ? crudo.moneda
+      : null;
+  const cotizacionValida =
+    cotizacion !== null && cotizacion > 0 && cotizacion < 1e13
+      ? cotizacion
+      : null;
+  const camposIgnorados = [
+    ...(fecha === null ? ["fecha"] : []),
+    ...(importeValido === null ? ["importe"] : []),
+    ...(moneda === null ? ["moneda"] : []),
+    ...(cotizacionValida === null ? ["cotización"] : []),
+  ];
   const tipoDocRec =
     crudo.tipoDocRec === undefined ? null : entero(crudo.tipoDocRec, 0, 99);
   const nroDocRec =
@@ -237,9 +252,12 @@ export function leerQrArca(texto: string): DatosQr | null {
     puntoVenta,
     tipoCmp,
     numero,
-    importeCentavos: BigInt(Math.round(importe * 100)),
-    moneda: crudo.moneda,
-    cotizacion: textoDecimal(cotizacion),
+    importeCentavos:
+      importeValido === null ? null : BigInt(Math.round(importeValido * 100)),
+    moneda,
+    cotizacion:
+      cotizacionValida === null ? null : textoDecimal(cotizacionValida),
+    camposIgnorados,
     tipoDocRec,
     nroDocRec: nroDocRec === null ? null : nroDocRec.replace(/^0+(?=\d)/, ""),
     tipoCodAut,

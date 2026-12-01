@@ -251,9 +251,6 @@ export async function leerComprobanteDeEgreso(entrada: {
     if (cruzado.numero !== null) {
       campos.numeroComprobanteFiscal = String(cruzado.numero);
     }
-    if (cruzado.puntoVenta !== null && cruzado.numero !== null) {
-      campos.numeroComprobante = `${String(cruzado.puntoVenta).padStart(4, "0")}-${String(cruzado.numero).padStart(8, "0")}`;
-    }
     if (cruzado.fecha !== null) {
       campos.fecha = cruzado.fecha;
     }
@@ -300,7 +297,9 @@ export async function leerComprobanteDeEgreso(entrada: {
       )?.etiqueta;
       campos.concepto = [
         etiqueta ?? "Comprobante",
-        campos.numeroComprobante,
+        cruzado.puntoVenta !== null && cruzado.numero !== null
+          ? `${String(cruzado.puntoVenta).padStart(4, "0")}-${String(cruzado.numero).padStart(8, "0")}`
+          : undefined,
         proveedor?.razonSocial,
       ]
         .filter((t): t is string => t !== undefined && t !== null && t !== "")

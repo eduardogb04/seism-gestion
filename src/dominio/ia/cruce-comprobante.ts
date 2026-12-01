@@ -191,15 +191,19 @@ export function cruzarComprobante(entrada: {
       }
     };
     const arca = tipoDeArca(qr.tipoCmp);
-    const monedaQr = monedaDeArca(qr.moneda);
+    const monedaQr = qr.moneda === null ? null : monedaDeArca(qr.moneda);
     if (emisorCuit?.length === 11) {
       comparar("CUIT", emisorCuit, qr.cuit);
     }
     comparar("tipo", tipo, arca.tipo ?? "");
     comparar("punto de venta", puntoVenta, qr.puntoVenta);
     comparar("número", numero, qr.numero);
-    comparar("fecha", fecha, qr.fecha);
-    comparar("total", total, qr.importeCentavos, (v) => enPesos(BigInt(v)));
+    if (qr.fecha !== null) {
+      comparar("fecha", fecha, qr.fecha);
+    }
+    if (qr.importeCentavos !== null) {
+      comparar("total", total, qr.importeCentavos, (v) => enPesos(BigInt(v)));
+    }
     if (monedaQr !== null) {
       comparar("moneda", moneda, monedaQr);
     }
@@ -211,8 +215,13 @@ export function cruzarComprobante(entrada: {
     emisorCuit = qr.cuit;
     puntoVenta = qr.puntoVenta;
     numero = qr.numero;
-    fecha = qr.fecha;
-    total = qr.importeCentavos;
+    fecha = qr.fecha ?? fecha;
+    total = qr.importeCentavos ?? total;
+    if (qr.camposIgnorados.length > 0) {
+      avisos.push(
+        `El QR del comprobante vino incompleto (${qr.camposIgnorados.join(", ")}): eso salió de la lectura de la imagen, revisalo.`,
+      );
+    }
     if (arca.tipo !== null) {
       tipo = arca.tipo;
     } else {
@@ -223,7 +232,9 @@ export function cruzarComprobante(entrada: {
     if (arca.aviso !== undefined) {
       avisos.push(arca.aviso);
     }
-    if (monedaQr === null) {
+    if (qr.moneda === null) {
+      // Vino vacía: queda la de la lectura (ya avisado arriba).
+    } else if (monedaQr === null) {
       avisos.push(
         `La moneda del comprobante (${qr.moneda}) no es pesos ni dólares: revisala.`,
       );
@@ -306,7 +317,21 @@ export function cruzarComprobante(entrada: {
     total: total === null,
   };
   for (const [campo, sinLeer] of Object.entries(campos)) {
-    const delQr = qr !== null && ["numero", "fecha", "total"].includes(campo);
+    const delQr =
+      qr !== null &&
+      (campo === "numero" ||
+        (campo === "fecha" && qr.fecha !== null) ||
+        (campo === "total" && qr.importeCentavos !== null));
+    if (
+      qr !== null &&
+      !delQr &&
+      qr.camposIgnorados.length > 0 &&
+      campo !== "tipo" &&
+      campo !== "proveedor" &&
+      campo !== "numero"
+    ) {
+      dudosos.add(campo);
+    }
     if (sinLeer || (!delQr && lectura.confianza[campo] === "baja")) {
       dudosos.add(campo);
     }

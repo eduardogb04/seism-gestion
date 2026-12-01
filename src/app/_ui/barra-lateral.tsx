@@ -28,7 +28,7 @@ import { contraerMenu, elegirTema } from "./acciones-de-preferencias.ts";
 import { type AvisosDeLaBarra, CampanaDeAvisos } from "./campana-de-avisos.tsx";
 import { cn } from "./cn.ts";
 import { Enlace as Link } from "./enlace-next.ts";
-import { ALTAS, rutaActiva, seccionesVisibles } from "./navegacion.ts";
+import { ALTAS, seccionActiva, seccionesVisibles } from "./navegacion.ts";
 import { abrirPaleta, Paleta } from "./paleta.tsx";
 import type { Tema } from "./preferencias.ts";
 import { usePreferencias } from "./preferencias-en-pantalla.tsx";
@@ -81,14 +81,40 @@ export function BarraLateral({
   const formularioDeSalir = useRef<HTMLFormElement>(null);
   const quien = nombreVisible(nombre, email);
   const grupos = seccionesVisibles(esAdministrador);
-  const activa = rutaActiva(
-    ruta,
-    grupos.flatMap((g) => g.secciones.map((s) => s.ruta)),
+  const activa = seccionActiva(ruta, grupos);
+  // Los grupos plegables arrancan abiertos si la pantalla actual es de ellos.
+  const [abiertos, setAbiertos] = useState<ReadonlySet<string>>(
+    () =>
+      new Set(
+        grupos
+          .filter(
+            (g) => g.plegable && g.secciones.some((s) => s.ruta === activa),
+          )
+          .map((g) => g.nombre),
+      ),
   );
-  const enConfiguracion = grupos
-    .find((g) => g.plegable)
-    ?.secciones.some((s) => s.ruta === activa);
-  const [configAbierta, setConfigAbierta] = useState(!!enConfiguracion);
+  const alternarGrupo = (nombre: string) =>
+    setAbiertos((previos) => {
+      const siguientes = new Set(previos);
+      if (!siguientes.delete(nombre)) {
+        siguientes.add(nombre);
+      }
+      return siguientes;
+    });
+
+  // Al llegar a una pantalla de un grupo plegado (por Ctrl K o un enlace), el grupo se abre.
+  const grupoDeLaActiva = grupos.find(
+    (g) => g.plegable && g.secciones.some((s) => s.ruta === activa),
+  )?.nombre;
+  useEffect(() => {
+    if (grupoDeLaActiva !== undefined) {
+      setAbiertos((previos) =>
+        previos.has(grupoDeLaActiva)
+          ? previos
+          : new Set([...previos, grupoDeLaActiva]),
+      );
+    }
+  }, [grupoDeLaActiva]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: se cierra cada vez que cambia la ruta
   useEffect(() => setAbiertaEnCelular(false), [ruta]);
@@ -266,17 +292,18 @@ export function BarraLateral({
         {/* Secciones */}
         <div className="flex-1 overflow-y-auto px-3 pb-3 group-data-[compacta=si]/barra:px-2">
           {grupos.map((g) => {
-            const plegada = g.plegable && !configAbierta && !compacta;
+            const plegada = g.plegable && !abiertos.has(g.nombre) && !compacta;
+            const IconoDelGrupo = g.Icono ?? Settings2;
             return (
               <div key={g.nombre} className="mt-4 first:mt-1">
                 {g.plegable ? (
                   <button
                     type="button"
-                    onClick={() => setConfigAbierta((a) => !a)}
+                    onClick={() => alternarGrupo(g.nombre)}
                     aria-expanded={!plegada}
                     className="flex h-7 w-full items-center gap-2 rounded-md px-2.5 text-xs font-medium text-texto-3 hover:text-texto-2 group-data-[compacta=si]/barra:sr-only"
                   >
-                    <Settings2 aria-hidden="true" className="size-3.5" />
+                    <IconoDelGrupo aria-hidden="true" className="size-3.5" />
                     {g.nombre}
                     <ChevronDown
                       aria-hidden="true"
@@ -293,35 +320,47 @@ export function BarraLateral({
                 )}
                 {plegada ? null : (
                   <ul className="flex flex-col gap-px">
-                    {g.secciones.map(({ texto, ruta: destino, Icono }) => {
-                      const actual = destino === activa;
-                      return (
-                        <li key={destino}>
-                          <Link
-                            href={destino}
-                            title={texto}
-                            aria-current={actual ? "page" : undefined}
-                            className={cn(
-                              "presionable relative flex h-8 pointer-coarse:h-11 items-center gap-2.5 rounded-md px-2.5 text-texto-2 no-underline hover:bg-superficie-2 hover:text-texto",
-                              "aria-[current=page]:bg-superficie aria-[current=page]:font-medium aria-[current=page]:text-texto aria-[current=page]:shadow-[0_0_0_1px_var(--color-borde),0_1px_2px_rgb(0_0_0/0.04)]",
-                              "group-data-[compacta=si]/barra:mx-auto group-data-[compacta=si]/barra:size-9 group-data-[compacta=si]/barra:justify-center group-data-[compacta=si]/barra:px-0",
+                    {g.secciones.map(
+                      ({ texto, ruta: destino, Icono, subgrupo }, posicion) => {
+                        const actual = destino === activa;
+                        const titulo =
+                          subgrupo !== undefined &&
+                          subgrupo !== g.secciones[posicion - 1]?.subgrupo
+                            ? subgrupo
+                            : null;
+                        return (
+                          <li key={destino}>
+                            {titulo === null ? null : (
+                              <p className="mt-2 mb-0.5 px-2.5 text-[11px] uppercase tracking-wide text-texto-3/80 group-data-[compacta=si]/barra:sr-only">
+                                {titulo}
+                              </p>
                             )}
-                          >
-                            <Icono
-                              aria-hidden="true"
-                              strokeWidth={1.75}
+                            <Link
+                              href={destino}
+                              title={texto}
+                              aria-current={actual ? "page" : undefined}
                               className={cn(
-                                "size-4 shrink-0",
-                                actual ? "text-acento" : "text-texto-3",
+                                "presionable relative flex h-8 pointer-coarse:h-11 items-center gap-2.5 rounded-md px-2.5 text-texto-2 no-underline hover:bg-superficie-2 hover:text-texto",
+                                "aria-[current=page]:bg-superficie aria-[current=page]:font-medium aria-[current=page]:text-texto aria-[current=page]:shadow-[0_0_0_1px_var(--color-borde),0_1px_2px_rgb(0_0_0/0.04)]",
+                                "group-data-[compacta=si]/barra:mx-auto group-data-[compacta=si]/barra:size-9 group-data-[compacta=si]/barra:justify-center group-data-[compacta=si]/barra:px-0",
                               )}
-                            />
-                            <span className="truncate group-data-[compacta=si]/barra:sr-only">
-                              {texto}
-                            </span>
-                          </Link>
-                        </li>
-                      );
-                    })}
+                            >
+                              <Icono
+                                aria-hidden="true"
+                                strokeWidth={1.75}
+                                className={cn(
+                                  "size-4 shrink-0",
+                                  actual ? "text-acento" : "text-texto-3",
+                                )}
+                              />
+                              <span className="truncate group-data-[compacta=si]/barra:sr-only">
+                                {texto}
+                              </span>
+                            </Link>
+                          </li>
+                        );
+                      },
+                    )}
                   </ul>
                 )}
               </div>

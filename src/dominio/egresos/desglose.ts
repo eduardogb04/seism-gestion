@@ -81,13 +81,13 @@ export function esConceptoDeDesglose(
 }
 
 export function nombreDeConcepto(valor: string): string {
-  return CONCEPTOS_DE_DESGLOSE.find((c) => c.valor === valor)?.etiqueta ?? valor;
+  return (
+    CONCEPTOS_DE_DESGLOSE.find((c) => c.valor === valor)?.etiqueta ?? valor
+  );
 }
 
 /** La jurisdicción solo corresponde a la percepción de Ingresos Brutos. */
-export function conceptoConJurisdiccion(
-  concepto: ConceptoDeDesglose,
-): boolean {
+export function conceptoConJurisdiccion(concepto: ConceptoDeDesglose): boolean {
   return concepto === "percepcion_iibb";
 }
 
@@ -175,7 +175,10 @@ export function atajoFacturaA(
     alicuota === "21"
       ? (["neto_21", "iva_21", 210n] as const)
       : (["neto_105", "iva_105", 105n] as const);
-  const base = redondearMitadLejosDelCero(total.centavos * 1000n, 1000n + milesimas);
+  const base = redondearMitadLejosDelCero(
+    total.centavos * 1000n,
+    1000n + milesimas,
+  );
   return [
     { concepto: neto, jurisdiccion: null, centavos: base },
     { concepto: iva, jurisdiccion: null, centavos: total.centavos - base },
@@ -186,5 +189,7 @@ export function atajoFacturaA(
 export function atajoSinCredito(
   total: Importe<Moneda>,
 ): readonly FilaDeDesglose[] {
-  return [{ concepto: "no_gravado", jurisdiccion: null, centavos: total.centavos }];
+  return [
+    { concepto: "no_gravado", jurisdiccion: null, centavos: total.centavos },
+  ];
 }

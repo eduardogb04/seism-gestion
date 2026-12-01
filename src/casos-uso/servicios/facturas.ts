@@ -30,6 +30,7 @@ import {
 } from "../../dominio/compartido/auditable.ts";
 import { catalogo } from "../../dominio/compartido/errores/catalogo.ts";
 import { nuevoError } from "../../dominio/compartido/errores/error-sistema.ts";
+import { esNumeroFiscal } from "../../dominio/compartido/fiscal.ts";
 import { identificadorDesde } from "../../dominio/compartido/identificador.ts";
 import {
   crearImporte,
@@ -48,6 +49,12 @@ import {
   admiteAnulacion,
   tieneSaldo,
 } from "../../dominio/servicios/comprobante.ts";
+import {
+  LETRAS,
+  type Letra,
+  letraSugerida,
+  numeroDeComprobante,
+} from "../../dominio/servicios/comprobante-fiscal.ts";
 import {
   ALICUOTA_POR_DEFECTO,
   ALICUOTAS_IVA,
@@ -77,7 +84,7 @@ import {
   nombreDeMoneda,
   type OpcionAbm,
 } from "../abm/definicion.ts";
-import { cambioDeDocumento, obligatorio } from "../abm/validaciones.ts";
+import { cambioDeDocumento } from "../abm/validaciones.ts";
 import type {
   ArchivoSubido,
   DependenciasDeAdjuntos,
@@ -117,6 +124,87 @@ const esquemaId = z.uuid();
 export const DIAS_AL_VENCIMIENTO = 30;
 
 const MENSAJE_NUMERO_REPETIDO = "Ya hay una factura vigente con ese número.";
+
+/** Las letras que se ofrecen al emitir (B1). */
+export const OPCIONES_DE_LETRA: readonly OpcionAbm[] = LETRAS.map((letra) => ({
+  valor: letra,
+  etiqueta: letra,
+}));
+
+/** Letra, punto de venta y número del comprobante que se emite (B1): reemplazan al «Número» libre. */
+export const CAMPOS_DE_COMPROBANTE: CamposAbm = [
+  ["letra", { tipo: "opcion", etiqueta: "Letra", opciones: OPCIONES_DE_LETRA }],
+  ["puntoVenta", { tipo: "numero", etiqueta: "Punto de venta", decimales: 0 }],
+  ["numeroComprobante", { tipo: "numero", etiqueta: "Número", decimales: 0 }],
+];
+
+/** CAE y su vencimiento: opcionales, van plegados en «Más datos». */
+export const CAMPOS_DEL_CAE: CamposAbm = [
+  ["cae", { tipo: "texto", etiqueta: "CAE", opcional: true }],
+  [
+    "caeVencimiento",
+    { tipo: "fecha", etiqueta: "Vencimiento del CAE", opcional: true },
+  ],
+];
+
+/** Los nombres de lo fiscal que el comprobante interno (R8) no lleva. */
+export const NOMBRES_FISCALES = [
+  ...CAMPOS_DE_COMPROBANTE,
+  ...CAMPOS_DEL_CAE,
+].map(([nombre]) => nombre);
+
+/** Cómo se valida lo fiscal de un comprobante emitido. */
+export const FORMA_FISCAL = {
+  letra: z.enum(LETRAS, "Elegí la letra."),
+  puntoVenta: z
+    .number()
+    .refine((n) => esNumeroFiscal(n, 5), "Son hasta 5 dígitos."),
+  numeroComprobante: z
+    .number()
+    .refine((n) => esNumeroFiscal(n, 8), "Son hasta 8 dígitos."),
+  cae: z
+    .string()
+    .trim()
+    .regex(/^\d{14}$/, "El CAE tiene 14 dígitos.")
+    .nullable(),
+  caeVencimiento: z.string().nullable(),
+};
+
+/** Arma `numero` (`A 0003-00001234`) con letra, punto de venta y número, para no romper listados ni búsquedas. */
+export function conNumeroArmado<
+  T extends {
+    readonly letra: Letra;
+    readonly puntoVenta: number;
+    readonly numeroComprobante: number;
+  },
+>(datos: T): T & { readonly numero: string } {
+  return {
+    ...datos,
+    numero: numeroDeComprobante(
+      datos.letra,
+      datos.puntoVenta,
+      datos.numeroComprobante,
+    ),
+  };
+}
+
+/** Lo fiscal que lleva un comprobante interno: nada. */
+export const SIN_DATOS_FISCALES = {
+  letra: null,
+  puntoVenta: null,
+  numeroComprobante: null,
+  cae: null,
+  caeVencimiento: null,
+} as const;
+
+/** Cada letra, con la condición de IVA de un cliente (para proponerla al emitir). */
+export async function condicionDelCliente(
+  repos: RepositoriosEnTransaccion,
+  clienteId: string,
+): Promise<string | null> {
+  const [cliente] = await repos.abm("Cliente").buscarPorIds([clienteId]);
+  return cliente?.valor.condicionIva ?? null;
+}
 
 type Dependencias = DependenciasDeAdjuntos & {
   readonly transaccional: Transaccional;
@@ -243,6 +331,7 @@ type DatosEscritos = Omit<
   | "anticipo"
   | "comprobanteAsociadoId"
   | "motivoAnulacion"
+  | "condicionIvaCliente"
 >;
 
 /** Cómo se nombra cada comprobante en las listas. */
@@ -293,7 +382,7 @@ export function vencimientoNoAnterior(
 }
 
 /** Los campos de un comprobante interno (R8): sin número (lo da la secuencia), sin IVA y sin orden de compra. */
-const SOLO_DE_FACTURA = ["numero", "alicuota", "ordenCompraId"];
+const SOLO_DE_FACTURA = ["alicuota", "ordenCompraId", ...NOMBRES_FISCALES];
 
 function camposDeFactura(
   ordenes: readonly OpcionAbm[],
@@ -327,7 +416,7 @@ function camposCompletos(
           ] as const,
         ]
       : []),
-    ["numero", { tipo: "texto", etiqueta: "Número" }],
+    ...CAMPOS_DE_COMPROBANTE,
     ["fecha", { tipo: "fecha", etiqueta: "Fecha" }],
     ["vencimiento", { tipo: "fecha", etiqueta: "Vencimiento" }],
     ["importe", { tipo: "importe", etiqueta: "Importe sin IVA" }],
@@ -345,12 +434,13 @@ function camposCompletos(
         opcional: true,
       },
     ],
+    ...CAMPOS_DEL_CAE,
   ];
 }
 
 const VALIDACION: z.ZodType<DatosEscritos> = z
   .object({
-    numero: obligatorio("el número", 40),
+    ...FORMA_FISCAL,
     fecha: z.string(),
     vencimiento: z.string(),
     importe: importeMayorQueCero,
@@ -358,7 +448,8 @@ const VALIDACION: z.ZodType<DatosEscritos> = z
     alicuota: alicuotaElegida,
     ordenCompraId: z.string().nullable(),
   })
-  .superRefine(vencimientoNoAnterior);
+  .superRefine(vencimientoNoAnterior)
+  .transform(conNumeroArmado);
 
 /** La validación de un comprobante interno: lo de la factura menos lo que pone el sistema (R8). */
 export const VALIDACION_INTERNA: z.ZodType<DatosEscritos> = z
@@ -374,6 +465,7 @@ export const VALIDACION_INTERNA: z.ZodType<DatosEscritos> = z
     numero: "",
     alicuota: 0,
     ordenCompraId: null,
+    ...SIN_DATOS_FISCALES,
   }));
 
 /** El prefijo de la numeración propia del comprobante interno. */
@@ -634,6 +726,12 @@ export function crearCasosUsoFacturas({
             ? cuentas.saldo
             : null;
         const hoy = reloj.ahora();
+        const ultimoPuntoDeVenta = interno
+          ? null
+          : await repos.facturas.ultimoPuntoDeVenta();
+        const condicion = interno
+          ? null
+          : await condicionDelCliente(repos, valor.clienteId);
         const mensual = valor.modalidadFacturacion === "mensual" && !anticipo;
         const delMes = mensual
           ? await facturaDelMes(repos, servicioId, hoy)
@@ -649,6 +747,15 @@ export function crearCasosUsoFacturas({
               sumarDias(hoy, DIAS_AL_VENCIMIENTO),
             ).slice(0, 10),
             alicuota: String(ALICUOTA_POR_DEFECTO),
+            // La letra sale de la condición de IVA del cliente y el punto de venta es el último usado (B1).
+            ...(interno
+              ? {}
+              : {
+                  letra: letraSugerida(condicion),
+                  ...(ultimoPuntoDeVenta === null
+                    ? {}
+                    : { puntoVenta: String(ultimoPuntoDeVenta) }),
+                }),
             // La factura no hereda la moneda de su orden: se propone la de la última.
             [nombreDeMoneda("importe")]:
               cuentas?.total?.moneda ?? masNueva?.moneda ?? MONEDAS[0],
@@ -709,13 +816,27 @@ export function crearCasosUsoFacturas({
         const repetido =
           validado.ok &&
           !interno &&
-          (await repos.facturas.existeNumero(validado.datos.numero, "factura"));
+          ((await repos.facturas.existeNumero(
+            validado.datos.numero,
+            "factura",
+          )) ||
+            (validado.datos.letra !== null &&
+              validado.datos.puntoVenta !== null &&
+              validado.datos.numeroComprobante !== null &&
+              (await repos.facturas.existeComprobante(
+                "factura",
+                validado.datos.letra,
+                validado.datos.puntoVenta,
+                validado.datos.numeroComprobante,
+              ))));
         if (!validado.ok || !adjunto.ok || repetido) {
           return {
             ok: false,
             errores: {
               ...(validado.ok ? {} : validado.errores),
-              ...(repetido ? { numero: MENSAJE_NUMERO_REPETIDO } : {}),
+              ...(repetido
+                ? { numeroComprobante: MENSAJE_NUMERO_REPETIDO }
+                : {}),
               ...(adjunto.ok ? {} : { archivo: adjunto.mensaje }),
             },
           };
@@ -744,6 +865,10 @@ export function crearCasosUsoFacturas({
               anticipo,
               comprobanteAsociadoId: null,
               motivoAnulacion: null,
+              // La condición de IVA del cliente al emitir (B1); el interno no lleva datos fiscales.
+              condicionIvaCliente: interno
+                ? null
+                : await condicionDelCliente(repos, servicio.clienteId),
               id,
             },
             actor,

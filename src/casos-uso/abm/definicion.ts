@@ -8,6 +8,7 @@
  */
 
 import type { z } from "zod";
+import type { Actor } from "../../dominio/compartido/actor.ts";
 import {
   type CambioDeDocumento,
   formatearImporte,
@@ -18,8 +19,9 @@ import {
   type Moneda,
   parsearImporte,
 } from "../../dominio/compartido/importe.ts";
-import type { FechaHora } from "../../dominio/compartido/reloj.ts";
+import type { FechaHora, Reloj } from "../../dominio/compartido/reloj.ts";
 import { esDiaValido } from "../../dominio/compartido/reloj.ts";
+import type { GeneradorId } from "../../puertos/generador-id.ts";
 import type {
   ColumnaDeOrden,
   ColumnaDeSiNo,
@@ -160,6 +162,15 @@ export type ColumnaDeOrdenAbm<E extends EntidadAbm> = ColumnaDeOrden<
 >;
 export type ColumnaSiNoAbm<E extends EntidadAbm> = ColumnaDeSiNo<DatosAbm<E>>;
 
+/** Lo que recibe `despuesDeCrear`. */
+export type DespuesDeCrear<E extends EntidadAbm> = {
+  readonly repos: RepositoriosEnTransaccion;
+  readonly actor: Actor;
+  readonly registro: RegistroAbm<E>;
+  readonly reloj: Reloj;
+  readonly generadorId: GeneradorId;
+};
+
 export type DefinicionAbm<E extends EntidadAbm> = {
   readonly entidad: E;
   /** Cómo se nombra en pantalla: "grupo" y "Grupos". */
@@ -212,6 +223,13 @@ export type DefinicionAbm<E extends EntidadAbm> = {
   };
   /** Los campos cuyos cambios se muestran en la edición, leídos de `auditoria`. */
   readonly historial?: readonly NombreDeCampo<E>[];
+  /** Campos que el alta no muestra (se completan solos) y la edición sí. */
+  readonly soloEnEdicion?: readonly NombreDeCampo<E>[];
+  /**
+   * Lo que se hace con el registro recién creado, en la misma transacción (el
+   * desglose fiscal de un egreso con factura A, B1). Lanza si falla: nada queda escrito.
+   */
+  readonly despuesDeCrear?: (contexto: DespuesDeCrear<E>) => Promise<void>;
   /** A dónde lleva cada fila del listado (por su id); sin esto, el listado no enlaza las filas. */
   readonly rutaDeFila?: (id: string) => string;
   /**

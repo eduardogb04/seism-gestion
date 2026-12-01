@@ -896,6 +896,13 @@ export function crearCasosUsoAbm({
           reloj,
         );
         await repositorio.crear(actor, registro);
+        await definicion.despuesDeCrear?.({
+          repos,
+          actor,
+          registro,
+          reloj,
+          generadorId,
+        });
         return { ok: true, registro };
       });
     },

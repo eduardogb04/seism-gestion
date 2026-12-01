@@ -148,7 +148,12 @@ export async function ContenidoDeVentana<E extends EntidadAbm>({
           {antesDelAlta}
           <FormularioAbm
             accion={crearRegistro.bind(null, entidad, vuelta)}
-            campos={camposDe(definicion)}
+            campos={camposDe(definicion).filter(
+              ([nombre]) =>
+                !(definicion.soloEnEdicion ?? []).some(
+                  (oculto) => oculto === nombre,
+                ),
+            )}
             elegibles={elegibles}
             archivo={archivoDe(definicion)}
             inicial={{

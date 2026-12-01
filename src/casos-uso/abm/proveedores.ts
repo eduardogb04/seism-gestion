@@ -39,6 +39,11 @@ export const PROVEEDORES: DefinicionAbm<"Proveedor"> = {
       mostrar: "razonSocial",
     },
     observaciones: { tipo: "textoLargo", etiqueta: "Observaciones" },
+    paraRevisar: {
+      tipo: "siNo",
+      etiqueta:
+        "Para revisar (lo creó el asistente; destildalo cuando lo revises)",
+    },
   },
   validacion: z.object({
     razonSocial: obligatorio("la razón social", 120),
@@ -73,12 +78,24 @@ export const PROVEEDORES: DefinicionAbm<"Proveedor"> = {
     condicionIva: z.string().nullable(),
     clienteId: z.string().nullable(),
     observaciones: opcional(1000),
+    paraRevisar: z.boolean(),
   }),
   unicos: ["razonSocial", "cuit", "clienteId"],
   busqueda: ["razonSocial", "nombreCorto", "cuit", "rubro"],
   orden: ["razonSocial", "rubro", "cuit"],
   rolesQueEscriben: ["administrador", "operador"],
-  listado: ["razonSocial", "rubro", "cuit", "clienteId"],
+  listado: [
+    "razonSocial",
+    "rubro",
+    "cuit",
+    "clienteId",
+    {
+      etiqueta: "Revisar",
+      de: ({ paraRevisar }) => (paraRevisar ? "Para revisar" : ""),
+    },
+  ],
+  // La marca la pone el asistente; en el alta a mano no se ofrece.
+  soloEnEdicion: ["paraRevisar"],
   formato: { cuit: formatearCuit },
   normalizarBusqueda: { cuit: (buscado) => buscado.replace(/\D/g, "") },
 };

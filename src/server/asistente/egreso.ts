@@ -5,7 +5,11 @@
  * mismo caso de uso del formulario, adjuntando el archivo original. Lo leído
  * se guarda en la propuesta: confirmar no vuelve a llamar al modelo.
  */
+
+import { MARCADA } from "../../casos-uso/abm/definicion.ts";
 import { EGRESOS } from "../../casos-uso/abm/egresos.ts";
+import { PROVEEDORES } from "../../casos-uso/abm/proveedores.ts";
+import { normalizarCuit } from "../../dominio/compartido/cuit.ts";
 import { identificadorDesde } from "../../dominio/compartido/identificador.ts";
 import { armado } from "../../infraestructura/arranque/armado.ts";
 import type {
@@ -111,7 +115,32 @@ export async function prepararEgresoDeAdjunto(
     servicioId: servicio?.id ?? "",
     observaciones: "Cargado con el asistente a partir de un archivo adjunto.",
   };
-  const avisos = lectura.avisos.slice(0, 3);
+  // Un proveedor que no está cargado se propone dar de alta en la misma
+  // confirmación, marcado «Para revisar» (pedido de Eduardo, 02/12). Solo con
+  // razón social y un CUIT válido; si no, el egreso va sin proveedor.
+  const leido = lectura.proveedor;
+  const cuitNuevo =
+    leido !== null && leido.id === null && leido.cuit !== null
+      ? normalizarCuit(leido.cuit)
+      : null;
+  const proveedorNuevo =
+    leido !== null &&
+    leido.id === null &&
+    cuitNuevo !== null &&
+    leido.razonSocial !== null &&
+    PROVEEDORES.rolesQueEscriben.some((rol) => rol === persona.rol)
+      ? {
+          razonSocial: leido.razonSocial,
+          cuit: cuitNuevo,
+          condicionIva: leido.condicionIva ?? "",
+        }
+      : null;
+  // El aviso de «no está cargado» sobra si la propuesta ya lo da de alta.
+  const avisos = lectura.avisos
+    .filter(
+      (aviso) => proveedorNuevo === null || !aviso.includes("no está cargado"),
+    )
+    .slice(0, 3);
   return {
     ok: true,
     ficha: {
@@ -121,9 +150,11 @@ export async function prepararEgresoDeAdjunto(
         servicio === null
           ? `Gasto general · ${centro.nombre}`
           : `${servicio.codigo} · ${servicio.titulo}`,
-        lectura.proveedor === null
-          ? "Proveedor sin leer"
-          : `Proveedor: ${lectura.proveedor.razonSocial ?? lectura.proveedor.cuit ?? "sin leer"}${lectura.proveedor.id === null ? " (no está cargado)" : ""}`,
+        proveedorNuevo !== null
+          ? `Proveedor nuevo: «${proveedorNuevo.razonSocial}» (CUIT ${leido?.cuit ?? proveedorNuevo.cuit}). Se da de alta marcado «Para revisar».`
+          : lectura.proveedor === null
+            ? "Proveedor sin leer"
+            : `Proveedor: ${lectura.proveedor.razonSocial ?? lectura.proveedor.cuit ?? "sin leer"}${lectura.proveedor.id === null ? " (no está cargado: el egreso va sin proveedor)" : ""}`,
         ...avisos.map((aviso) => `Aviso: ${aviso}`),
         `Se adjunta el archivo original. Costo de la lectura: USD ${lectura.costoUsd}.`,
       ],
@@ -132,6 +163,7 @@ export async function prepararEgresoDeAdjunto(
       adjuntoId: adjunto.id,
       servicioCodigo: servicio?.codigo ?? null,
       escrito,
+      proveedorNuevo,
     },
   };
 }
@@ -140,6 +172,57 @@ function aObjeto(valor: ValorJson): { readonly [clave: string]: ValorJson } {
   return typeof valor === "object" && valor !== null && !Array.isArray(valor)
     ? (valor as { readonly [clave: string]: ValorJson })
     : {};
+}
+
+/**
+ * El proveedor de la propuesta: si mientras tanto alguien lo cargó (mismo
+ * CUIT), se usa ese; si no, se da de alta con la marca «Para revisar».
+ */
+async function proveedorParaEgreso(
+  persona: Persona,
+  datos: { razonSocial: string; cuit: string; condicionIva: string },
+): Promise<{ ok: true; id: string } | { ok: false; mensaje: string }> {
+  const { prisma, abm } = armado();
+  const cuit = normalizarCuit(datos.cuit);
+  if (cuit === null) {
+    return { ok: false, mensaje: "El CUIT del proveedor no es válido." };
+  }
+  const existente = await prisma.proveedor.findFirst({
+    where: { cuit, eliminadoEn: null },
+    select: { id: true },
+  });
+  if (existente !== null) {
+    return { ok: true, id: existente.id };
+  }
+  if (!PROVEEDORES.rolesQueEscriben.some((rol) => rol === persona.rol)) {
+    return {
+      ok: false,
+      mensaje: "No tenés permiso para dar de alta proveedores.",
+    };
+  }
+  const creado = await abm.crear(
+    {
+      tipo: "persona",
+      usuarioId: identificadorDesde<"Usuario">(persona.usuarioId),
+    },
+    PROVEEDORES,
+    {
+      razonSocial: datos.razonSocial,
+      cuit,
+      condicionIva: datos.condicionIva,
+      paraRevisar: MARCADA,
+      observaciones: "Lo dio de alta el asistente a partir de una factura.",
+    },
+  );
+  if (!creado.ok) {
+    return {
+      ok: false,
+      mensaje:
+        Object.values(creado.errores)[0] ??
+        "No se pudo dar de alta el proveedor.",
+    };
+  }
+  return { ok: true, id: creado.registro.valor.id };
 }
 
 export async function ejecutarEgreso(
@@ -178,6 +261,19 @@ export async function ejecutarEgreso(
   }
   escrito.centroCostoId = centro.id;
   escrito.servicioId = servicio?.id ?? "";
+  const nuevo = aObjeto(a.proveedorNuevo ?? null);
+  if (typeof nuevo.razonSocial === "string" && typeof nuevo.cuit === "string") {
+    const proveedorId = await proveedorParaEgreso(persona, {
+      razonSocial: nuevo.razonSocial,
+      cuit: nuevo.cuit,
+      condicionIva:
+        typeof nuevo.condicionIva === "string" ? nuevo.condicionIva : "",
+    });
+    if (!proveedorId.ok) {
+      return { ok: false, mensaje: proveedorId.mensaje };
+    }
+    escrito.proveedorId = proveedorId.id;
+  }
   const creado = await abm.crear(
     {
       tipo: "persona",

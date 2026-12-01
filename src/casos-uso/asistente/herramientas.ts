@@ -202,7 +202,7 @@ export const DEFINICIONES: readonly DefinicionDeHerramienta[] = [
   {
     nombre: "registrar_egreso_desde_adjunto",
     descripcion:
-      "PROPONE registrar un egreso leyendo el comprobante que la persona adjuntó al chat (la persona confirma). Pasá el adjunto_id que figura en su mensaje y, o bien el servicio, o bien gastos_generales=true.",
+      "PROPONE registrar un egreso leyendo el comprobante que la persona adjuntó al chat (la persona confirma). Pasá el adjunto_id que figura en su mensaje y, o bien el servicio, o bien gastos_generales=true. Si el proveedor del comprobante no está cargado, la misma propuesta lo da de alta (marcado para revisar): no hace falta otra herramienta.",
     parametros: objeto(
       {
         adjunto_id: { type: "string" },

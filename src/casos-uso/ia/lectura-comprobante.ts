@@ -57,6 +57,23 @@ export function limpiarTexto(largo: number) {
       .slice(0, largo);
 }
 
+/** `"21.00"`, `"21 %"`, `"10,5"`, `21` → `"21"`, `"10.5"`; lo que no es una alícuota queda igual (y no valida). */
+export function normalizarAlicuota(valor: unknown): unknown {
+  if (typeof valor !== "string" && typeof valor !== "number") {
+    return valor;
+  }
+  const numero = Number(
+    String(valor).replace("%", "").replace(",", ".").trim(),
+  );
+  if (!Number.isFinite(numero)) {
+    return valor;
+  }
+  return (
+    ["21", "10.5", "27", "5", "2.5", "0"].find((a) => Number(a) === numero) ??
+    valor
+  );
+}
+
 const texto = (largo: number) =>
   z.string().transform(limpiarTexto(largo)).nullable();
 const monto = z.number().min(0).max(9_999_999_999_999).nullable();
@@ -83,7 +100,12 @@ export const esquemaLecturaComprobante = z.strictObject({
   netos: z
     .array(
       z.strictObject({
-        alicuota: z.enum(["21", "10.5", "27", "5", "2.5", "0"]),
+        // El modelo a veces escribe «21.00», «21 %», «10,5» o el número 21: se
+        // lleva al valor de la lista antes de validar (si no, se perdía toda la lectura).
+        alicuota: z.preprocess(
+          normalizarAlicuota,
+          z.enum(["21", "10.5", "27", "5", "2.5", "0"]),
+        ),
         neto: z.number().min(0).max(9_999_999_999_999),
         iva: z.number().min(0).max(9_999_999_999_999),
       }),

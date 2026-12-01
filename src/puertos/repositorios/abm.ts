@@ -59,6 +59,8 @@ type EntidadesAbm = {
     /** La misma lista que la de los clientes (B1). */
     readonly condicionIva: string | null;
     readonly observaciones: string | null;
+    /** Lo creó el asistente: falta que una persona lo revise. */
+    readonly paraRevisar: boolean;
   };
   readonly Sitio: {
     readonly clienteId: string;

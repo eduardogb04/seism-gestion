@@ -960,6 +960,7 @@ async function sembrarEgresos(
               clienteId: cliente.id,
               condicionIva: null,
               observaciones: null,
+              paraRevisar: false,
               id: identificadorDesde<string>(
                 crearGeneradorIdCrypto().generar(),
               ),

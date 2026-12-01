@@ -288,6 +288,8 @@ model Proveedor {
   cliente        Cliente?  @relation(fields: [clienteId], references: [id], onDelete: Restrict)
   // Condición frente al IVA (B1): la misma lista que la de los clientes; nulo en los ya cargados.
   condicionIva   String?   @map("condicion_iva")
+  // Lo creó el asistente: una persona lo revisa y le saca la marca.
+  paraRevisar    Boolean   @default(false) @map("para_revisar")
   creadoEn       DateTime  @map("creado_en") @db.Timestamptz(3)
   creadoPor      Json      @map("creado_por") @db.JsonB
   actualizadoEn  DateTime  @map("actualizado_en") @db.Timestamptz(3)

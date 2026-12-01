@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { crearIaOpenRouter } from "../../src/adaptadores/ia-openrouter/ia-openrouter.ts";
 import {
+  ESQUEMA_JSON_COMPROBANTE,
   esquemaLecturaComprobante,
   limpiarTexto,
 } from "../../src/casos-uso/ia/lectura-comprobante.ts";
@@ -148,5 +149,36 @@ describe("adaptador de OpenRouter (sin red)", () => {
     expect(
       JSON.stringify(error, Object.getOwnPropertyNames(error)),
     ).not.toContain("llave-secreta");
+  });
+});
+
+describe("alícuotas escritas de otra forma (respuesta real del modelo, 02/12)", () => {
+  test("«21.00», «21 %», «10,5» y el número 27 se aceptan como la alícuota de la lista", () => {
+    for (const [escrita, esperada] of [
+      ["21.00", "21"],
+      ["21 %", "21"],
+      ["10,5", "10.5"],
+      [27, "27"],
+    ] as const) {
+      const leida = esquemaLecturaComprobante.safeParse({
+        ...BUENA,
+        netos: [{ alicuota: escrita, neto: 187378, iva: 39349.38 }],
+      });
+      expect(leida.success).toBe(true);
+      expect(leida.data?.netos[0]?.alicuota).toBe(esperada);
+    }
+  });
+
+  test("una alícuota que no existe sigue sin valer", () => {
+    expect(
+      esquemaLecturaComprobante.safeParse({
+        ...BUENA,
+        netos: [{ alicuota: "19", neto: 1, iva: 1 }],
+      }).success,
+    ).toBe(false);
+  });
+
+  test("al modelo se le sigue pidiendo la lista cerrada", () => {
+    expect(JSON.stringify(ESQUEMA_JSON_COMPROBANTE)).toContain('"10.5"');
   });
 });

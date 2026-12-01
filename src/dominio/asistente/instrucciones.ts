@@ -4,7 +4,7 @@
  * cambia entre conversaciones es la fecha de hoy.
  */
 
-export const VERSION_PROMPT_ASISTENTE = "asistente-2026-12-02.3";
+export const VERSION_PROMPT_ASISTENTE = "asistente-2026-12-02.4";
 
 /** Por mensaje de la persona: cuántas veces puede pedir herramientas el modelo. */
 export const LLAMADAS_A_HERRAMIENTAS_POR_MENSAJE = 6;

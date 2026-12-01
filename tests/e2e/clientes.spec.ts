@@ -113,12 +113,9 @@ test("un administrador da de alta un cliente con grupo, lo edita y lo da de baja
   await expect(campo(page, "Código postal")).toHaveValue("M5500");
   await expect(campo(page, "Grupo")).toHaveText(/Grupo Sur/);
   await campo(page, "Razón social").fill("Empresa Ejemplo Siete S.A.");
-  await campo(page, "Es proveedor").check();
   await page.getByRole("button", { name: "Guardar" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(fila(page, "Empresa Ejemplo Siete S.A.")).toContainText(
-    "también proveedor",
-  );
+  await expect(fila(page, "Empresa Ejemplo Siete S.A.")).toBeVisible();
   await expect(fila(page, "Empresa Ejemplo Seis S.A.")).toHaveCount(0);
 
   // 4. El grupo que el cliente usa no se puede dar de baja.

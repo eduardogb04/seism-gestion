@@ -18,6 +18,7 @@
  */
 
 import { type Browser, expect, test } from "@playwright/test";
+import { llenarComprobante, numeroUnico } from "./_arnes/comprobante.ts";
 import { opcionDelMenu } from "./_arnes/menu.ts";
 import {
   ADMIN,
@@ -35,7 +36,7 @@ import {
 const TITULO = "Recorrido por etapas de prueba — ejemplo";
 /** El número de una orden y el de una factura no se repiten entre las vigentes: cada corrida usa los suyos. */
 const ORDEN = `OC-E2E-ETAPAS-${Date.now()}`;
-const FACTURA = `0000-E2E-ETAPAS-${Date.now()}`;
+const NUMERO_FACTURA = numeroUnico();
 const PLANTILLA = "Plantilla genérica de etapas — ejemplo";
 
 /** Una plantilla de hitos genérica con dos hitos, que el administrador da de alta una sola vez. */
@@ -136,7 +137,7 @@ test("un servicio recorre todas las etapas y cada una tiene su panel", async ({
   ).toBeVisible();
   await page.getByRole("link", { name: "Emitir factura" }).first().click();
   const factura = ventana(page, "Nueva factura");
-  await factura.getByLabel("Número").fill(FACTURA);
+  await llenarComprobante(factura, NUMERO_FACTURA);
   await factura.getByLabel("Importe sin IVA", { exact: true }).fill("1.000,00");
   await factura.getByLabel("Orden de compra").selectOption({ index: 1 });
   await factura.getByRole("button", { name: "Cargar" }).click();

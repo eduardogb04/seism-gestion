@@ -6,6 +6,7 @@
  */
 
 import { expect, type Page, test } from "@playwright/test";
+import { llenarComprobante, numeroUnico } from "./_arnes/comprobante.ts";
 
 const ADMIN = "admin@ejemplo.test";
 const TITULO = "Alquiler mensual de tanques — ejemplo";
@@ -34,8 +35,8 @@ test("cobrar una factura de un servicio mensual muestra lo devengado a la fecha"
     .click();
   await page.getByRole("link", { name: "Emitir factura" }).click();
   const nueva = page.getByRole("dialog", { name: "Nueva factura" });
-  await nueva.getByLabel("Número").fill(`0000-MEN-${Date.now()}`);
-  await nueva.getByLabel("Vencimiento").fill("2026-11-30");
+  await llenarComprobante(nueva, numeroUnico());
+  await nueva.getByLabel("Vencimiento", { exact: true }).fill("2099-12-31");
   await nueva.getByRole("button", { name: "Cargar" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 

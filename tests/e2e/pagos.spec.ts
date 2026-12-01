@@ -92,7 +92,7 @@ test("una operadora paga un egreso en dos partes y otro en dólares desde una cu
     /USD.?500,00/,
   );
   // El Combustible sin pagar (sin vencimiento) se ve; el pagado entero, solo con la casilla.
-  const combustibles = fila(page, /^Combustible Vehículos/);
+  const combustibles = fila(page, /^Combustible .*Vehículos/);
   await expect(combustibles).toHaveCount(1);
   await page.getByRole("link", { name: "Ver también los pagados" }).click();
   await expect(combustibles).toHaveCount(2);

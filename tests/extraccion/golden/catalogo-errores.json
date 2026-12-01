@@ -71,6 +71,12 @@
     "queHacer": "Pedile a alguien con un rol que sí pueda que lo haga por vos. Si tendrías que poder, avisale a un administrador para que revise tu rol.",
     "tipo": "persona"
   },
+  "AUT_0010": {
+    "codigo": "AUT-0010",
+    "descripcion": "Este recordatorio no lo podés cambiar: solo lo cambia su responsable o un administrador. No se guardó nada.",
+    "queHacer": "Pedile a su responsable que lo cambie, o a un administrador. Si no lo ves, puede que sea de uso personal.",
+    "tipo": "persona"
+  },
   "DOM_0001": {
     "codigo": "DOM-0001",
     "descripcion": "No se puede pasar a ese estado desde el estado actual: el cambio no está permitido.",

@@ -24,11 +24,14 @@ const u32 = (n: number) => {
 
 /** Sin barras iniciales ni `..`: un ZIP no puede salirse de su carpeta. */
 export function rutaSegura(ruta: string): string {
-  return ruta
-    .split("/")
-    .map((parte) => parte.replace(/[\\:*?"<>|\x00-\x1f]/g, "_").trim())
-    .filter((parte) => parte !== "" && parte !== "." && parte !== "..")
-    .join("/");
+  return (
+    ruta
+      .split("/")
+      // biome-ignore lint/suspicious/noControlCharactersInRegex: los caracteres de control no van en nombres de archivo
+      .map((parte) => parte.replace(/[\\:*?"<>|\x00-\x1f]/g, "_").trim())
+      .filter((parte) => parte !== "" && parte !== "." && parte !== "..")
+      .join("/")
+  );
 }
 
 export function crearZip(archivos: readonly ArchivoParaZip[]): Buffer {

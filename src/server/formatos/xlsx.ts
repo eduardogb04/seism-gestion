@@ -24,6 +24,7 @@ export interface Hoja {
 
 const escapar = (texto: string): string =>
   texto
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: XML 1.0 no admite esos caracteres
     .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")

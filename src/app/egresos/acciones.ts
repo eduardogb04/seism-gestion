@@ -11,9 +11,11 @@
 import { refresh } from "next/cache.js";
 import { redirect } from "next/navigation.js";
 import type { Escrito } from "../../casos-uso/abm/definicion.ts";
+import { PROVEEDORES } from "../../casos-uso/abm/proveedores.ts";
 import { esAtajoFiscal } from "../../casos-uso/egresos/desglose-de-egreso.ts";
 import { pantallaDeCodigo } from "../../casos-uso/sesion/errores.ts";
 import { armado } from "../../infraestructura/arranque/armado.ts";
+import type { ResultadoEnLinea } from "../_ui/alta-en-linea.tsx";
 import type { EstadoFormulario } from "../_ui/formulario-abm.tsx";
 import { volverEnElLugar } from "../_ui/volver-en-el-lugar.ts";
 import { conActorDeSesion } from "../(auth)/sesion-actual.ts";
@@ -101,4 +103,28 @@ export async function aplicarAtajoFiscal(
     );
   }
   refresh();
+}
+
+/** Da de alta un proveedor desde el alta de un egreso, sin salir de ella: mismos campos y validaciones del ABM. */
+export async function crearProveedorEnLinea(
+  _previo: EstadoFormulario,
+  formulario: FormData,
+): Promise<ResultadoEnLinea> {
+  const escrito = escritoEn(formulario);
+  const resultado = await conActorDeSesion((actor) =>
+    armado().abm.crear(actor, PROVEEDORES, escrito),
+  );
+  if (!resultado.ok) {
+    return { escrito, errores: {}, error: pantallaDeCodigo(resultado.codigo) };
+  }
+  if (!resultado.valor.ok) {
+    return { escrito, errores: resultado.valor.errores };
+  }
+  const { id, razonSocial } = resultado.valor.registro.valor;
+  return {
+    escrito,
+    errores: {},
+    hecho: true,
+    creado: { id, nombre: razonSocial },
+  };
 }

@@ -8,7 +8,9 @@
 import { HandCoins, Pencil, Plus, Repeat, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { SIN_CAMBIO } from "../../casos-uso/abm/cambio.ts";
+import { camposDe, valoresDeAlta } from "../../casos-uso/abm/definicion.ts";
 import { EGRESOS } from "../../casos-uso/abm/egresos.ts";
+import { PROVEEDORES } from "../../casos-uso/abm/proveedores.ts";
 import { armado } from "../../infraestructura/arranque/armado.ts";
 import {
   generarPendientes,
@@ -415,7 +417,16 @@ export default async function Egresos({ searchParams }: PropsListado) {
           vuelta={consultaDe(vista)}
           rutaAlCerrar={enlace(ruta, vista)}
           antesDelAlta={
-            puedeEscribir ? <LectorDeComprobante modo="alta" /> : null
+            puedeEscribir ? (
+              <LectorDeComprobante
+                modo="alta"
+                proveedor={{
+                  campos: camposDe(PROVEEDORES),
+                  elegibles: await armado().abm.opciones(PROVEEDORES),
+                  inicial: { escrito: valoresDeAlta(PROVEEDORES), errores: {} },
+                }}
+              />
+            ) : null
           }
           preseleccion={
             typeof parametros.servicio === "string"

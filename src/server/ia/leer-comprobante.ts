@@ -77,6 +77,8 @@ export type LecturaDeEgreso = {
     readonly id: string | null;
     readonly razonSocial: string | null;
     readonly cuit: string | null;
+    /** La que sugiere la letra del comprobante (A/B: inscripto; C: monotributo), para el alta. */
+    readonly condicionIva: string | null;
   } | null;
   readonly avisos: readonly string[];
   /** Nombres de campos del formulario que hay que mirar con cuidado. */
@@ -281,13 +283,21 @@ export async function leerComprobanteDeEgreso(entrada: {
       proveedor = {
         id: existente?.id ?? null,
         razonSocial: existente?.razonSocial ?? cruzado.emisorRazonSocial,
-        cuit: cuit ?? cruzado.emisorCuit,
+        cuit: cuit === null ? cruzado.emisorCuit : formatearCuit(cuit),
+        condicionIva:
+          cruzado.tipo === null
+            ? null
+            : /_c$/.test(cruzado.tipo)
+              ? "monotributo"
+              : /_(a|b)$/.test(cruzado.tipo)
+                ? "responsable_inscripto"
+                : null,
       };
       if (existente !== null) {
         campos.proveedorId = existente.id;
       } else {
         avisos.push(
-          `El proveedor${cruzado.emisorRazonSocial === null ? "" : ` «${cruzado.emisorRazonSocial}»`} (CUIT ${cuit === null ? (cruzado.emisorCuit ?? "sin leer") : formatearCuit(cuit)}) no está cargado: dalo de alta en Proveedores y elegilo acá.`,
+          `El proveedor${cruzado.emisorRazonSocial === null ? "" : ` «${cruzado.emisorRazonSocial}»`} (CUIT ${cuit === null ? (cruzado.emisorCuit ?? "sin leer") : formatearCuit(cuit)}) no está cargado: creálo con «Crear proveedor» (ya viene completo) y queda elegido.`,
         );
       }
     }

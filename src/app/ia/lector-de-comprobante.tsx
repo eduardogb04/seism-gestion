@@ -14,7 +14,9 @@
 import { ScanText } from "lucide-react";
 import { useRef, useState } from "react";
 import type { LecturaDeEgreso } from "../../server/ia/leer-comprobante.ts";
+import { AltaEnLinea, type FormularioEnLinea } from "../_ui/alta-en-linea.tsx";
 import { Boton } from "../_ui/boton.tsx";
+import { crearProveedorEnLinea } from "../egresos/acciones.ts";
 import { leerComprobante } from "./acciones.ts";
 import { prepararDocumento } from "./preparar-documento.ts";
 import {
@@ -46,9 +48,12 @@ type Estado =
 export function LectorDeComprobante({
   modo,
   egresoId,
+  proveedor,
 }: {
   readonly modo: "alta" | "detalle";
   readonly egresoId?: string;
+  /** En el alta: el formulario de proveedores para crear uno sin salir (lo que no está cargado). */
+  readonly proveedor?: FormularioEnLinea;
 }) {
   const raiz = useRef<HTMLDivElement>(null);
   const entrada = useRef<HTMLInputElement>(null);
@@ -196,6 +201,60 @@ export function LectorDeComprobante({
           </p>
         </div>
       ) : null}
+      {modo === "alta" && proveedor !== undefined
+        ? (() => {
+            const leido =
+              estado.tipo === "listo" &&
+              estado.lectura.proveedor !== null &&
+              estado.lectura.proveedor.id === null
+                ? estado.lectura.proveedor
+                : null;
+            return (
+              <AltaEnLinea
+                key={leido?.cuit ?? "vacio"}
+                titulo="Nuevo proveedor"
+                boton={
+                  leido === null
+                    ? "Nuevo proveedor"
+                    : `Crear proveedor «${leido.razonSocial ?? leido.cuit ?? ""}»`
+                }
+                destacado={leido !== null}
+                formulario={proveedor}
+                prellenado={
+                  leido === null
+                    ? undefined
+                    : {
+                        ...(leido.razonSocial === null
+                          ? {}
+                          : { razonSocial: leido.razonSocial }),
+                        ...(leido.cuit === null ? {} : { cuit: leido.cuit }),
+                        ...(leido.condicionIva === null
+                          ? {}
+                          : { condicionIva: leido.condicionIva }),
+                      }
+                }
+                accion={crearProveedorEnLinea}
+                alCrear={({ id, nombre }) => {
+                  const destino = formulario();
+                  const selector = destino?.querySelector<HTMLSelectElement>(
+                    'select[name="proveedorId"]',
+                  );
+                  if (
+                    destino === null ||
+                    destino === undefined ||
+                    selector === null ||
+                    selector === undefined
+                  ) {
+                    return;
+                  }
+                  selector.append(new Option(nombre, id));
+                  ponerValor(destino, "proveedorId", id);
+                  selector.removeAttribute("aria-invalid");
+                }}
+              />
+            );
+          })()
+        : null}
     </div>
   );
 }

@@ -152,6 +152,20 @@ export function desgloseDe(lectura: LecturaComprobante): {
  * Cruza la lectura con el QR y las reglas. `cuitPropio` es el CUIT de SeisM
  * (configuración); sin él no se avisa por el receptor.
  */
+/** El CUIT es el de SeisM (si está configurado) o la razón social dice SeisM. */
+function esSeism(
+  cuit: string | null,
+  razonSocial: string | null,
+  cuitPropio: string | null,
+): boolean {
+  return (
+    (cuit !== null &&
+      cuitPropio !== null &&
+      normalizarCuit(cuit) === cuitPropio) ||
+    (razonSocial !== null && /\bseism\b/i.test(razonSocial))
+  );
+}
+
 export function cruzarComprobante(entrada: {
   readonly lectura: LecturaComprobante;
   readonly qr: DatosQr | null;
@@ -169,6 +183,32 @@ export function cruzarComprobante(entrada: {
   let moneda = lectura.moneda;
   let tipoCambio = lectura.tipoCambio;
   let total = lectura.totalCentavos;
+  let emisorRazonSocial = lectura.emisorRazonSocial;
+  let receptorCuit = lectura.receptorCuit;
+
+  // Son compras: SeisM es el receptor. Si la lectura lo puso como emisor (pasa
+  // cuando el CUIT de SeisM es el más visible), se da vuelta o se deja vacío.
+  if (esSeism(emisorCuit, emisorRazonSocial, entrada.cuitPropio)) {
+    const otro =
+      receptorCuit !== null &&
+      receptorCuit !== emisorCuit &&
+      !esSeism(receptorCuit, null, entrada.cuitPropio)
+        ? receptorCuit
+        : null;
+    receptorCuit = emisorCuit;
+    emisorCuit = otro;
+    if (emisorRazonSocial !== null && /seism/i.test(emisorRazonSocial)) {
+      emisorRazonSocial = null;
+    }
+    if (qr === null) {
+      dudosos.add("proveedor");
+      avisos.push(
+        otro === null
+          ? "La lectura tomó a SeisM como si fuera el proveedor: el proveedor quedó sin completar, elegilo a mano."
+          : "La lectura confundió a SeisM con el proveedor: se usó el otro CUIT del comprobante. Revisá el proveedor.",
+      );
+    }
+  }
 
   if (qrAjeno) {
     avisos.push(
@@ -257,8 +297,8 @@ export function cruzarComprobante(entrada: {
     }
   } else if (
     entrada.cuitPropio !== null &&
-    lectura.receptorCuit !== null &&
-    lectura.receptorCuit !== entrada.cuitPropio
+    receptorCuit !== null &&
+    receptorCuit !== entrada.cuitPropio
   ) {
     avisos.push(
       "El receptor leído en el comprobante no es el CUIT de SeisM: puede no ser nuestro.",
@@ -313,7 +353,7 @@ export function cruzarComprobante(entrada: {
     tipo: tipo === null,
     numero: puntoVenta === null || numero === null,
     fecha: fecha === null,
-    proveedor: emisorCuit === null && lectura.emisorRazonSocial === null,
+    proveedor: emisorCuit === null && emisorRazonSocial === null,
     total: total === null,
   };
   for (const [campo, sinLeer] of Object.entries(campos)) {
@@ -346,7 +386,7 @@ export function cruzarComprobante(entrada: {
     numero,
     fecha,
     emisorCuit,
-    emisorRazonSocial: lectura.emisorRazonSocial,
+    emisorRazonSocial,
     moneda,
     tipoCambio,
     totalCentavos: total,

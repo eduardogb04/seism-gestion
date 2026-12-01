@@ -240,3 +240,42 @@ describe("QR mal armado por el emisor (caso real de una telefónica, con datos f
     ).toBeNull();
   });
 });
+
+describe("SeisM nunca es el proveedor (sin QR)", () => {
+  const PROPIO = "30000000007";
+  const lectura = {
+    ...vacia,
+    tipo: "factura_c" as const,
+    totalCentavos: 213000000n,
+  };
+
+  test("si la lectura puso a SeisM como emisor, se usa el otro CUIT", () => {
+    const cruzado = cruzarComprobante({
+      lectura: { ...lectura, emisorCuit: PROPIO, receptorCuit: "20000000001" },
+      qr: null,
+      qrAjeno: false,
+      cuitPropio: PROPIO,
+    });
+    expect(cruzado.emisorCuit).toBe("20000000001");
+    expect(cruzado.dudosos).toContain("proveedor");
+    expect(cruzado.avisos.join(" ")).toContain("confundió a SeisM");
+    expect(cruzado.avisos.join(" ")).not.toContain("receptor");
+  });
+
+  test("por la razón social, aunque no esté cargado el CUIT de SeisM", () => {
+    const cruzado = cruzarComprobante({
+      lectura: {
+        ...lectura,
+        emisorCuit: PROPIO,
+        emisorRazonSocial: "SEISM SRL",
+        receptorCuit: null,
+      },
+      qr: null,
+      qrAjeno: false,
+      cuitPropio: null,
+    });
+    expect(cruzado.emisorCuit).toBeNull();
+    expect(cruzado.emisorRazonSocial).toBeNull();
+    expect(cruzado.avisos.join(" ")).toContain("elegilo a mano");
+  });
+});

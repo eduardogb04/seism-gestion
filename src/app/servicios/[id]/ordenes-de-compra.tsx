@@ -307,7 +307,7 @@ function FilaDeOrden({
                     scroll={false}
                     aria-label={`Anular la ampliación ${ampliacion.numero}`}
                     title="Anular ampliación"
-                    className="presionable inline-grid size-8 place-items-center rounded-md text-texto-2 hover:bg-superficie-3 hover:text-peligro"
+                    className="presionable inline-grid size-8 place-items-center pointer-coarse:size-10 rounded-md text-texto-2 hover:bg-superficie-3 hover:text-peligro"
                   >
                     <Trash2 aria-hidden="true" className="size-4" />
                   </Enlace>

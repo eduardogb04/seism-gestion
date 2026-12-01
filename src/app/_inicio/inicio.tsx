@@ -374,7 +374,7 @@ function ParaHoy({
             <li key={t.clave}>
               <Enlace
                 href={t.enlace}
-                className="group flex items-center gap-3 rounded-lg px-3 py-2.5 text-texto no-underline transition-colors duration-150 hover:bg-superficie-2"
+                className="group flex items-center gap-3 rounded-lg px-3 py-2 pointer-coarse:py-3.5 text-texto no-underline transition-colors duration-150 hover:bg-superficie-2"
               >
                 <span
                   className={cn(
@@ -522,7 +522,7 @@ function EmbudoDeServicios({ embudo }: { readonly embudo: Embudo }) {
           <li key={e}>
             <Enlace
               href={`/servicios?estado=${e}`}
-              className="group flex items-center gap-3 rounded-lg px-3 py-2 text-texto no-underline transition-colors hover:bg-superficie-2"
+              className="group flex items-center gap-3 rounded-lg px-3 py-2 pointer-coarse:py-3 text-texto no-underline transition-colors hover:bg-superficie-2"
             >
               <span
                 className={cn("size-2 shrink-0 rounded-full", COLOR_ETAPA[e])}
@@ -561,7 +561,7 @@ function Selectores({ tablero }: { readonly tablero: Tablero }) {
   const url = (m: string, moneda: string) =>
     `/?${new URLSearchParams({ mes: m, moneda })}`;
   const flecha =
-    "presionable grid size-8 place-items-center rounded-md text-texto-2 no-underline hover:bg-superficie-2 hover:text-texto";
+    "presionable grid size-8 place-items-center pointer-coarse:size-10 rounded-md text-texto-2 no-underline hover:bg-superficie-2 hover:text-texto";
   return (
     <div className="flex items-center gap-2">
       <nav
@@ -573,7 +573,7 @@ function Selectores({ tablero }: { readonly tablero: Tablero }) {
             key={m}
             href={url(mes.mes, m)}
             aria-current={m === convertido.moneda ? "true" : undefined}
-            className="rounded-md px-2.5 py-1 text-[13px] font-medium text-texto-3 no-underline transition-colors aria-[current=true]:bg-superficie aria-[current=true]:text-texto aria-[current=true]:shadow-tarjeta"
+            className="rounded-md px-2.5 py-1 pointer-coarse:py-2.5 text-[13px] font-medium text-texto-3 no-underline transition-colors aria-[current=true]:bg-superficie aria-[current=true]:text-texto aria-[current=true]:shadow-tarjeta"
           >
             {m}
           </Enlace>

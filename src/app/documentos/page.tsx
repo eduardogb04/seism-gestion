@@ -248,7 +248,7 @@ export default async function Documentos({ searchParams }: PropsListado) {
     ORIGENES.find((x) => x.id === o)?.uno ?? "Sin origen";
 
   const botonDeIcono =
-    "presionable grid size-8 place-items-center rounded-md text-texto-2 no-underline hover:bg-superficie-3 hover:text-texto";
+    "presionable grid size-8 place-items-center pointer-coarse:size-10 rounded-md text-texto-2 no-underline hover:bg-superficie-3 hover:text-texto";
   const acciones = (f: Fila) => (
     <span className="relative z-10 flex shrink-0 justify-end gap-0.5">
       <a

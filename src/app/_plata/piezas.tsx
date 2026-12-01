@@ -27,7 +27,7 @@ export function FiltroEnlace({
     <Enlace
       href={href}
       aria-pressed={activo}
-      className="presionable inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md border border-borde bg-superficie px-3 text-[13px] font-medium text-texto-2 no-underline shadow-tarjeta hover:border-borde-fuerte hover:text-texto aria-pressed:border-acento/40 aria-pressed:bg-acento-suave aria-pressed:text-texto"
+      className="presionable inline-flex h-9 shrink-0 items-center gap-1.5 pointer-coarse:h-10 rounded-md border border-borde bg-superficie px-3 text-[13px] font-medium text-texto-2 no-underline shadow-tarjeta hover:border-borde-fuerte hover:text-texto aria-pressed:border-acento/40 aria-pressed:bg-acento-suave aria-pressed:text-texto"
     >
       {children}
     </Enlace>

@@ -47,7 +47,7 @@ function iniciales(texto: string): string {
 }
 
 const ITEM_MENU =
-  "flex h-9 cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-texto-2 outline-none select-none data-[highlighted]:bg-superficie-2 data-[highlighted]:text-texto";
+  "flex h-9 pointer-coarse:h-11 cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-texto-2 outline-none select-none data-[highlighted]:bg-superficie-2 data-[highlighted]:text-texto";
 const CONTENIDO_MENU =
   "menu-flotante z-50 min-w-56 rounded-[10px] border border-borde bg-superficie p-1.5 shadow-flota";
 
@@ -290,7 +290,7 @@ export function BarraLateral({
                             title={texto}
                             aria-current={actual ? "page" : undefined}
                             className={cn(
-                              "presionable relative flex h-8 items-center gap-2.5 rounded-md px-2.5 text-texto-2 no-underline hover:bg-superficie-2 hover:text-texto",
+                              "presionable relative flex h-8 pointer-coarse:h-11 items-center gap-2.5 rounded-md px-2.5 text-texto-2 no-underline hover:bg-superficie-2 hover:text-texto",
                               "aria-[current=page]:bg-superficie aria-[current=page]:font-medium aria-[current=page]:text-texto aria-[current=page]:shadow-[0_0_0_1px_var(--color-borde),0_1px_2px_rgb(0_0_0/0.04)]",
                               "group-data-[compacta=si]/barra:mx-auto group-data-[compacta=si]/barra:size-9 group-data-[compacta=si]/barra:justify-center group-data-[compacta=si]/barra:px-0",
                             )}
@@ -389,7 +389,7 @@ function Marca({ oculta = false }: { readonly oculta?: boolean }) {
   return (
     <Link
       href="/"
-      className="flex items-center gap-2 no-underline"
+      className="flex items-center gap-2 no-underline pointer-coarse:py-2"
       aria-label="SeisM, inicio"
     >
       <span className="grid size-7 place-items-center rounded-md bg-placa p-1 shadow-[0_0_0_1px_var(--color-borde)]">

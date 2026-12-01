@@ -197,7 +197,7 @@ export default async function Servicios({ searchParams }: Props) {
                 responsable: mios ? null : miId,
               })}
               aria-pressed={mios}
-              className="presionable inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md border border-borde bg-superficie px-3 text-[13px] font-medium text-texto-2 no-underline shadow-tarjeta hover:border-borde-fuerte hover:text-texto aria-pressed:border-acento/40 aria-pressed:bg-acento-suave aria-pressed:text-texto"
+              className="presionable inline-flex h-9 shrink-0 items-center gap-1.5 pointer-coarse:h-10 rounded-md border border-borde bg-superficie px-3 text-[13px] font-medium text-texto-2 no-underline shadow-tarjeta hover:border-borde-fuerte hover:text-texto aria-pressed:border-acento/40 aria-pressed:bg-acento-suave aria-pressed:text-texto"
             >
               <UserRound aria-hidden="true" className="size-4" />
               Míos
@@ -283,7 +283,7 @@ function SelectorDeVista({
           })}
           aria-current={vista === valor ? "page" : undefined}
           className={cn(
-            "inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[13px] font-medium text-texto-3 no-underline transition-colors duration-150 hover:text-texto",
+            "inline-flex h-8 items-center gap-1.5 pointer-coarse:h-10 pointer-coarse:px-3 rounded-md px-2.5 text-[13px] font-medium text-texto-3 no-underline transition-colors duration-150 hover:text-texto",
             "aria-[current=page]:bg-superficie aria-[current=page]:text-texto aria-[current=page]:shadow-tarjeta",
           )}
         >

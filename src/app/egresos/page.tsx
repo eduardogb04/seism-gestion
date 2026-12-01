@@ -71,7 +71,7 @@ function BotonDeIcono({
       aria-label={texto}
       title={texto}
       className={cn(
-        "presionable grid size-8 place-items-center rounded-md text-texto-2 no-underline hover:bg-superficie-3",
+        "presionable grid size-8 place-items-center pointer-coarse:size-10 rounded-md text-texto-2 no-underline hover:bg-superficie-3",
         peligro ? "hover:text-peligro" : "hover:text-texto",
       )}
     >

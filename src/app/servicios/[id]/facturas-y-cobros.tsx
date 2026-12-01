@@ -108,7 +108,7 @@ function Cobro({
             scroll={false}
             aria-label="Anular cobro"
             title="Anular cobro"
-            className="presionable grid size-8 place-items-center rounded-md text-texto-2 no-underline hover:bg-superficie-3 hover:text-peligro pointer-coarse:size-11"
+            className="presionable grid size-8 place-items-center pointer-coarse:size-10 rounded-md text-texto-2 no-underline hover:bg-superficie-3 hover:text-peligro pointer-coarse:size-11"
           >
             <Ban aria-hidden="true" className="size-4" />
           </Enlace>
@@ -204,7 +204,7 @@ function FilaDeFactura({
                 target="_blank"
                 aria-label="Descargar comprobante"
                 title="Descargar comprobante"
-                className="presionable relative z-10 grid size-8 place-items-center rounded-md text-texto-2 no-underline hover:bg-superficie-3 hover:text-texto pointer-coarse:size-11"
+                className="presionable relative z-10 grid size-8 place-items-center pointer-coarse:size-10 rounded-md text-texto-2 no-underline hover:bg-superficie-3 hover:text-texto pointer-coarse:size-11"
               >
                 <FileDown aria-hidden="true" className="size-4" />
               </Enlace>

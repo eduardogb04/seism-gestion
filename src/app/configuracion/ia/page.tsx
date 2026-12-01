@@ -44,7 +44,7 @@ export default async function ConfiguracionIa({
   const params = await searchParams;
   const error = typeof params.error === "string" ? params.error : undefined;
   const guardado = params.guardado === "1";
-  const { gasto, modeloDeLectura, lecturas, disponible } =
+  const { gasto, modeloDeLectura, cuitPropio, lecturas, disponible } =
     await datosDelPanel();
   return (
     <Marco email={email} rol={rol} rutaActual={RUTA}>
@@ -75,6 +75,12 @@ export default async function ConfiguracionIa({
                 inputMode="decimal"
                 defaultValue={gasto.topeUsd}
                 required
+              />
+              <CampoTexto
+                etiqueta="CUIT de SeisM (avisa si un comprobante no está a su nombre)"
+                name="cuit"
+                inputMode="numeric"
+                defaultValue={cuitPropio}
               />
               <div className="flex items-center gap-3">
                 <Boton variante="primario" type="submit">

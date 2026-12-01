@@ -4,9 +4,12 @@
  * administradores (lo exige la página y la acción antes de llegar acá).
  */
 import { parsearUsd } from "../../dominio/compartido/micro-usd.ts";
+import { cuitValido } from "../../dominio/ia/qr-arca.ts";
 import { armado } from "../../infraestructura/arranque/armado.ts";
 
 const MODELO_VALIDO = /^[a-z0-9][a-z0-9._:/~-]{2,79}$/i;
+/** El CUIT de SeisM: con él la lectura avisa si un comprobante no está a su nombre. */
+const CLAVE_CUIT = "empresa.cuit";
 
 export type LecturaReciente = {
   readonly id: string;
@@ -20,9 +23,10 @@ export type LecturaReciente = {
 
 export async function datosDelPanel() {
   const prisma = armado().prisma;
-  const [gasto, modelo, filas] = await Promise.all([
+  const [gasto, modelo, cuit, filas] = await Promise.all([
     armado().ia.gastoDelMes(),
     prisma.configuracion.findUnique({ where: { clave: "ia.modelo.lectura" } }),
+    prisma.configuracion.findUnique({ where: { clave: CLAVE_CUIT } }),
     prisma.usoIa.findMany({
       orderBy: { en: "desc" },
       take: 20,
@@ -54,6 +58,7 @@ export async function datosDelPanel() {
   return {
     gasto,
     modeloDeLectura: modelo?.valor ?? "",
+    cuitPropio: cuit?.valor ?? "",
     lecturas,
     disponible: armado().ia.disponible,
   };
@@ -64,7 +69,12 @@ export async function guardarConfiguracionIa(
   usuarioId: string,
   modelo: string,
   tope: string,
+  cuit: string,
 ): Promise<string | null> {
+  const cuitLimpio = cuit.replace(/\D/g, "");
+  if (cuitLimpio !== "" && !cuitValido(cuitLimpio)) {
+    return "El CUIT de SeisM no es válido: son 11 números y el último es el dígito verificador.";
+  }
   const modeloLimpio = modelo.trim();
   if (!MODELO_VALIDO.test(modeloLimpio)) {
     return "El modelo se escribe como en OpenRouter, por ejemplo google/gemini-2.5-flash-lite.";
@@ -82,6 +92,7 @@ export async function guardarConfiguracionIa(
   for (const [clave, valor] of [
     ["ia.modelo.lectura", modeloLimpio],
     ["ia.tope_mensual_usd", topeEscrito],
+    [CLAVE_CUIT, cuitLimpio],
   ] as const) {
     await prisma.configuracion.upsert({
       where: { clave },

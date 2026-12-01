@@ -193,10 +193,11 @@ async function verificarRespuestas(
   const inicio = await fetch(`${base}/`);
   console.log(`GET / → ${inicio.status} (${inicio.url})`);
   // Sin sesión el candado global (R14) redirige a `/ingresar`: el fetch sigue la
-  // redirección (307) y termina en 200 sobre la pantalla de ingreso.
-  if (!inicio.ok || new URL(inicio.url).pathname !== "/ingresar") {
+  // redirección (307) y termina en 200 sobre la pantalla de ingreso (con la
+  // identidad falsa, `/ingresar` sigue a `/ingresar/prueba`).
+  if (!inicio.ok || !new URL(inicio.url).pathname.startsWith("/ingresar")) {
     problemas.push(
-      `GET / terminó en ${inicio.status} ${inicio.url}; se esperaba 200 en /ingresar (tras el 307 del candado).`,
+      `GET / terminó en ${inicio.status} ${inicio.url}; se esperaba 200 en /ingresar… (tras el 307 del candado).`,
     );
   }
 

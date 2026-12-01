@@ -12,6 +12,7 @@ import {
   ListChecks,
   type LucideIcon,
   MapPin,
+  Percent,
   Receipt,
   Store,
   Tags,
@@ -80,6 +81,12 @@ export const GRUPOS: readonly Grupo[] = [
         Icono: Users,
         soloAdministrador: true,
       },
+      {
+        texto: "Impuestos",
+        ruta: "/impuestos",
+        Icono: Percent,
+        soloAdministrador: true,
+      },
     ],
   },
   {
@@ -114,6 +121,12 @@ export const GRUPOS: readonly Grupo[] = [
         texto: "Usuarios",
         ruta: "/configuracion/usuarios",
         Icono: UserCog,
+        soloAdministrador: true,
+      },
+      {
+        texto: "Impuestos",
+        ruta: "/configuracion/impuestos",
+        Icono: Percent,
         soloAdministrador: true,
       },
       {

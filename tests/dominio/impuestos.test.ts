@@ -342,8 +342,9 @@ describe("Ingresos Brutos", () => {
       {
         ...config,
         jurisdicciones: [
-          { ...config.jurisdicciones[0]!, coeficiente: 5000 },
-          config.jurisdicciones[1]!,
+          ...config.jurisdicciones.map((j, i) =>
+            i === 0 ? { ...j, coeficiente: 5000 } : j,
+          ),
         ],
       },
       100n,

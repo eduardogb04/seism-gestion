@@ -23,7 +23,11 @@ import { cotizacionDolar } from "../../server/tipo-de-cambio.ts";
 import type { EstadoFormulario } from "../_ui/formulario-abm.tsx";
 import { volverEnElLugar } from "../_ui/volver-en-el-lugar.ts";
 import { actorDesdeSesion, conActorDeSesion } from "../(auth)/sesion-actual.ts";
-import { archivoSubidoEn, escritoEn } from "../catalogo/_abm/escrito.ts";
+import {
+  archivoSubidoEn,
+  archivosPorFila,
+  escritoEn,
+} from "../catalogo/_abm/escrito.ts";
 import { panelDeLaEtapaActual } from "./[id]/rutas.ts";
 
 const RUTA = "/servicios";
@@ -506,12 +510,14 @@ export async function cobrarFactura(
   formulario: FormData,
 ): Promise<EstadoFormulario> {
   const archivo = await archivoSubidoEn(formulario);
+  const certificados = await archivosPorFila(formulario, "retencion");
   return escribir(formulario, async (actor) => {
     const cobrada = await armado().cobros.registrar(
       actor,
       facturaId,
       escritoEn(formulario),
       archivo,
+      certificados,
     );
     return cobrada.ok ? { ok: true, ruta: rutaAlVolver } : cobrada;
   });

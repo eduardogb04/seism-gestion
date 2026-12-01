@@ -31,8 +31,13 @@ import {
 } from "../../dominio/compartido/auditable.ts";
 import { catalogo } from "../../dominio/compartido/errores/catalogo.ts";
 import { nuevoError } from "../../dominio/compartido/errores/error-sistema.ts";
+import {
+  esJurisdiccion,
+  nombreDeJurisdiccion,
+} from "../../dominio/compartido/fiscal.ts";
 import { identificadorDesde } from "../../dominio/compartido/identificador.ts";
 import {
+  crearImporte,
   formatearImporte,
   formatearValorTipoDeCambio,
   type Importe,
@@ -51,6 +56,12 @@ import {
 } from "../../dominio/servicios/avance.ts";
 import { estaCobrada, facturadoNeto } from "../../dominio/servicios/cobro.ts";
 import { tieneSaldo } from "../../dominio/servicios/comprobante.ts";
+import {
+  esTipoDeRetencion,
+  llevaJurisdiccion,
+  nombreDeTipoDeRetencion,
+  sumaDeRetenciones,
+} from "../../dominio/servicios/retenciones.ts";
 import type { Factura } from "../../puertos/repositorios/facturas.ts";
 import type {
   RepositoriosEnTransaccion,
@@ -68,6 +79,7 @@ import {
   type Escrito,
   errorDeFecha,
 } from "../abm/definicion.ts";
+import { filasEscritas, nombreDeFila } from "../compartido/filas-escritas.ts";
 import {
   aFechaHora,
   atrasoDe,
@@ -124,6 +136,10 @@ const TEXTOS: TextosDeSaldo = {
 
 const esquemaId = z.uuid();
 
+/** Un importe de centavos en la moneda de `como`. */
+const importeDeCentavos = (centavos: bigint, como: Importe<Moneda>) =>
+  crearImporte(centavos, como.moneda);
+
 type Dependencias = DependenciasDeAdjuntos & {
   readonly transaccional: Transaccional;
 };
@@ -131,6 +147,19 @@ type Dependencias = DependenciasDeAdjuntos & {
 type ResultadoDeCobro =
   | { readonly ok: true }
   | { readonly ok: false; readonly errores: ErroresPorCampo };
+
+/** Una retención de un cobro, lista para mostrarse. */
+export type RetencionVisible = {
+  /** `IVA`, `Ingresos Brutos · Catamarca`... */
+  readonly tipo: string;
+  readonly importe: string;
+  /** Vacío si no se cargó. */
+  readonly certificado: string;
+  readonly documento: DocumentoListado | null;
+};
+
+/** El prefijo de los controles de cada retención del formulario de cobro. */
+export const PREFIJO_DE_RETENCION = "retencion";
 
 /** Un cobro de la lista de una factura, listo para mostrarse. */
 export type CobroVisible = {
@@ -142,6 +171,10 @@ export type CobroVisible = {
   readonly importe: string;
   /** Vacío si no hubo. */
   readonly retencion: string;
+  /** Las retenciones por tipo y con certificado (B1); vacío en un cobro viejo. */
+  readonly retenciones: readonly RetencionVisible[];
+  /** Hay retención pero no se cargó su detalle (un cobro anterior a B1): «Retención (sin detalle)». */
+  readonly retencionSinDetalle: boolean;
   readonly cuenta: string;
   /** Lo que entró a la cuenta, en su moneda. */
   readonly entrada: string;
@@ -243,12 +276,17 @@ export type CasosUsoCobros = {
     readonly filas: readonly FilaPorCobrar[];
     readonly saldos: readonly string[];
   }>;
-  /** `archivo`: el documento de la orden de pago del cliente, si se eligió uno. */
+  /**
+   * `archivo`: el documento de la orden de pago del cliente, si se eligió uno.
+   * `certificados`: el PDF de cada retención por su número de fila
+   * (`retencion.<n>.…`), si se eligió.
+   */
   registrar(
     actor: Actor,
     facturaId: string,
     escrito: Escrito,
     archivo?: ArchivoSubido | null,
+    certificados?: Readonly<Record<number, ArchivoSubido>>,
   ): Promise<ResultadoDeCobro>;
   /** La anula (baja lógica, con el documento de su orden de pago): el saldo vuelve. */
   marcarAnulado(actor: Actor, cobroId: string): Promise<void>;
@@ -257,17 +295,7 @@ export type CasosUsoCobros = {
 function camposDeCobro(moneda: Moneda): CamposAbm {
   return camposDeMovimiento(moneda).flatMap((campo) =>
     campo[0] === "importe"
-      ? [
-          campo,
-          [
-            "retencion",
-            {
-              tipo: "texto",
-              etiqueta: `Retención (${moneda}, opcional)`,
-              opcional: true,
-            },
-          ] as const,
-        ]
+      ? [campo]
       : campo[0] === "observaciones"
         ? [
             [
@@ -393,12 +421,15 @@ export function crearCasosUsoCobros({
           ).map(({ valor }) => [valor.id, valor.nombre]),
         );
         const quien = await nombresDeActores(repos);
-        const ordenDePago = await documentosListados(
-          repos,
-          facturas.flatMap(({ cobros }) =>
+        const retenciones = await repos.retenciones.listarDe(
+          facturas.flatMap(({ cobros }) => cobros.map(({ valor }) => valor.id)),
+        );
+        const ordenDePago = await documentosListados(repos, [
+          ...facturas.flatMap(({ cobros }) =>
             cobros.map(({ valor }) => valor.ordenPagoDocumentoId),
           ),
-        );
+          ...retenciones.map(({ valor }) => valor.documentoId),
+        ]);
         return facturas.map(({ factura, cobros, saldo }) => ({
           facturaId: factura.valor.id,
           total: formatearImporte(saldo.total),
@@ -418,6 +449,25 @@ export function crearCasosUsoCobros({
             importe: formatearImporte(valor.importe),
             retencion:
               valor.retencion === null ? "" : formatearImporte(valor.retencion),
+            retenciones: retenciones
+              .filter(({ valor: retencion }) => retencion.cobroId === valor.id)
+              .map(({ valor: retencion }) => ({
+                tipo: `${nombreDeTipoDeRetencion(retencion.tipo)}${
+                  retencion.jurisdiccion === null
+                    ? ""
+                    : ` · ${nombreDeJurisdiccion(retencion.jurisdiccion)}`
+                }`,
+                importe: formatearImporte(
+                  importeDeCentavos(retencion.importeCentavos, valor.importe),
+                ),
+                certificado: retencion.certificadoNumero ?? "",
+                documento: ordenDePago(retencion.documentoId),
+              })),
+            retencionSinDetalle:
+              valor.retencion !== null &&
+              !retenciones.some(
+                ({ valor: retencion }) => retencion.cobroId === valor.id,
+              ),
             cuenta: cuentas.get(valor.cuentaId) ?? "",
             entrada: formatearImporte(valor.entrada),
             cambio:
@@ -522,7 +572,7 @@ export function crearCasosUsoCobros({
       });
     },
 
-    registrar(actor, facturaId, escrito, archivo = null) {
+    registrar(actor, facturaId, escrito, archivo = null, certificados = {}) {
       return transaccional.ejecutar(async (repos) => {
         await exigirRol(
           repos.usuarios,
@@ -574,12 +624,67 @@ export function crearCasosUsoCobros({
         } else {
           importe = importeLeido.valor;
         }
+        // Las retenciones por tipo y con certificado (B1). Con filas, `retencion` del cobro es su suma.
+        const filasDeRetencion: {
+          readonly indice: number;
+          readonly tipo: string;
+          readonly jurisdiccion: string | null;
+          readonly importe: Importe<Moneda>;
+          readonly certificado: string | null;
+          readonly archivo: ReturnType<typeof validarAdjuntoOpcional>;
+        }[] = [];
+        for (const { indice, campos } of filasEscritas(
+          escrito,
+          PREFIJO_DE_RETENCION,
+        )) {
+          const en = (campo: string) =>
+            nombreDeFila(PREFIJO_DE_RETENCION, indice, campo);
+          const tipo = (campos.tipo ?? "").trim();
+          const jurisdiccion = (campos.jurisdiccion ?? "").trim();
+          const certificado = (campos.certificado ?? "").trim();
+          const importeDeFila = parsearImporte(campos.importe ?? "", moneda);
+          const archivoDeFila = validarAdjuntoOpcional(
+            certificados[indice] ?? null,
+          );
+          if (!esTipoDeRetencion(tipo)) {
+            errores[en("tipo")] = "Elegí el tipo de retención.";
+          } else if (llevaJurisdiccion(tipo) && !esJurisdiccion(jurisdiccion)) {
+            errores[en("jurisdiccion")] = "Elegí la jurisdicción.";
+          }
+          if (!importeDeFila.ok) {
+            errores[en("importe")] = MENSAJE_RETENCION_ILEGIBLE;
+          } else if (importeDeFila.valor.centavos <= 0n) {
+            errores[en("importe")] = "Tiene que ser mayor que cero.";
+          }
+          if (certificado.length > MAXIMO_ORDEN_PAGO) {
+            errores[en("certificado")] =
+              `No puede pasar de ${MAXIMO_ORDEN_PAGO} caracteres.`;
+          }
+          if (!archivoDeFila.ok) {
+            errores[en("archivo")] = archivoDeFila.mensaje;
+          }
+          if (esTipoDeRetencion(tipo) && importeDeFila.ok) {
+            filasDeRetencion.push({
+              indice,
+              tipo,
+              jurisdiccion: llevaJurisdiccion(tipo) ? jurisdiccion : null,
+              importe: importeDeFila.valor,
+              certificado: certificado === "" ? null : certificado,
+              archivo: archivoDeFila,
+            });
+          }
+        }
+
+        // Sin filas, el campo único de antes (retención «sin detalle»): lo siguen usando los casos de uso que ya lo mandan.
         const retencionEscrita = (escrito.retencion ?? "").trim();
         const retencionLeida =
-          retencionEscrita === ""
+          filasDeRetencion.length > 0 || retencionEscrita === ""
             ? null
             : parsearImporte(retencionEscrita, moneda);
-        let retencion: Importe<Moneda> | null = null;
+        let retencion: Importe<Moneda> | null = sumaDeRetenciones(
+          moneda,
+          filasDeRetencion,
+        );
         if (retencionLeida?.ok === false) {
           errores.retencion = MENSAJE_RETENCION_ILEGIBLE;
         } else if (retencionLeida?.ok === true) {
@@ -589,9 +694,16 @@ export function crearCasosUsoCobros({
             retencion = retencionLeida.valor;
           }
         }
+        const hayErrorDeFila = Object.keys(errores).some((campo) =>
+          campo.startsWith(`${PREFIJO_DE_RETENCION}.`),
+        );
 
         let aceptado: Importe<Moneda> | null = null;
-        if (importe !== null && errores.retencion === undefined) {
+        if (
+          importe !== null &&
+          errores.retencion === undefined &&
+          !hayErrorDeFila
+        ) {
           const actual = await conSuSaldo(repos, factura);
           const nuevo = pagar(
             {
@@ -643,11 +755,12 @@ export function crearCasosUsoCobros({
           adjuntos,
           adjunto.archivo,
         );
+        const cobroId = identificadorDesde<string>(generadorId.generar());
         await repos.cobros.crear(
           actor,
           crearAuditable(
             {
-              id: identificadorDesde<string>(generadorId.generar()),
+              id: cobroId,
               facturaId,
               fecha: dia,
               importe: aceptado,
@@ -664,6 +777,30 @@ export function crearCasosUsoCobros({
             reloj,
           ),
         );
+        for (const fila of filasDeRetencion) {
+          await repos.retenciones.crear(
+            actor,
+            crearAuditable(
+              {
+                id: identificadorDesde<string>(generadorId.generar()),
+                cobroId,
+                tipo: fila.tipo,
+                jurisdiccion: fila.jurisdiccion,
+                importeCentavos: fila.importe.centavos,
+                certificadoNumero: fila.certificado,
+                fecha: dia,
+                documentoId: await guardarAdjuntoOpcional(
+                  actor,
+                  repos,
+                  adjuntos,
+                  fila.archivo.ok ? fila.archivo.archivo : null,
+                ),
+              },
+              actor,
+              reloj,
+            ),
+          );
+        }
         await cerrarSiEstaCobrado(actor, repos, reloj, servicioId);
         return { ok: true };
       });
@@ -699,6 +836,19 @@ export function crearCasosUsoCobros({
           reloj,
           registro.valor.ordenPagoDocumentoId,
         );
+        // Las retenciones del cobro anulado se dan de baja con sus certificados.
+        for (const retencion of await repos.retenciones.listarDe([cobroId])) {
+          const baja = marcarEliminado(retencion, actor, reloj);
+          if (baja.ok) {
+            await repos.retenciones.actualizar(actor, baja.valor, "eliminar");
+            await bajaDeAdjuntoOpcional(
+              actor,
+              repos,
+              reloj,
+              retencion.valor.documentoId,
+            );
+          }
+        }
       });
     },
   };

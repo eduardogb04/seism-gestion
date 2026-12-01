@@ -84,7 +84,26 @@ export function TablaDeCobros({
           <td>{cobro.fecha}</td>
           <td>{cobro.dias}</td>
           <td>{cobro.importe}</td>
-          <td>{cobro.retencion}</td>
+          <td>
+            {cobro.retencion}
+            {cobro.retencionSinDetalle ? " (sin detalle)" : ""}
+            {cobro.retenciones.map((retencion) => (
+              <p
+                key={`${retencion.tipo}-${retencion.certificado}-${retencion.importe}`}
+              >
+                {retencion.tipo} {retencion.importe}
+                {retencion.certificado === ""
+                  ? ""
+                  : ` · cert. ${retencion.certificado}`}
+                {retencion.documento === null ? null : (
+                  <>
+                    {" "}
+                    <EnlaceDeDescarga {...retencion.documento} />
+                  </>
+                )}
+              </p>
+            ))}
+          </td>
           <td>{cobro.cuenta}</td>
           <td>{cobro.entrada}</td>
           <td>{cobro.cambio}</td>

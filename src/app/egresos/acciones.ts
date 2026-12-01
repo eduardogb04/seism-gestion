@@ -8,8 +8,10 @@
  * campo, o el error con su código. Ninguna lanza un error del catálogo.
  */
 
+import { refresh } from "next/cache.js";
 import { redirect } from "next/navigation.js";
 import type { Escrito } from "../../casos-uso/abm/definicion.ts";
+import { esAtajoFiscal } from "../../casos-uso/egresos/desglose-de-egreso.ts";
 import { pantallaDeCodigo } from "../../casos-uso/sesion/errores.ts";
 import { armado } from "../../infraestructura/arranque/armado.ts";
 import type { EstadoFormulario } from "../_ui/formulario-abm.tsx";
@@ -66,4 +68,37 @@ export async function anularPagoDeEgreso(
   }
   // Vuelve navegando: la ventana `?anular=` es de un pago que ya no está vigente.
   redirect(`/egresos/${egresoId}`);
+}
+
+/** El detalle fiscal del egreso (B1): tipo de comprobante, número, período y desglose. Se queda en la pantalla del egreso. */
+export async function guardarDetalleFiscal(
+  egresoId: string,
+  _previo: EstadoFormulario,
+  formulario: FormData,
+): Promise<EstadoFormulario> {
+  const escrito = escritoEn(formulario);
+  const resultado = await conActorDeSesion((actor) =>
+    armado().detalleFiscal.guardar(actor, egresoId, escrito),
+  );
+  if (!resultado.ok) {
+    return { escrito, errores: {}, error: pantallaDeCodigo(resultado.codigo) };
+  }
+  if (!resultado.valor.ok) {
+    return { escrito, errores: resultado.valor.errores };
+  }
+  await volverEnElLugar(`/egresos/${egresoId}`, { conParametros: true });
+  return { escrito, errores: {}, hecho: true };
+}
+
+/** Un atajo del desglose: completa las líneas desde el total y refresca la pantalla. */
+export async function aplicarAtajoFiscal(
+  egresoId: string,
+  atajo: string,
+): Promise<void> {
+  if (esAtajoFiscal(atajo)) {
+    await conActorDeSesion((actor) =>
+      armado().detalleFiscal.aplicarAtajo(actor, egresoId, atajo),
+    );
+  }
+  refresh();
 }

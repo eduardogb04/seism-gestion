@@ -140,10 +140,15 @@ export const CAMPOS_DE_COMPROBANTE: CamposAbm = [
 
 /** CAE y su vencimiento: opcionales, van plegados en «Más datos». */
 export const CAMPOS_DEL_CAE: CamposAbm = [
-  ["cae", { tipo: "texto", etiqueta: "CAE", opcional: true }],
+  ["cae", { tipo: "texto", etiqueta: "CAE", opcional: true, plegado: true }],
   [
     "caeVencimiento",
-    { tipo: "fecha", etiqueta: "Vencimiento del CAE", opcional: true },
+    {
+      tipo: "fecha",
+      etiqueta: "Vencimiento del CAE",
+      opcional: true,
+      plegado: true,
+    },
   ],
 ];
 

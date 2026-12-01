@@ -30,6 +30,17 @@ type Fila = {
   readonly certificado: string;
 };
 
+/** El error de un campo general del formulario (no de una fila): la suma del desglose que no cierra. */
+export function ErrorGeneral({ campo }: { readonly campo: string }) {
+  const errores = useErroresDelFormulario();
+  const error = errores[campo];
+  return error === undefined ? null : (
+    <p role="alert" data-error-de-campo className="text-[13px] text-peligro">
+      {error}
+    </p>
+  );
+}
+
 const CLASES_SELECT = cn(CLASES_DE_CONTROL, "cursor-pointer");
 
 export function CampoFilas({

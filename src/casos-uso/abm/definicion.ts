@@ -42,6 +42,8 @@ export type CampoAbm =
       readonly tipo: "texto";
       readonly etiqueta: string;
       readonly opcional?: true;
+      /** Va plegado en «Más datos», al final del formulario (el CAE de una factura). */
+      readonly plegado?: true;
     }
   /** Varias líneas, opcional: vacío se guarda como `null`. */
   | { readonly tipo: "textoLargo"; readonly etiqueta: string }
@@ -108,6 +110,8 @@ export type CampoAbm =
       readonly tipo: "fecha";
       readonly etiqueta: string;
       readonly opcional?: true;
+      /** Va plegado en «Más datos», al final del formulario. */
+      readonly plegado?: true;
     }
   /**
    * Un monto con su moneda, juntos: el dato es un `Importe` (centavos enteros y

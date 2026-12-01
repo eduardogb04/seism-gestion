@@ -232,6 +232,13 @@ function Control({
   }
 }
 
+/** Un campo que va plegado en «Más datos». */
+function esPlegado(campo: CampoAbm): boolean {
+  return (
+    (campo.tipo === "texto" || campo.tipo === "fecha") && campo.plegado === true
+  );
+}
+
 /** El mensaje del navegador para un obligatorio vacío, en castellano. */
 const FALTA = "Completá este campo.";
 
@@ -328,6 +335,12 @@ export function FormularioAbm({
 
   const [tecleado, tecleo] = useState<Escrito>({});
   const vivo = { ...estado.escrito, ...tecleado };
+  const visibles = campos.filter(
+    ([, campo]) =>
+      campo.tipo !== "archivo" &&
+      (campo.tipo !== "tipoDeCambio" || seOfreceElCambio(campo, vivo)),
+  );
+  const plegados = visibles.filter(([, campo]) => esPlegado(campo));
   return (
     <form
       ref={formulario}
@@ -362,13 +375,8 @@ export function FormularioAbm({
       <EscritoEnVivo value={vivo}>
         <ErroresEnVivo value={estado.errores}>
           <div className="flex flex-col gap-4">
-            {campos
-              .filter(
-                ([, campo]) =>
-                  campo.tipo !== "archivo" &&
-                  (campo.tipo !== "tipoDeCambio" ||
-                    seOfreceElCambio(campo, vivo)),
-              )
+            {visibles
+              .filter(([, campo]) => !esPlegado(campo))
               .map(([nombre, campo], posicion) => (
                 <div key={nombre}>
                   <Control
@@ -381,6 +389,33 @@ export function FormularioAbm({
                   {despuesDe?.[nombre]}
                 </div>
               ))}
+            {plegados.length === 0 ? null : (
+              <details
+                data-mas-datos
+                open={plegados.some(
+                  ([nombre]) =>
+                    estado.errores[nombre] !== undefined ||
+                    (estado.escrito[nombre] ?? "") !== "",
+                )}
+                className="rounded-control border border-borde px-3 py-2"
+              >
+                <summary className="cursor-pointer text-[13px] font-medium text-texto-2">
+                  Más datos
+                </summary>
+                <div className="mt-3 flex flex-col gap-4">
+                  {plegados.map(([nombre, campo]) => (
+                    <Control
+                      key={nombre}
+                      nombre={nombre}
+                      campo={campo}
+                      elegibles={elegibles[nombre] ?? []}
+                      estado={estado}
+                      alAbrir={false}
+                    />
+                  ))}
+                </div>
+              </details>
+            )}
             {archivo === undefined ? null : (
               <div>
                 <CampoArchivo

@@ -110,6 +110,18 @@ function Estimado() {
   );
 }
 
+/** Una factura A sin desglose: el contador o un administrador la completa en su detalle (B1). */
+function SinDetalleFiscal() {
+  return (
+    <span
+      data-sin-detalle-fiscal
+      className="inline-flex w-fit items-center rounded-full bg-aviso-suave px-2 py-0.5 text-xs font-medium whitespace-nowrap text-aviso ring-1 ring-aviso/20 ring-inset"
+    >
+      sin detalle fiscal
+    </span>
+  );
+}
+
 function SinCambio() {
   return <span className="block text-[12px] text-texto-3">TC sin cargar</span>;
 }
@@ -131,6 +143,9 @@ export default async function Egresos({ searchParams }: PropsListado) {
     ).map(({ id, gastoRecurrenteId }) => [id, gastoRecurrenteId ?? ""]),
   );
   const pendientes = new Set(await armado().pagos.pendientes());
+  const sinDetalleFiscal = await armado().detalleFiscal.sinDetalle(
+    listado.registros.map(({ valor }) => valor.id),
+  );
   const vista = vistaDe(listado);
   const pedida = ventanaPedida(parametros);
   const { email, rol } = sesion.usuario;
@@ -166,6 +181,7 @@ export default async function Egresos({ searchParams }: PropsListado) {
       gastoId: deGasto.get(valor.id) ?? null,
       estimado: (valor.observaciones ?? "").includes(OBSERVACION_ESTIMADO),
       documentoId: valor.comprobanteId,
+      sinDetalleFiscal: sinDetalleFiscal.has(valor.id),
       vencido:
         conSaldo && valor.vencimiento !== null && valor.vencimiento < hoy,
     };
@@ -292,10 +308,14 @@ export default async function Egresos({ searchParams }: PropsListado) {
                           {fila.detalle}
                         </span>
                       )}
-                      {fila.gastoId === null ? null : (
+                      {fila.gastoId === null &&
+                      !fila.sinDetalleFiscal ? null : (
                         <span className="mt-1 flex flex-wrap gap-1">
-                          <Recurrente gastoId={fila.gastoId} />
+                          {fila.gastoId === null ? null : (
+                            <Recurrente gastoId={fila.gastoId} />
+                          )}
                           {fila.estimado ? <Estimado /> : null}
+                          {fila.sinDetalleFiscal ? <SinDetalleFiscal /> : null}
                         </span>
                       )}
                     </td>
@@ -343,10 +363,13 @@ export default async function Egresos({ searchParams }: PropsListado) {
                       .filter((t) => t !== "")
                       .join(" · ")}
                   </span>
-                  {fila.gastoId === null ? null : (
+                  {fila.gastoId === null && !fila.sinDetalleFiscal ? null : (
                     <span className="flex flex-wrap gap-1">
-                      <Recurrente gastoId={fila.gastoId} />
+                      {fila.gastoId === null ? null : (
+                        <Recurrente gastoId={fila.gastoId} />
+                      )}
                       {fila.estimado ? <Estimado /> : null}
+                      {fila.sinDetalleFiscal ? <SinDetalleFiscal /> : null}
                     </span>
                   )}
                   {fila.vence === "" ? null : (

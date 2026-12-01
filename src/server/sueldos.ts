@@ -372,6 +372,8 @@ async function crearEgreso(
       vencimiento:
         egreso.vencimiento === null ? null : aFecha(egreso.vencimiento),
       observaciones: "Generado por la liquidación de sueldos",
+      // Sin crédito fiscal ni desglose (B1).
+      tipoComprobante: "liquidacion",
       creadoEn: ahora,
       creadoPor: jsonDe(actor),
       actualizadoEn: ahora,

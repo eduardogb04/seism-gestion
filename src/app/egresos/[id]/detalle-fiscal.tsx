@@ -84,6 +84,7 @@ export async function DetalleFiscalDelEgreso({
             periodoFiscal: (
               <>
                 <CampoFilas
+                  key={JSON.stringify(detalle.lineas)}
                   prefijo="linea"
                   titulo={`Desglose del importe (${detalle.moneda})`}
                   campoSelector="concepto"

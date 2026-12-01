@@ -4,6 +4,7 @@
  */
 
 import { armado } from "../../../infraestructura/arranque/armado.ts";
+import { periodoDePantalla } from "../../../server/periodo.ts";
 import { EncabezadoDePlata } from "../../_plata/encabezado-de-plata.tsx";
 import {
   Importe,
@@ -13,6 +14,7 @@ import {
   Vacio,
 } from "../../_plata/piezas.tsx";
 import { Enlace } from "../../_ui/enlace-next.ts";
+import { FiltroDePeriodo } from "../../_ui/filtro-de-periodo.tsx";
 import { Marco } from "../../_ui/marco.tsx";
 import {
   CLASES_DE_ENLACE_DE_FILA,
@@ -29,26 +31,29 @@ const RUTA = "/egresos/pagos-hechos";
 
 export default async function PagosDelMes({ searchParams }: Props) {
   const sesion = await sesionExigida();
-  const listado = await armado().tablero.listados.pagos(await searchParams);
+  const parametros = await searchParams;
+  const listado = await armado().tablero.listados.pagos(parametros);
+  const { hoy } = periodoDePantalla(parametros, "este-mes");
   const { email, rol } = sesion.usuario;
-  const { mes, moneda, filas } = listado;
+  const { mes, periodo, moneda, filas } = listado;
   const clave = (fila: (typeof filas)[number]) =>
     `${fila.egresoId}-${fila.fecha}-${fila.importe}`;
   return (
     <Marco email={email} rol={rol} rutaActual={RUTA}>
       <main className="flex flex-col gap-5">
-        <EncabezadoDePlata activa="pagado" />
+        <EncabezadoDePlata activa="pagado" periodo={periodo} />
         <p className="m-0 text-texto-2">
-          Pagado en <strong className="text-texto">{mes.nombre}</strong> en{" "}
-          {moneda}. <Enlace href={`/?mes=${mes.mes}`}>Volver al inicio</Enlace>
+          Pagado en {moneda}.{" "}
+          <Enlace href={`/?mes=${mes.mes}`}>Volver al inicio</Enlace>
         </p>
+        <FiltroDePeriodo hoy={hoy} periodo={periodo} />
         {filas.length === 0 ? (
-          <Vacio titulo="No hay pagos en este mes." />
+          <Vacio titulo="No hay pagos en este período." />
         ) : (
           <>
             <div className="hidden md:block [&_td]:text-[13px] [&_th]:text-[12px] [&_th:nth-child(3)]:text-right">
               <Tabla
-                titulo="Pagos del mes"
+                titulo="Pagos del período"
                 cabeceras={["Egreso", "Fecha", "Importe"]}
               >
                 {filas.map((fila) => (

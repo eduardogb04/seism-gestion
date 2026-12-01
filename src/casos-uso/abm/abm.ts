@@ -39,7 +39,17 @@ import {
 import { catalogo } from "../../dominio/compartido/errores/catalogo.ts";
 import { nuevoError } from "../../dominio/compartido/errores/error-sistema.ts";
 import { identificadorDesde } from "../../dominio/compartido/identificador.ts";
-import type { FechaHora, Reloj } from "../../dominio/compartido/reloj.ts";
+import {
+  leerPeriodo,
+  type Periodo,
+  periodoDePreset,
+  rangoDelPeriodo,
+} from "../../dominio/compartido/periodo.ts";
+import {
+  type FechaHora,
+  formatearISO,
+  type Reloj,
+} from "../../dominio/compartido/reloj.ts";
 import type { GeneradorId } from "../../puertos/generador-id.ts";
 import type {
   DatosAbm,
@@ -152,6 +162,10 @@ export type Listado<E extends EntidadAbm> = {
   readonly orden: ColumnaDeOrdenAbm<E>;
   readonly direccion: "asc" | "desc";
   readonly filtros: readonly FiltroListado[];
+  /** El período mirado, si la definición filtra por una fecha (por defecto, este mes). */
+  readonly periodo: Periodo | null;
+  /** El mes de hoy, `AAAA-MM`. */
+  readonly hoy: string;
 };
 
 export type CasosUsoAbm = {
@@ -566,7 +580,7 @@ export async function opcionesDe<E extends EntidadAbm>(
     filtros: [],
     marcadas:
       soloSi !== undefined && esCasilla(destino, soloSi) ? [soloSi] : [],
-    mes: null,
+    periodo: null,
     orden:
       destino.orden.find((columna) => columna === mostrar) ?? destino.orden[0],
     direccion: "asc",
@@ -581,16 +595,17 @@ export async function opcionesDe<E extends EntidadAbm>(
 
 export const esquemaMes = z.string().regex(/^\d{4}-(?:0[1-9]|1[0-2])$/);
 
-/** Lo elegido en cada filtro de la URL, por columna; lo que no sirve se descarta. */
+/** Lo elegido en cada filtro de la URL, por columna; lo que no sirve se descarta. El de fecha es el período, aparte. */
 function filtrosElegidos<E extends EntidadAbm>(
   definicion: DefinicionAbm<E>,
   parametros: ParametrosListado,
 ): Readonly<Record<string, string>> {
   return Object.fromEntries(
     (definicion.filtros ?? []).flatMap((columna) => {
-      const esquema =
-        definicion.campos[columna].tipo === "fecha" ? esquemaMes : esquemaId;
-      const leido = esquema.safeParse(parametros[columna]);
+      if (definicion.campos[columna].tipo === "fecha") {
+        return [];
+      }
+      const leido = esquemaId.safeParse(parametros[columna]);
       return leido.success ? [[columna, leido.data]] : [];
     }),
   );
@@ -628,20 +643,15 @@ async function filtrosDe<E extends EntidadAbm>(
   const filtros: FiltroListado[] = [];
   for (const columna of definicion.filtros ?? []) {
     const campo = definicion.campos[columna];
-    const opciones =
-      campo.tipo === "relacion"
-        ? await conDefinicion(campo.entidad, (destino) =>
-            opcionesDe(repos, destino, campo.mostrar),
-          )
-        : (await repos.abm(definicion.entidad).mesesCon(columna)).map(
-            (mes) => ({
-              valor: mes,
-              texto: `${mes.slice(5)}/${mes.slice(0, 4)}`,
-            }),
-          );
+    if (campo.tipo !== "relacion") {
+      continue;
+    }
+    const opciones = await conDefinicion(campo.entidad, (destino) =>
+      opcionesDe(repos, destino, campo.mostrar),
+    );
     filtros.push({
       columna,
-      etiqueta: campo.tipo === "fecha" ? "Mes" : campo.etiqueta,
+      etiqueta: campo.etiqueta,
       opciones,
       elegido: elegidos[columna] ?? "",
     });
@@ -769,8 +779,18 @@ export function crearCasosUsoAbm({
       const columnaDeMes = (definicion.filtros ?? []).find(
         (columna) => definicion.campos[columna].tipo === "fecha",
       );
-      const mes =
-        columnaDeMes === undefined ? undefined : elegidos[columnaDeMes];
+      const hoy = formatearISO(reloj.ahora()).slice(0, 7);
+      // `?fecha=AAAA-MM` (los enlaces viejos del inicio) vale como un solo mes.
+      const periodo =
+        columnaDeMes === undefined
+          ? null
+          : leerPeriodo(
+              {
+                ...parametros,
+                mes: parametros.mes ?? parametros[columnaDeMes],
+              },
+              periodoDePreset("este-mes", hoy),
+            ).periodo;
       return transaccional.ejecutar(async (repos) => {
         const { registros, total } = await repos
           .abm(definicion.entidad)
@@ -788,10 +808,10 @@ export function crearCasosUsoAbm({
                 : [];
             }),
             marcadas: [],
-            mes:
-              columnaDeMes === undefined || mes === undefined
+            periodo:
+              columnaDeMes === undefined || periodo === null
                 ? null
-                : { columna: columnaDeMes, mes },
+                : { columna: columnaDeMes, ...rangoDelPeriodo(periodo) },
             orden,
             direccion,
             saltear: (pagina - 1) * REGISTROS_POR_PAGINA,
@@ -813,6 +833,8 @@ export function crearCasosUsoAbm({
           orden,
           direccion,
           filtros: await filtrosDe(repos, definicion, elegidos),
+          periodo,
+          hoy,
         };
       });
     },

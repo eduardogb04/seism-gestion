@@ -6,6 +6,7 @@
 
 import { HandCoins, PiggyBank, Wallet } from "lucide-react";
 import type { ReactNode } from "react";
+import type { Periodo } from "../../dominio/compartido/periodo.ts";
 import { armado } from "../../infraestructura/arranque/armado.ts";
 import { cn } from "../_ui/cn.ts";
 import { Enlace } from "../_ui/enlace-next.ts";
@@ -24,6 +25,8 @@ const PESTANAS: readonly {
   { id: "pagado", texto: "Pagado", href: "/egresos/pagos-hechos" },
   { id: "egresos", texto: "Egresos", href: "/egresos" },
 ];
+
+const CON_PERIODO: readonly Pestana[] = ["ingresos", "pagado", "egresos"];
 
 type Linea = { readonly valor: string; readonly vencido: string };
 
@@ -83,8 +86,11 @@ function MetricaDePlata({
 export async function EncabezadoDePlata({
   activa,
   accion,
+  periodo,
 }: {
   readonly activa: Pestana;
+  /** El período que se mira: lo llevan las pestañas que lo usan (Ingresos, Pagado, Egresos). */
+  readonly periodo?: Periodo | null;
   /** El botón principal de la pantalla, a la derecha del título. */
   readonly accion?: ReactNode;
 }) {
@@ -166,7 +172,11 @@ export async function EncabezadoDePlata({
             return (
               <li key={id} className="shrink-0">
                 <Enlace
-                  href={href}
+                  href={
+                    periodo && CON_PERIODO.includes(id)
+                      ? `${href}?desde=${periodo.desde}&hasta=${periodo.hasta}`
+                      : href
+                  }
                   aria-current={esLaActiva ? "page" : undefined}
                   className={cn(
                     "-mb-px inline-flex h-10 items-center gap-2 border-b-2 px-3 text-sm font-medium whitespace-nowrap no-underline hover:text-texto",

@@ -30,6 +30,7 @@ import {
 import { clasesDeBoton } from "../_ui/boton.tsx";
 import { cn } from "../_ui/cn.ts";
 import { Enlace } from "../_ui/enlace-next.ts";
+import { FiltroDePeriodo } from "../_ui/filtro-de-periodo.tsx";
 import { IconoDeDocumento } from "../_ui/icono-de-documento.tsx";
 import {
   BuscadorDeListado,
@@ -240,6 +241,7 @@ export default async function Egresos({ searchParams }: PropsListado) {
       <main className="flex flex-col gap-5">
         <EncabezadoDePlata
           activa="egresos"
+          periodo={listado.periodo}
           accion={
             <div className="flex flex-wrap items-center gap-2">
               <Enlace
@@ -262,10 +264,14 @@ export default async function Egresos({ searchParams }: PropsListado) {
             </div>
           }
         />
+        {listado.periodo ? (
+          <FiltroDePeriodo hoy={listado.hoy} periodo={listado.periodo} />
+        ) : null}
         <BuscadorDeListado
           ruta={ruta}
           buscar={listado.buscar}
           filtros={listado.filtros}
+          periodo={listado.periodo}
           orden={orden}
           direccion={direccion}
         />

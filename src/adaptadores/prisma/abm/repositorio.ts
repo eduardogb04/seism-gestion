@@ -228,12 +228,11 @@ function foto<D>(registro: RegistroDe<D>): Readonly<Record<string, unknown>> {
     : { ...registro.valor, eliminadoEn: formatearISO(registro.eliminadoEn) };
 }
 
-/** Desde el primer día del mes (`aaaa-mm`) hasta el primero del siguiente, sin incluirlo. */
-function rangoDelMes(mes: string): { gte: Date; lt: Date } {
-  const [anio = 0, numero = 1] = mes.split("-").map(Number);
+/** Desde `desde` hasta `hasta` (`aaaa-mm-dd`), sin incluir el último día. */
+function rangoDeDias(desde: string, hasta: string): { gte: Date; lt: Date } {
   return {
-    gte: new Date(Date.UTC(anio, numero - 1, 1)),
-    lt: new Date(Date.UTC(anio, numero, 1)),
+    gte: new Date(`${desde}T00:00:00.000Z`),
+    lt: new Date(`${hasta}T00:00:00.000Z`),
   };
 }
 
@@ -352,13 +351,14 @@ export function crearRepositorioConConversion<F extends FilaAuditable, D>(
       buscaEn,
       filtros,
       marcadas,
-      mes,
+      periodo,
       orden,
       direccion,
       saltear,
       cantidad,
     }) {
-      const dia = mes === null ? undefined : conversion.dia(mes.columna);
+      const dia =
+        periodo === null ? undefined : conversion.dia(periodo.columna);
       const where: Donde<F> = {
         eliminadoEn: null,
         ...(buscaEn.length === 0
@@ -386,9 +386,9 @@ export function crearRepositorioConConversion<F extends FilaAuditable, D>(
           ...marcadas.map((columna) =>
             enColumna(conversion.marcada(columna), MARCADA),
           ),
-          ...(mes === null || dia === undefined
+          ...(periodo === null || dia === undefined
             ? []
-            : [enColumna(dia, rangoDelMes(mes.mes))]),
+            : [enColumna(dia, rangoDeDias(periodo.desde, periodo.hasta))]),
         ],
       };
       const filas = await tabla.findMany({
@@ -402,26 +402,6 @@ export function crearRepositorioConConversion<F extends FilaAuditable, D>(
         registros: filas.map(aRegistro),
         total: await tabla.count({ where }),
       };
-    },
-
-    async mesesCon(columna) {
-      const dia = conversion.dia(columna);
-      if (dia === undefined) {
-        return [];
-      }
-      const filas = await tabla.findMany({
-        where: { eliminadoEn: null },
-        distinct: [dia],
-        orderBy: [enColumna(dia, "desc")],
-      });
-      const meses = new Set<string>();
-      for (const { valor } of filas.map(aRegistro)) {
-        const texto = valor[columna];
-        if (typeof texto === "string") {
-          meses.add(texto.slice(0, 7));
-        }
-      }
-      return [...meses];
     },
 
     async buscarPorIds(ids) {

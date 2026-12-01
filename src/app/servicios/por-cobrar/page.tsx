@@ -8,6 +8,7 @@
 import { ROLES_QUE_ESCRIBEN_SERVICIOS } from "../../../casos-uso/servicios/servicios.ts";
 import { armado } from "../../../infraestructura/arranque/armado.ts";
 import { EncabezadoDePlata } from "../../_plata/encabezado-de-plata.tsx";
+import { FiltrosDePendientes } from "../../_plata/filtros-de-pendientes.tsx";
 import { Totales } from "../../_plata/piezas.tsx";
 import { type FilaPorVencer, PorVencer } from "../../_plata/por-vencer.tsx";
 import { clasesDeBoton } from "../../_ui/boton.tsx";
@@ -23,13 +24,20 @@ type Props = {
 
 const RUTA = "/servicios/por-cobrar";
 
-/** El listado con su orden y, si se pide, la ventana de cobro abierta. */
+/** El listado con su orden, sus filtros y, si se pide, la ventana de cobro abierta. */
 function enlace(
   orden: string,
   direccion: "asc" | "desc",
+  filtros: { readonly clienteId: string; readonly soloVencidos: boolean },
   cobrar?: string,
 ): string {
   const consulta = new URLSearchParams({ orden, direccion });
+  if (filtros.clienteId !== "") {
+    consulta.set("cliente", filtros.clienteId);
+  }
+  if (filtros.soloVencidos) {
+    consulta.set("vencidos", "1");
+  }
   if (cobrar !== undefined) {
     consulta.set("cobrar", cobrar);
   }
@@ -39,15 +47,16 @@ function enlace(
 export default async function PorCobrar({ searchParams }: Props) {
   const sesion = await sesionExigida();
   const parametros = await searchParams;
-  const { filas, saldos, orden, direccion } =
+  const { filas, saldos, orden, direccion, clientes, clienteId, soloVencidos } =
     await armado().cobros.porCobrar(parametros);
+  const filtros = { clienteId, soloVencidos };
   const { email, rol } = sesion.usuario;
   const puedeEscribir = ROLES_QUE_ESCRIBEN_SERVICIOS.includes(rol);
   const aCobrar =
     typeof parametros.cobrar === "string" ? parametros.cobrar : null;
   const ordenable = (texto: string, columna: string) =>
     cabeceraOrdenable(texto, columna, { orden, direccion }, (o, d) =>
-      enlace(o, d),
+      enlace(o, d, filtros),
     );
   const vista: FilaPorVencer[] = filas.map((fila) => ({
     id: fila.facturaId,
@@ -66,7 +75,7 @@ export default async function PorCobrar({ searchParams }: Props) {
     saldo: fila.saldo,
     accion: puedeEscribir ? (
       <Enlace
-        href={enlace(orden, direccion, fila.facturaId)}
+        href={enlace(orden, direccion, filtros, fila.facturaId)}
         scroll={false}
         className={clasesDeBoton("secundario", "h-8 px-2.5 text-[13px]")}
       >
@@ -78,6 +87,13 @@ export default async function PorCobrar({ searchParams }: Props) {
     <Marco email={email} rol={rol} rutaActual={RUTA}>
       <main className="flex flex-col gap-5">
         <EncabezadoDePlata activa="por-cobrar" />
+        <FiltrosDePendientes
+          nombre="cliente"
+          todos="Todos los clientes"
+          opciones={clientes}
+          elegido={clienteId}
+          soloVencidos={soloVencidos}
+        />
         <PorVencer
           grupos={[
             {
@@ -115,7 +131,7 @@ export default async function PorCobrar({ searchParams }: Props) {
       {puedeEscribir && aCobrar !== null ? (
         <VentanaDeCobro
           facturaId={aCobrar}
-          rutaAlCerrar={enlace(orden, direccion)}
+          rutaAlCerrar={enlace(orden, direccion, filtros)}
         />
       ) : null}
     </Marco>

@@ -125,7 +125,7 @@ export function crearRepositorioFacturasPrisma(
             select: {
               codigo: true,
               responsableId: true,
-              cliente: { select: { razonSocial: true } },
+              cliente: { select: { id: true, razonSocial: true } },
             },
           },
         },
@@ -135,6 +135,7 @@ export function crearRepositorioFacturasPrisma(
         factura: desdeFila(fila, paso),
         servicioCodigo: servicio.codigo,
         cliente: servicio.cliente.razonSocial,
+        clienteId: servicio.cliente.id,
         responsableId: servicio.responsableId,
       }));
     },

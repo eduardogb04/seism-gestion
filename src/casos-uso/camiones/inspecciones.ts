@@ -278,7 +278,7 @@ export function crearCasosUsoInspecciones({
               buscaEn: [],
               filtros: [],
               marcadas: ["activo"],
-              mes: null,
+              periodo: null,
               orden: "nombre",
               direccion: "asc",
               saltear: 0,

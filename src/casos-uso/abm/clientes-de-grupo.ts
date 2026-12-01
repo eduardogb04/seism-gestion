@@ -102,7 +102,7 @@ export function crearCasosUsoClientesDeGrupo({
           buscaEn: [],
           filtros: [],
           marcadas: [],
-          mes: null,
+          periodo: null,
           orden: "razonSocial",
           direccion: "asc",
           saltear: 0,

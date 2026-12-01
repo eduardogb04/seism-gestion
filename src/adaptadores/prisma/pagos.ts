@@ -95,6 +95,11 @@ const esquemaFilaPorPagar = z.object({
   vencimiento: z.date().nullable(),
 });
 
+const esquemaProveedorPendiente = z.object({
+  id: z.uuid(),
+  nombre: z.string(),
+});
+
 const esquemaSaldoPorMoneda = z.object({
   moneda: z.string(),
   cantidad: z.bigint(),
@@ -103,7 +108,7 @@ const esquemaSaldoPorMoneda = z.object({
 
 /** Cada egreso vigente con lo que se le pagó (los pagos anulados no cuentan), todo en la base. */
 const EGRESOS_CON_PAGADO = Prisma.sql`
-  SELECT e.id, e.fecha, e.concepto, cc.nombre AS centro_costo, cl.razon_social AS proveedor,
+  SELECT e.id, e.fecha, e.concepto, cc.nombre AS centro_costo, cl.razon_social AS proveedor, e.proveedor_id,
          e.importe_moneda AS moneda, e.importe_centavos AS total_centavos, e.vencimiento,
          COALESCE((SELECT SUM(p.importe_centavos) FROM pagos p
                     WHERE p.egreso_id = e.id AND p.eliminado_en IS NULL), 0)::bigint AS pagado_centavos
@@ -142,13 +147,28 @@ export function crearRepositorioPagosPrisma(
       incluirPagados,
       orden = "vencimiento",
       direccion = "asc",
+      proveedorId,
+      vencidosAntesDe,
       saltear,
       cantidad,
     }) {
-      const conSaldo = Prisma.sql`
+      const conSaldoSinFiltros = Prisma.sql`
         SELECT *, total_centavos - pagado_centavos AS saldo_centavos
           FROM (${EGRESOS_CON_PAGADO}) AS egresos_con_pagado
          WHERE ${incluirPagados} OR total_centavos > pagado_centavos`;
+      const conSaldo = Prisma.sql`
+        SELECT * FROM (${conSaldoSinFiltros}) AS candidatos
+         WHERE (${proveedorId ?? null}::uuid IS NULL OR proveedor_id = ${proveedorId ?? null}::uuid)
+           AND (${vencidosAntesDe ?? null}::date IS NULL
+                OR (saldo_centavos > 0 AND vencimiento < ${vencidosAntesDe ?? null}::date))`;
+      const proveedores = leer(
+        esquemaProveedorPendiente,
+        await cliente.$queryRaw`
+          SELECT DISTINCT proveedor_id AS id, proveedor AS nombre
+            FROM (${EGRESOS_CON_PAGADO}) AS egresos_con_pagado
+           WHERE total_centavos > pagado_centavos AND proveedor_id IS NOT NULL
+           ORDER BY nombre`,
+      );
       const filas = leer(
         esquemaFilaPorPagar,
         await cliente.$queryRaw`
@@ -184,6 +204,7 @@ export function crearRepositorioPagosPrisma(
         saldos: porMoneda.map(({ moneda, saldo_centavos }) =>
           importeDeColumnas(saldo_centavos, moneda),
         ),
+        proveedores,
       };
     },
   };

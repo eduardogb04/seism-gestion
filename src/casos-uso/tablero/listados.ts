@@ -13,6 +13,11 @@ import {
   type Importe,
   type Moneda,
 } from "../../dominio/compartido/importe.ts";
+import {
+  leerPeriodo,
+  type Periodo,
+  rangoDelPeriodo,
+} from "../../dominio/compartido/periodo.ts";
 import type { Reloj } from "../../dominio/compartido/reloj.ts";
 import { sumaEn } from "../../dominio/servicios/avance.ts";
 import { ivaDe, totalConIva } from "../../dominio/servicios/factura.ts";
@@ -23,16 +28,23 @@ import { diaConBarras } from "../abm/definicion.ts";
 import { ordenarPor } from "../compartido/orden.ts";
 import { facturasPorCobrar } from "../servicios/cobros.ts";
 import { tipoVisible } from "../servicios/facturas.ts";
-import { elegirMes, type MesElegido } from "./mes.ts";
+import { elegirMes, type MesElegido, mesDe } from "./mes.ts";
 import { elegirMoneda } from "./moneda.ts";
 
 type Encabezado = {
+  /** El mes de hoy o el pedido; con un período largo, el primero. */
   readonly mes: MesElegido;
+  /** El período mirado (`?desde=&hasta=`; `?mes=` es un solo mes). */
+  readonly periodo: Periodo;
+  /** Sus días, `[desde, hasta)`. */
+  readonly rango: { readonly desde: string; readonly hasta: string };
   readonly moneda: Moneda;
 };
 
 type Parametros = {
   readonly mes?: unknown;
+  readonly desde?: unknown;
+  readonly hasta?: unknown;
   readonly moneda?: unknown;
   readonly orden?: unknown;
   readonly direccion?: unknown;
@@ -131,9 +143,17 @@ export function armarListadosDelTablero({
   transaccional,
   reloj,
 }: Dependencias): ListadosDelTablero {
-  function encabezado({ mes, moneda }: Parametros): Encabezado {
+  function encabezado({ mes, desde, hasta, moneda }: Parametros): Encabezado {
+    const hoy = reloj.ahora();
+    const mesDeHoy = mesDe(hoy);
+    const { periodo } = leerPeriodo(
+      { mes, desde, hasta },
+      { desde: mesDeHoy, hasta: mesDeHoy },
+    );
     return {
-      mes: elegirMes(mes, reloj.ahora()),
+      mes: elegirMes(periodo.desde, hoy),
+      periodo,
+      rango: rangoDelPeriodo(periodo),
       moneda: elegirMoneda(moneda),
     };
   }
@@ -143,7 +163,7 @@ export function armarListadosDelTablero({
 
   return {
     facturas(parametros) {
-      const { mes, moneda } = encabezado(parametros);
+      const { mes, periodo, rango, moneda } = encabezado(parametros);
       const { orden, direccion } = parametrosDe(
         { orden: COLUMNAS_DE_FACTURAS },
         parametros,
@@ -159,7 +179,7 @@ export function armarListadosDelTablero({
           ),
         );
         const filas = ordenarPor(
-          (await repos.tablero.facturasDeLaLista(mes.rango, moneda)).filter(
+          (await repos.tablero.facturasDeLaLista(rango, moneda)).filter(
             (factura) => tipo === "" || tipoDelFiltro(factura) === tipo,
           ),
           (factura) => factura[orden],
@@ -171,6 +191,8 @@ export function armarListadosDelTablero({
         }));
         return {
           mes,
+          periodo,
+          rango,
           moneda,
           orden,
           direccion,
@@ -212,21 +234,23 @@ export function armarListadosDelTablero({
     },
 
     cobros(parametros) {
-      const { mes, moneda } = encabezado(parametros);
+      const { mes, periodo, rango, moneda } = encabezado(parametros);
       return transaccional.ejecutar(async (repos) => {
-        const filas = (
-          await repos.tablero.cobrosDeLaLista(mes.rango, moneda)
-        ).map((cobro) => ({
-          cobro,
-          total: sumaEn(
-            moneda,
-            cobro.retencion === null
-              ? [cobro.importe]
-              : [cobro.importe, cobro.retencion],
-          ),
-        }));
+        const filas = (await repos.tablero.cobrosDeLaLista(rango, moneda)).map(
+          (cobro) => ({
+            cobro,
+            total: sumaEn(
+              moneda,
+              cobro.retencion === null
+                ? [cobro.importe]
+                : [cobro.importe, cobro.retencion],
+            ),
+          }),
+        );
         return {
           mes,
+          periodo,
+          rango,
           moneda,
           filas: filas.map(({ cobro, total }) => ({
             servicioId: cobro.servicioId,
@@ -246,11 +270,13 @@ export function armarListadosDelTablero({
     },
 
     pagos(parametros) {
-      const { mes, moneda } = encabezado(parametros);
+      const { mes, periodo, rango, moneda } = encabezado(parametros);
       return transaccional.ejecutar(async (repos) => {
-        const pagos = await repos.tablero.pagosDeLaLista(mes.rango, moneda);
+        const pagos = await repos.tablero.pagosDeLaLista(rango, moneda);
         return {
           mes,
+          periodo,
+          rango,
           moneda,
           filas: pagos.map((pago) => ({
             egresoId: pago.egresoId,

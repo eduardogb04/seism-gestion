@@ -86,6 +86,7 @@ import {
   camposDeMovimiento,
   cuentaElegible,
   cuentasActivas,
+  estaVencido,
   MENSAJE_CUENTA,
   MENSAJE_IMPORTE_ILEGIBLE,
   mensajeDeSaldo,
@@ -275,6 +276,14 @@ export type CasosUsoCobros = {
     readonly direccion: "asc" | "desc";
     readonly filas: readonly FilaPorCobrar[];
     readonly saldos: readonly string[];
+    /** Los clientes con algo pendiente, para el filtro. */
+    readonly clientes: readonly {
+      readonly valor: string;
+      readonly texto: string;
+    }[];
+    /** El cliente elegido (su id) o vacío: todos. */
+    readonly clienteId: string;
+    readonly soloVencidos: boolean;
   }>;
   /**
    * `archivo`: el documento de la orden de pago del cliente, si se eligió uno.
@@ -545,12 +554,27 @@ export function crearCasosUsoCobros({
         { orden: COLUMNAS_POR_COBRAR },
         parametros,
       );
+      const elegido = z.uuid().catch("").parse(parametros.cliente);
+      const soloVencidos = parametros.vencidos === "1";
       return transaccional.ejecutar(async (repos) => {
         const hoy = reloj.ahora();
-        const pendientes = await facturasPorCobrar(repos);
+        const todas = await facturasPorCobrar(repos);
+        const clientes = [
+          ...new Map(todas.map((p) => [p.clienteId, p.cliente])),
+        ]
+          .map(([valor, texto]) => ({ valor, texto }))
+          .sort((a, b) => a.texto.localeCompare(b.texto, "es"));
+        const pendientes = todas.filter(
+          (p) =>
+            (elegido === "" || p.clienteId === elegido) &&
+            (!soloVencidos || estaVencido(hoy, p.factura.valor.vencimiento)),
+        );
         return {
           orden,
           direccion,
+          clientes,
+          clienteId: elegido,
+          soloVencidos,
           filas: ordenarPor(pendientes, CLAVE_DE_ORDEN[orden], direccion).map(
             ({ factura, servicioCodigo, cliente, saldo }) => ({
               facturaId: factura.valor.id,

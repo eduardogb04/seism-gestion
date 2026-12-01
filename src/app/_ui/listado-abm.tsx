@@ -10,6 +10,7 @@
 import { Inbox, Plus, Search, SearchX } from "lucide-react";
 import type { ReactNode } from "react";
 import type { FiltroListado } from "../../casos-uso/abm/abm.ts";
+import type { Periodo } from "../../dominio/compartido/periodo.ts";
 import { ListaDeTarjetas, Paginas, TarjetaDeFila } from "../_plata/piezas.tsx";
 import { Boton, clasesDeBoton } from "./boton.tsx";
 import { CLASES_DE_CONTROL } from "./campo-texto.tsx";
@@ -45,6 +46,8 @@ export type ListadoVisible = {
   readonly orden: string;
   readonly direccion: "asc" | "desc";
   readonly filtros: readonly FiltroListado[];
+  /** El período mirado, si el listado filtra por una fecha. */
+  readonly periodo?: Periodo | null;
 };
 
 /** La vista que está mostrando un listado: es lo que se conserva al abrir y cerrar una ventana o cambiar de página. */
@@ -54,17 +57,21 @@ export function vistaDe({
   direccion,
   pagina,
   filtros,
+  periodo,
 }: ListadoVisible): Vista {
   return {
     buscar,
     orden,
     direccion,
     pagina,
-    filtros: Object.fromEntries(
-      filtros
-        .filter(({ elegido }) => elegido !== "")
-        .map(({ columna, elegido }) => [columna, elegido]),
-    ),
+    filtros: {
+      ...Object.fromEntries(
+        filtros
+          .filter(({ elegido }) => elegido !== "")
+          .map(({ columna, elegido }) => [columna, elegido]),
+      ),
+      ...(periodo ? { desde: periodo.desde, hasta: periodo.hasta } : {}),
+    },
   };
 }
 
@@ -151,12 +158,15 @@ export function BuscadorDeListado({
   ruta,
   buscar,
   filtros,
+  periodo,
   orden,
   direccion,
 }: {
   readonly ruta: string;
   readonly buscar: string;
   readonly filtros: readonly FiltroListado[];
+  /** El período en uso, para que la búsqueda no lo pierda. */
+  readonly periodo?: Periodo | null;
   readonly orden: string;
   readonly direccion: "asc" | "desc";
 }) {
@@ -192,6 +202,12 @@ export function BuscadorDeListado({
           opciones={[{ valor: "", texto: `${etiqueta}: todos` }, ...opciones]}
         />
       ))}
+      {periodo ? (
+        <>
+          <input type="hidden" name="desde" value={periodo.desde} />
+          <input type="hidden" name="hasta" value={periodo.hasta} />
+        </>
+      ) : null}
       <input type="hidden" name="orden" value={orden} />
       <input type="hidden" name="direccion" value={direccion} />
       <Boton variante="secundario" type="submit">

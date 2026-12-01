@@ -14,6 +14,7 @@ import {
 import { ESTADOS_SERVICIO } from "../../casos-uso/compartido/para-pantallas.ts";
 import { ROLES_QUE_ESCRIBEN_SERVICIOS } from "../../casos-uso/servicios/servicios.ts";
 import { armado } from "../../infraestructura/arranque/armado.ts";
+import { periodoDePantalla } from "../../server/periodo.ts";
 import {
   esEstado,
   filtrosDe,
@@ -24,6 +25,7 @@ import {
 import { cn } from "../_ui/cn.ts";
 import { Enlace } from "../_ui/enlace-next.ts";
 import { NOMBRE_DE_ETAPA } from "../_ui/etapa.tsx";
+import { FiltroDePeriodo } from "../_ui/filtro-de-periodo.tsx";
 import { Marco } from "../_ui/marco.tsx";
 import { Ventana } from "../_ui/ventana.tsx";
 import { sesionExigida } from "../(auth)/sesion-actual.ts";
@@ -83,6 +85,9 @@ export default async function Servicios({ searchParams }: Props) {
   const puedeEscribir = ROLES_QUE_ESCRIBEN_SERVICIOS.includes(rol);
   const vista = parametros.vista === "tabla" ? "tabla" : "tablero";
   const filtros = filtrosDe(parametros);
+  const ver = filtros.ver ?? "activos";
+  const conPeriodo = ver !== "activos";
+  const { hoy, periodo } = periodoDePantalla(parametros, "este-anio");
   const etapa = esEstado(parametros.estado) ? parametros.estado : null;
   const { servicios, opciones } = await listadoDeServicios(filtros);
 
@@ -91,6 +96,7 @@ export default async function Servicios({ searchParams }: Props) {
     filtros.clienteId !== "" ||
     filtros.responsableId !== "" ||
     filtros.tipoId !== "" ||
+    conPeriodo ||
     (vista === "tabla" && etapa !== null);
   const mios = filtros.responsableId === miId;
 
@@ -173,16 +179,16 @@ export default async function Servicios({ searchParams }: Props) {
             vista={vista}
             buscar={filtros.buscar}
             listas={listas}
-            ocultos={
-              vista === "tabla"
-                ? Object.fromEntries(
-                    Object.entries({
-                      orden: parametros.orden,
-                      direccion: parametros.direccion,
-                    }).filter((par): par is [string, string] => !!par[1]),
-                  )
-                : {}
-            }
+            ocultos={Object.fromEntries(
+              Object.entries({
+                ver: conPeriodo ? ver : undefined,
+                desde: conPeriodo ? periodo.desde : undefined,
+                hasta: conPeriodo ? periodo.hasta : undefined,
+                ...(vista === "tabla"
+                  ? { orden: parametros.orden, direccion: parametros.direccion }
+                  : {}),
+              }).filter((par): par is [string, string] => !!par[1]),
+            )}
             limpiar={
               conFiltros
                 ? enlaceDelListado(
@@ -203,6 +209,11 @@ export default async function Servicios({ searchParams }: Props) {
               Míos
             </Enlace>
           </Filtros>
+        </div>
+
+        <div className="aparece flex flex-col gap-2 [--orden:2]">
+          <SelectorDeVer ver={ver} parametros={parametros} />
+          {conPeriodo ? <FiltroDePeriodo hoy={hoy} periodo={periodo} /> : null}
         </div>
 
         {vista === "tablero" ? (
@@ -243,6 +254,46 @@ export default async function Servicios({ searchParams }: Props) {
         />
       ) : null}
     </Marco>
+  );
+}
+
+const VERES = [
+  { valor: "activos", texto: "Activos" },
+  { valor: "cerrados", texto: "Cerrados" },
+  { valor: "todos", texto: "Todos" },
+] as const;
+
+/** Activos / Cerrados / Todos: los terminados se miran por período. */
+function SelectorDeVer({
+  ver,
+  parametros,
+}: {
+  readonly ver: "activos" | "cerrados" | "todos";
+  readonly parametros: ParametrosDelListado;
+}) {
+  return (
+    <nav
+      aria-label="Qué servicios ver"
+      className="flex w-fit rounded-lg border border-borde bg-superficie-2 p-0.5"
+    >
+      {VERES.map(({ valor, texto }) => (
+        <Enlace
+          key={valor}
+          href={enlaceDelListado(parametros, {
+            ver: valor === "activos" ? null : valor,
+            desde: null,
+            hasta: null,
+          })}
+          aria-current={ver === valor ? "page" : undefined}
+          className={cn(
+            "inline-flex h-8 items-center rounded-md px-3 pointer-coarse:h-10 text-[13px] font-medium text-texto-3 no-underline transition-colors duration-150 hover:text-texto",
+            "aria-[current=page]:bg-superficie aria-[current=page]:text-texto aria-[current=page]:shadow-tarjeta",
+          )}
+        >
+          {texto}
+        </Enlace>
+      ))}
+    </nav>
   );
 }
 

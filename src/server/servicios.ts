@@ -6,6 +6,8 @@
  * filtra en memoria: son decenas o cientos, no miles.
  */
 
+import { fechaHoraLocalDe } from "../adaptadores/reloj/sistema.ts";
+import { esViva } from "../app/servicios/_listado/etapas.ts";
 import { rutaDeEtapa } from "../app/servicios/[id]/rutas.ts";
 import {
   type EntradaDelCalendario,
@@ -16,11 +18,13 @@ import {
   formatearImporte,
   type Moneda,
 } from "../dominio/compartido/importe.ts";
+import { formatearISO } from "../dominio/compartido/reloj.ts";
 import {
   ESTADOS_SERVICIO,
   type EstadoServicio,
 } from "../dominio/servicios/estados.ts";
 import { armado } from "../infraestructura/arranque/armado.ts";
+import { periodoDePantalla } from "./periodo.ts";
 
 export type AvisoDeServicio = {
   readonly tipo: EntradaDelCalendario["tipo"];
@@ -73,7 +77,14 @@ export type ListadoDeServicios = {
   };
 };
 
+/** Qué servicios se ven: los que siguen su camino, los terminados (cerrados o descartados) o todos. */
+export type VerServicios = "activos" | "cerrados" | "todos";
+
 export type FiltrosDeServicios = {
+  /** Sin esto, todos y sin mirar fechas (las fichas de cliente). */
+  readonly ver?: VerServicios;
+  /** Los terminados se miran por el día en que llegaron a su etapa final: `[desde, hasta)`, `aaaa-mm-dd`. */
+  readonly rango?: { readonly desde: string; readonly hasta: string };
   readonly buscar: string;
   readonly clienteId: string;
   readonly responsableId: string;
@@ -89,7 +100,13 @@ function texto(valor: unknown): string {
 export function filtrosDe(
   parametros: Readonly<Record<string, unknown>>,
 ): FiltrosDeServicios {
+  const { rango } = periodoDePantalla(parametros, "este-anio");
   return {
+    ver:
+      parametros.ver === "cerrados" || parametros.ver === "todos"
+        ? parametros.ver
+        : "activos",
+    rango,
     buscar: texto(parametros.buscar),
     clienteId: texto(parametros.clienteId),
     responsableId: texto(parametros.responsable),
@@ -207,6 +224,26 @@ function opcionesDe(
     .sort((a, b) => a.texto.localeCompare(b.texto, "es"));
 }
 
+/** Los vivos cuentan siempre; los terminados, si pidieron verlos y su cierre cae en el período. */
+function visibleEn(
+  servicio: ServicioDelListado,
+  { ver, rango }: FiltrosDeServicios,
+  diaDeEtapa: ReadonlyMap<string, string>,
+): boolean {
+  if (esViva(servicio.etapa)) {
+    return ver !== "cerrados";
+  }
+  if (ver === "activos") {
+    return false;
+  }
+  const dia = diaDeEtapa.get(servicio.id);
+  return (
+    rango === undefined ||
+    dia === undefined ||
+    (dia >= rango.desde && dia < rango.hasta)
+  );
+}
+
 /** Todos los servicios vigentes que pasan los filtros, listos para el tablero o la tabla. */
 export async function listadoDeServicios(
   filtros: FiltrosDeServicios,
@@ -254,9 +291,17 @@ export async function listadoDeServicios(
     avisosPorServicio(),
   ]);
   const ahora = Date.now();
+  // El día en que cada uno llegó a su etapa actual: para los terminados, el del cierre.
+  const diaDeEtapa = new Map<string, string>();
   const todos: ServicioDelListado[] = filas.map((s) => {
     const ultimo = s.eventos[0];
     const etapa = esEstado(ultimo?.a) ? ultimo.a : "creado";
+    if (ultimo) {
+      diaDeEtapa.set(
+        s.id,
+        formatearISO(fechaHoraLocalDe(ultimo.en)).slice(0, 10),
+      );
+    }
     const vigente = s.ordenesCompra[0];
     const orden =
       vigente === undefined
@@ -307,7 +352,8 @@ export async function listadoDeServicios(
       (filtros.clienteId === "" || s.cliente.id === filtros.clienteId) &&
       (filtros.responsableId === "" ||
         s.responsable.id === filtros.responsableId) &&
-      (filtros.tipoId === "" || s.tipo.id === filtros.tipoId),
+      (filtros.tipoId === "" || s.tipo.id === filtros.tipoId) &&
+      (filtros.ver === undefined || visibleEn(s, filtros, diaDeEtapa)),
   );
   return {
     servicios,

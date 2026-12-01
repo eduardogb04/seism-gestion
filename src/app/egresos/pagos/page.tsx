@@ -9,6 +9,7 @@ import { Plus } from "lucide-react";
 import { EGRESOS } from "../../../casos-uso/abm/egresos.ts";
 import { armado } from "../../../infraestructura/arranque/armado.ts";
 import { EncabezadoDePlata } from "../../_plata/encabezado-de-plata.tsx";
+import { FiltrosDePendientes } from "../../_plata/filtros-de-pendientes.tsx";
 import {
   FilaDeFiltros,
   FiltroEnlace,
@@ -33,6 +34,8 @@ const RUTA = "/egresos/pagos";
 function enlace(
   vista: {
     readonly incluirPagados: boolean;
+    readonly proveedorId: string;
+    readonly soloVencidos: boolean;
     readonly orden: string;
     readonly direccion: "asc" | "desc";
     readonly pagina: number;
@@ -47,6 +50,12 @@ function enlace(
   if (vista.incluirPagados) {
     consulta.set("pagados", "si");
   }
+  if (vista.proveedorId !== "") {
+    consulta.set("proveedor", vista.proveedorId);
+  }
+  if (vista.soloVencidos) {
+    consulta.set("vencidos", "1");
+  }
   if (pagar !== undefined) {
     consulta.set("pagar", pagar);
   }
@@ -59,9 +68,21 @@ export default async function PorPagar({ searchParams }: Props) {
   const listado = await armado().pagos.porPagar(parametros);
   const { email, rol } = sesion.usuario;
   const puedeEscribir = EGRESOS.rolesQueEscriben.includes(rol);
-  const { filas, total, pagina, paginas, incluirPagados, saldos } = listado;
+  const {
+    filas,
+    total,
+    pagina,
+    paginas,
+    incluirPagados,
+    saldos,
+    proveedores,
+    proveedorId,
+    soloVencidos,
+  } = listado;
   const vista = {
     incluirPagados,
+    proveedorId,
+    soloVencidos,
     orden: listado.orden,
     direccion: listado.direccion,
     pagina,
@@ -113,6 +134,13 @@ export default async function PorPagar({ searchParams }: Props) {
               </Enlace>
             ) : undefined
           }
+        />
+        <FiltrosDePendientes
+          nombre="proveedor"
+          todos="Todos los proveedores"
+          opciones={proveedores}
+          elegido={proveedorId}
+          soloVencidos={soloVencidos}
         />
         <FilaDeFiltros>
           <FiltroEnlace

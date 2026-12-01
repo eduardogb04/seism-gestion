@@ -83,9 +83,12 @@ export default async function Servicios({ searchParams }: Props) {
   const parametros = parametrosDe(crudos);
   const { id: miId, email, rol } = sesion.usuario;
   const puedeEscribir = ROLES_QUE_ESCRIBEN_SERVICIOS.includes(rol);
-  const vista = parametros.vista === "tabla" ? "tabla" : "tablero";
   const filtros = filtrosDe(parametros);
   const ver = filtros.ver ?? "activos";
+  // Los cerrados no tienen etapas por delante: un tablero de columnas vacías
+  // no sirve, así que con «Cerrados» se ven siempre en tabla.
+  const vista =
+    parametros.vista === "tabla" || ver === "cerrados" ? "tabla" : "tablero";
   const conPeriodo = ver !== "activos";
   const { hoy, periodo } = periodoDePantalla(parametros, "este-anio");
   const etapa = esEstado(parametros.estado) ? parametros.estado : null;

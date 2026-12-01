@@ -146,10 +146,21 @@ function altaDeEgreso(centroCostoId: string, cambios: Escrito = {}) {
   return alta(EGRESOS, escritoDeEgreso(centroCostoId, cambios));
 }
 
+/** Desde F1 el listado de egresos arranca en «este mes»: los tests miran un período amplio salvo que pidan otro. */
+const PERIODO_AMPLIO = { desde: "2026-01", hasta: "2028-12" } as const;
+
+function listarEgresos(parametros: Readonly<Record<string, unknown>> = {}) {
+  const pidePeriodo = "fecha" in parametros || "desde" in parametros;
+  return casos().listar(
+    EGRESOS,
+    pidePeriodo ? parametros : { ...PERIODO_AMPLIO, ...parametros },
+  );
+}
+
 async function conceptos(
   parametros: Readonly<Record<string, unknown>> = {},
 ): Promise<readonly string[]> {
-  const { registros } = await casos().listar(EGRESOS, parametros);
+  const { registros } = await listarEgresos(parametros);
   return registros.map(({ valor }) => valor.concepto);
 }
 
@@ -326,7 +337,7 @@ describe("egresos y los tipos de campo que trajeron", () => {
         importeMoneda: "USD",
       });
 
-      const { celdas } = await casos().listar(EGRESOS, {});
+      const { celdas } = await listarEgresos({});
 
       expect(Object.values(celdas)[0]).toContain("USD 24.315,50");
     });
@@ -398,7 +409,7 @@ describe("egresos y los tipos de campo que trajeron", () => {
         vencimiento: "2026-10-15",
       });
 
-      const { celdas } = await casos().listar(EGRESOS, {});
+      const { celdas } = await listarEgresos({});
 
       expect(Object.values(celdas)[0]).toEqual([
         "03/09/2026",
@@ -515,22 +526,23 @@ describe("egresos y los tipos de campo que trajeron", () => {
       ]);
     });
 
-    test("se filtra por mes, y el mes ofrece solo los meses con egresos, el más nuevo primero", async () => {
-      const listado = await casos().listar(EGRESOS, { fecha: "2026-10" });
-
-      expect(listado.registros.map(({ valor }) => valor.concepto)).toEqual([
+    test("se filtra por período (un mes, o el ?fecha= de los enlaces viejos), y sin período es este mes", async () => {
+      const octubre = await casos().listar(EGRESOS, {
+        desde: "2026-10",
+        hasta: "2026-10",
+      });
+      expect(octubre.registros.map(({ valor }) => valor.concepto)).toEqual([
         "Combustible de octubre",
         "Papelería",
       ]);
-      expect(listado.total).toBe(2);
-      const mes = listado.filtros.find(({ columna }) => columna === "fecha");
-      expect(mes).toMatchObject({
-        etiqueta: "Mes",
-        elegido: "2026-10",
-        opciones: [
-          { valor: "2026-10", texto: "10/2026" },
-          { valor: "2026-09", texto: "09/2026" },
-        ],
+      expect(octubre.total).toBe(2);
+      expect(octubre.periodo).toEqual({ desde: "2026-10", hasta: "2026-10" });
+      expect((await casos().listar(EGRESOS, { fecha: "2026-10" })).total).toBe(
+        2,
+      );
+      expect((await casos().listar(EGRESOS, {})).periodo).toEqual({
+        desde: "2031-07",
+        hasta: "2031-07",
       });
     });
 
@@ -548,7 +560,7 @@ describe("egresos y los tipos de campo que trajeron", () => {
     });
 
     test("el centro ofrece los centros vigentes, y lo elegido queda marcado", async () => {
-      const listado = await casos().listar(EGRESOS, {
+      const listado = await listarEgresos({
         centroCostoId: oficina,
       });
 
@@ -562,11 +574,13 @@ describe("egresos y los tipos de campo que trajeron", () => {
       ]);
     });
 
-    test("un valor que no sirve en la URL se ignora: no filtra", async () => {
+    test("un valor que no sirve en la URL se ignora: el centro no filtra y el período vuelve al de siempre", async () => {
+      expect((await conceptos({ centroCostoId: "no-es-un-id" })).length).toBe(
+        3,
+      );
       expect(
-        (await conceptos({ fecha: "2026-13", centroCostoId: "no-es-un-id" }))
-          .length,
-      ).toBe(3);
+        (await casos().listar(EGRESOS, { fecha: "2026-13" })).periodo,
+      ).toEqual({ desde: "2031-07", hasta: "2031-07" });
     });
 
     test("el mes cuenta desde el primero y hasta el último día, sin correrse por zona horaria", async () => {
@@ -590,19 +604,12 @@ describe("egresos y los tipos de campo que trajeron", () => {
       ]);
     });
 
-    test("los egresos dados de baja no cuentan ni en el listado ni en los meses", async () => {
+    test("los egresos dados de baja no cuentan en el listado", async () => {
       const [septiembre] = (await casos().listar(EGRESOS, { fecha: "2026-09" }))
         .registros;
       await casos().marcarEliminado(admin, EGRESOS, septiembre?.valor.id ?? "");
 
-      const listado = await casos().listar(EGRESOS, {});
-
-      expect(listado.total).toBe(2);
-      expect(
-        listado.filtros
-          .find(({ columna }) => columna === "fecha")
-          ?.opciones.map(({ valor }) => valor),
-      ).toEqual(["2026-10"]);
+      expect((await listarEgresos({})).total).toBe(2);
     });
   });
 

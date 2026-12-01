@@ -42,6 +42,10 @@ import {
   crearCasosUsoDocumentos,
 } from "../../casos-uso/documentos/documentos.ts";
 import {
+  type CasosUsoDetalleFiscal,
+  crearCasosUsoDetalleFiscal,
+} from "../../casos-uso/egresos/detalle-fiscal.ts";
+import {
   type CasosUsoPagos,
   crearCasosUsoPagos,
 } from "../../casos-uso/egresos/pagos.ts";
@@ -144,6 +148,8 @@ export type Armado = {
   readonly clientesDeGrupo: CasosUsoClientesDeGrupo;
   /** Los pagos de egresos y *Por pagar* (F2-09). */
   readonly pagos: CasosUsoPagos;
+  /** El detalle fiscal de los egresos: tipo de comprobante y desglose (B1). */
+  readonly detalleFiscal: CasosUsoDetalleFiscal;
   readonly servicios: CasosUsoServicios;
   readonly egresosDeServicio: CasosUsoEgresosDeServicio;
   readonly cotizaciones: CasosUsoCotizaciones;
@@ -221,6 +227,11 @@ function armar(): Armado {
     }),
     clientesDeGrupo: crearCasosUsoClientesDeGrupo({ transaccional, reloj }),
     pagos: crearCasosUsoPagos({ transaccional, reloj, generadorId }),
+    detalleFiscal: crearCasosUsoDetalleFiscal({
+      transaccional,
+      reloj,
+      generadorId,
+    }),
     servicios: crearCasosUsoServicios({ transaccional, reloj, generadorId }),
     egresosDeServicio: crearCasosUsoEgresosDeServicio({ transaccional }),
     cotizaciones: crearCasosUsoCotizaciones({

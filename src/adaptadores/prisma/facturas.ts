@@ -44,6 +44,7 @@ const paso = {
     cambioFuente,
     alicuotaIva,
     periodo,
+    caeVencimiento,
     tipo: tipoGuardado,
     ...resto
   }: DatosDeFila): DatosFactura {
@@ -67,6 +68,7 @@ const paso = {
       ),
       alicuota,
       periodo: periodo === null ? null : aDia(periodo),
+      caeVencimiento: caeVencimiento === null ? null : aDia(caeVencimiento),
       tipo,
     };
   },
@@ -78,6 +80,7 @@ const paso = {
     cambio,
     alicuota,
     periodo,
+    caeVencimiento,
     ...resto
   }: DatosFactura): DatosDeFila {
     return {
@@ -89,6 +92,7 @@ const paso = {
       ...columnasDeCambio(cambio),
       alicuotaIva: alicuota,
       periodo: periodo === null ? null : deDia(periodo),
+      caeVencimiento: caeVencimiento === null ? null : deDia(caeVencimiento),
     };
   },
 };
@@ -146,6 +150,30 @@ export function crearRepositorioFacturasPrisma(
         take: 1,
       });
       return filas.length > 0;
+    },
+
+    async existeComprobante(tipo, letra, puntoVenta, numero) {
+      const encontradas = await cliente.factura.findMany({
+        where: {
+          eliminadoEn: null,
+          tipo,
+          letra,
+          puntoVenta,
+          numeroComprobante: numero,
+        },
+        select: { id: true },
+        take: 1,
+      });
+      return encontradas.length > 0;
+    },
+
+    async ultimoPuntoDeVenta() {
+      const ultima = await cliente.factura.findFirst({
+        where: { eliminadoEn: null, puntoVenta: { not: null } },
+        orderBy: [{ creadoEn: "desc" }],
+        select: { puntoVenta: true },
+      });
+      return ultima?.puntoVenta ?? null;
     },
   };
 }

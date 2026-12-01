@@ -1,7 +1,20 @@
 /** Egresos (F2-03): todo lo que sale, con o sin factura, imputado a un centro de costo. */
 
 import { z } from "zod";
+import {
+  esNumeroFiscal,
+  esPeriodoFiscal,
+  periodoFiscalDe,
+} from "../../dominio/compartido/fiscal.ts";
 import { MONEDAS } from "../../dominio/compartido/importe.ts";
+import {
+  esFacturaA,
+  TIPOS_DE_COMPROBANTE_EGRESO,
+} from "../../dominio/egresos/desglose.ts";
+import {
+  filasDelAtajo,
+  reemplazarDesglose,
+} from "../egresos/desglose-de-egreso.ts";
 import { rechazosPorPagos } from "../egresos/edicion-con-pagos.ts";
 import { rechazosPorServicio } from "../egresos/servicio-del-egreso.ts";
 import { cambioVisible } from "./cambio.ts";
@@ -36,6 +49,29 @@ export const EGRESOS: DefinicionAbm<"Egreso"> = {
       etiqueta: "Número de comprobante",
       opcional: true,
     },
+    tipoComprobante: {
+      tipo: "opcion",
+      etiqueta: "Tipo de comprobante",
+      opciones: TIPOS_DE_COMPROBANTE_EGRESO,
+      opcional: true,
+    },
+    puntoVenta: {
+      tipo: "numero",
+      etiqueta: "Punto de venta",
+      decimales: 0,
+      opcional: true,
+    },
+    numeroComprobanteFiscal: {
+      tipo: "numero",
+      etiqueta: "Número fiscal",
+      decimales: 0,
+      opcional: true,
+    },
+    periodoFiscal: {
+      tipo: "texto",
+      etiqueta: "Período fiscal (aaaa-mm, por defecto el mes de la fecha)",
+      opcional: true,
+    },
     importe: { tipo: "importe", etiqueta: "Importe" },
     cambio: {
       tipo: "tipoDeCambio",
@@ -46,22 +82,61 @@ export const EGRESOS: DefinicionAbm<"Egreso"> = {
     observaciones: { tipo: "textoLargo", etiqueta: "Observaciones" },
     comprobanteId: { tipo: "archivo", etiqueta: "Comprobante" },
   },
-  validacion: z.object({
-    fecha: z.string(),
-    concepto: obligatorio("el concepto", 200),
-    centroCostoId: z.string("Elegí un centro de costo."),
-    servicioId: z.string().nullable(),
-    proveedorId: z.string().nullable(),
-    numeroComprobante: opcional(40),
-    importe: z.object({
-      centavos: z.bigint().positive("El importe tiene que ser mayor que cero."),
-      moneda: z.enum(MONEDAS),
-    }),
-    cambio: cambioDeDocumento,
-    vencimiento: z.string().nullable(),
-    observaciones: opcional(1000),
-    comprobanteId: z.string().nullable(),
-  }),
+  validacion: z
+    .object({
+      fecha: z.string(),
+      concepto: obligatorio("el concepto", 200),
+      centroCostoId: z.string("Elegí un centro de costo."),
+      servicioId: z.string().nullable(),
+      proveedorId: z.string().nullable(),
+      numeroComprobante: opcional(40),
+      importe: z.object({
+        centavos: z
+          .bigint()
+          .positive("El importe tiene que ser mayor que cero."),
+        moneda: z.enum(MONEDAS),
+      }),
+      cambio: cambioDeDocumento,
+      vencimiento: z.string().nullable(),
+      observaciones: opcional(1000),
+      comprobanteId: z.string().nullable(),
+      tipoComprobante: z.string().nullable(),
+      puntoVenta: z
+        .number()
+        .nullable()
+        .refine((n) => n === null || esNumeroFiscal(n, 5), "Hasta 5 dígitos."),
+      numeroComprobanteFiscal: z
+        .number()
+        .nullable()
+        .refine((n) => n === null || esNumeroFiscal(n, 8), "Hasta 8 dígitos."),
+      periodoFiscal: z
+        .string()
+        .trim()
+        .nullable()
+        .refine(
+          (p) => p === null || esPeriodoFiscal(p),
+          "Escribí el mes como aaaa-mm (2026-12).",
+        ),
+    })
+    // Sin período fiscal escrito, el mes de la fecha.
+    .transform((datos) => ({
+      ...datos,
+      periodoFiscal: datos.periodoFiscal ?? periodoFiscalDe(datos.fecha),
+    })),
+  soloEnEdicion: ["periodoFiscal"],
+  // Una factura A se carga con el IVA al 21 %: se corrige después en el detalle del egreso.
+  despuesDeCrear: async ({ repos, actor, registro, reloj, generadorId }) => {
+    if (esFacturaA(registro.valor.tipoComprobante)) {
+      await reemplazarDesglose(
+        repos,
+        actor,
+        reloj,
+        generadorId,
+        registro.valor.id,
+        filasDelAtajo("factura_a_21", registro.valor.importe),
+      );
+    }
+  },
   unicos: [],
   busqueda: ["concepto", "numeroComprobante"],
   orden: ["fecha", "importe", "concepto"],

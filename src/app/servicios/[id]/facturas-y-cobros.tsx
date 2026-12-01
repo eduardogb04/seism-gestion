@@ -98,8 +98,20 @@ function Cobro({
           {cobro.retencion === "" ? null : (
             <span className="cifras text-[12px] whitespace-nowrap text-texto-3">
               retención {cobro.retencion}
+              {cobro.retencionSinDetalle ? " (sin detalle)" : ""}
             </span>
           )}
+          {cobro.retenciones.map((retencion) => (
+            <span
+              key={`${retencion.tipo}-${retencion.certificado}-${retencion.importe}`}
+              className="cifras text-[12px] whitespace-nowrap text-texto-3"
+            >
+              {retencion.tipo} {retencion.importe}
+              {retencion.certificado === ""
+                ? ""
+                : ` · cert. ${retencion.certificado}`}
+            </span>
+          ))}
         </span>
         <IconoDeDocumento id={cobro.ordenPagoDocumento?.id} />
         {rutaParaAnular === null ? null : (

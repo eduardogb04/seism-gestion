@@ -9,17 +9,10 @@ import {
   formatearCuit,
   normalizarCuit,
 } from "../../dominio/compartido/cuit.ts";
+import { CONDICIONES_IVA } from "../../dominio/compartido/fiscal.ts";
 import type { DefinicionAbm } from "./definicion.ts";
 import { PROVINCIAS } from "./provincias.ts";
 import { obligatorio, opcional } from "./validaciones.ts";
-
-const CONDICIONES_IVA = [
-  { valor: "responsable_inscripto", etiqueta: "Responsable Inscripto" },
-  { valor: "monotributo", etiqueta: "Monotributo" },
-  { valor: "exento", etiqueta: "Exento" },
-  { valor: "consumidor_final", etiqueta: "Consumidor Final" },
-  { valor: "no_alcanzado", etiqueta: "No alcanzado" },
-];
 
 const email = z.string().trim().pipe(z.email("Escribí un email válido."));
 

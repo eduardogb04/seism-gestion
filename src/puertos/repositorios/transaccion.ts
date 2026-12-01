@@ -19,6 +19,7 @@ import type {
 import type { RepositorioCobros } from "./cobros.ts";
 import type { RepositorioCotizaciones } from "./cotizaciones.ts";
 import type { RepositorioCuotas } from "./cuotas.ts";
+import type { RepositorioDesgloseDeEgresos } from "./desglose-de-egresos.ts";
 import type { RepositorioDocumentos } from "./documentos.ts";
 import type { RepositorioDocumentosDeAlcance } from "./documentos-de-alcance.ts";
 import type { RepositorioFacturas } from "./facturas.ts";
@@ -26,6 +27,7 @@ import type { RepositorioOrdenesCompra } from "./ordenes-de-compra.ts";
 import type { RepositorioPagos } from "./pagos.ts";
 import type { RepositorioHitos, RepositorioRecursos } from "./planificacion.ts";
 import type { RepositorioRecordatorios } from "./recordatorios.ts";
+import type { RepositorioRetenciones } from "./retenciones.ts";
 import type { RepositorioServicios } from "./servicios.ts";
 import type { RepositorioSesiones } from "./sesiones.ts";
 import type { RepositorioSucesos } from "./sucesos.ts";
@@ -59,6 +61,10 @@ export type RepositoriosEnTransaccion = {
   readonly facturas: RepositorioFacturas;
   /** Los cobros de las facturas (F2-07). */
   readonly cobros: RepositorioCobros;
+  /** Las retenciones de cada cobro, por tipo y con certificado (B1). */
+  readonly retenciones: RepositorioRetenciones;
+  /** El desglose fiscal de los egresos (B1). */
+  readonly desgloseDeEgresos: RepositorioDesgloseDeEgresos;
   /** El registro de sucesos de un servicio (F3-01). */
   readonly sucesos: RepositorioSucesos;
   /** La cuota mensual y sus ajustes (F3-03). */

@@ -56,6 +56,8 @@ type EntidadesAbm = {
     readonly telefono: string | null;
     /** «También es cliente»: el cliente con el que comparte ficha. */
     readonly clienteId: string | null;
+    /** La misma lista que la de los clientes (B1). */
+    readonly condicionIva: string | null;
     readonly observaciones: string | null;
   };
   readonly Sitio: {
@@ -120,6 +122,12 @@ type EntidadesAbm = {
     /** El documento del comprobante adjunto (F2-08). */
     readonly comprobanteId: string | null;
     readonly observaciones: string | null;
+    /** Detalle fiscal (B1): un tipo de `src/dominio/egresos/desglose.ts`; nulo en los ya cargados. */
+    readonly tipoComprobante: string | null;
+    readonly puntoVenta: number | null;
+    readonly numeroComprobanteFiscal: number | null;
+    /** El mes al que se imputa el crédito fiscal, `aaaa-mm`. */
+    readonly periodoFiscal: string | null;
   };
   readonly GastoRecurrente: {
     readonly concepto: string;

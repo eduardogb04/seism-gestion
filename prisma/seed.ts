@@ -930,6 +930,7 @@ async function sembrarEgresos(
               email: null,
               telefono: null,
               clienteId: cliente.id,
+              condicionIva: null,
               observaciones: null,
               id: identificadorDesde<string>(
                 crearGeneradorIdCrypto().generar(),
@@ -1007,6 +1008,10 @@ async function sembrarEgresos(
             servicioId: servicio?.id ?? null,
             comprobanteId,
             observaciones: null,
+            tipoComprobante: null,
+            puntoVenta: null,
+            numeroComprobanteFiscal: null,
+            periodoFiscal: null,
             id: identificadorDesde<string>(crearGeneradorIdCrypto().generar()),
           },
           actor,

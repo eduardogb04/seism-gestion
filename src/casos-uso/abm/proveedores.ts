@@ -9,6 +9,7 @@ import {
   formatearCuit,
   normalizarCuit,
 } from "../../dominio/compartido/cuit.ts";
+import { CONDICIONES_IVA } from "../../dominio/compartido/fiscal.ts";
 import type { DefinicionAbm } from "./definicion.ts";
 import { obligatorio, opcional } from "./validaciones.ts";
 
@@ -25,6 +26,12 @@ export const PROVEEDORES: DefinicionAbm<"Proveedor"> = {
     contacto: { tipo: "texto", etiqueta: "Contacto", opcional: true },
     email: { tipo: "texto", etiqueta: "Email", opcional: true },
     telefono: { tipo: "texto", etiqueta: "Teléfono", opcional: true },
+    condicionIva: {
+      tipo: "opcion",
+      etiqueta: "Condición frente al IVA",
+      opciones: CONDICIONES_IVA,
+      opcional: true,
+    },
     clienteId: {
       tipo: "relacion",
       etiqueta: "También es cliente",
@@ -63,6 +70,7 @@ export const PROVEEDORES: DefinicionAbm<"Proveedor"> = {
       .pipe(z.email("Escribí un email válido."))
       .nullable(),
     telefono: opcional(40),
+    condicionIva: z.string().nullable(),
     clienteId: z.string().nullable(),
     observaciones: opcional(1000),
   }),

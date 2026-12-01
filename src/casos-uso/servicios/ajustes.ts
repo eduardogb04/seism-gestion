@@ -35,6 +35,7 @@ import {
   importeConSigno,
   type TipoDeComprobante,
 } from "../../dominio/servicios/comprobante.ts";
+import { letraSugerida } from "../../dominio/servicios/comprobante-fiscal.ts";
 import {
   ALICUOTA_POR_DEFECTO,
   type AlicuotaIva,
@@ -80,7 +81,17 @@ import {
 } from "./cuentas-de-ajustes.ts";
 import {
   alicuotaElegida,
+  CAMPO_NUMERO_LEGADO,
+  CAMPOS_DE_COMPROBANTE,
+  CAMPOS_DEL_CAE,
+  condicionDelCliente,
+  conNumeroArmado,
+  conSinDatosFiscales,
+  esEscritoLegado,
   exigirSinCobrosNiCreditos,
+  FORMA_FISCAL,
+  FORMA_LEGADA,
+  NOMBRES_FISCALES,
   numeroInterno,
   tipoVisible,
   VALIDACION_INTERNA,
@@ -164,16 +175,25 @@ function camposDe(
   ajuste: Ajuste,
   asociables: CampoAbm,
   interno = false,
+  legado = false,
 ): CamposAbm {
-  return camposCompletos(ajuste, asociables).filter(
-    ([nombre]) => !(interno && (nombre === "numero" || nombre === "alicuota")),
+  return camposCompletos(ajuste, asociables, legado).filter(
+    ([nombre]) =>
+      !(
+        interno &&
+        (nombre === "alicuota" || NOMBRES_FISCALES.includes(nombre))
+      ),
   );
 }
 
-function camposCompletos(ajuste: Ajuste, asociables: CampoAbm): CamposAbm {
+function camposCompletos(
+  ajuste: Ajuste,
+  asociables: CampoAbm,
+  legado: boolean,
+): CamposAbm {
   return [
     ...(ajuste === "adicional" ? [] : [[CAMPO_ASOCIADO, asociables] as const]),
-    ["numero", { tipo: "texto", etiqueta: "Número" }],
+    ...(legado ? CAMPO_NUMERO_LEGADO : CAMPOS_DE_COMPROBANTE),
     ["fecha", { tipo: "fecha", etiqueta: "Fecha" }],
     ...(ajuste === "nota_credito"
       ? []
@@ -189,19 +209,30 @@ function camposCompletos(ajuste: Ajuste, asociables: CampoAbm): CamposAbm {
             { tipo: "opcion", etiqueta: "IVA", opciones: OPCIONES_DE_ALICUOTA },
           ] as const,
         ]),
+    ...CAMPOS_DEL_CAE,
   ];
 }
 
-const BASE = {
-  numero: obligatorio("el número", 40),
+const BASE_COMUN = {
   fecha: z.string(),
   importe: importeMayorQueCero,
   cambio: cambioDeDocumento,
 };
 
+const BASE = { ...FORMA_FISCAL, ...BASE_COMUN };
+
 type DatosDeAjuste = Pick<
   DatosFactura,
-  "numero" | "fecha" | "vencimiento" | "importe" | "cambio"
+  | "numero"
+  | "fecha"
+  | "vencimiento"
+  | "importe"
+  | "cambio"
+  | "letra"
+  | "puntoVenta"
+  | "numeroComprobante"
+  | "cae"
+  | "caeVencimiento"
 > & {
   /** `null` en la nota de crédito: lleva la de su comprobante. */
   readonly alicuota: AlicuotaIva | null;
@@ -209,13 +240,33 @@ type DatosDeAjuste = Pick<
 
 const VALIDACION_CON_VENCIMIENTO: z.ZodType<DatosDeAjuste> = z
   .object({ ...BASE, vencimiento: z.string(), alicuota: alicuotaElegida })
-  .superRefine(vencimientoNoAnterior);
+  .superRefine(vencimientoNoAnterior)
+  .transform(conNumeroArmado);
 
 // La nota de crédito no vence: no se cobra.
 const VALIDACION_DE_CREDITO: z.ZodType<DatosDeAjuste> = z
   .object(BASE)
   .transform((datos) => ({
-    ...datos,
+    ...conNumeroArmado(datos),
+    vencimiento: datos.fecha,
+    alicuota: null,
+  }));
+
+const BASE_LEGADA = { ...FORMA_LEGADA, ...BASE_COMUN };
+
+const VALIDACION_LEGADA_CON_VENCIMIENTO: z.ZodType<DatosDeAjuste> = z
+  .object({
+    ...BASE_LEGADA,
+    vencimiento: z.string(),
+    alicuota: alicuotaElegida,
+  })
+  .superRefine(vencimientoNoAnterior)
+  .transform(conSinDatosFiscales);
+
+const VALIDACION_LEGADA_DE_CREDITO: z.ZodType<DatosDeAjuste> = z
+  .object(BASE_LEGADA)
+  .transform((datos) => ({
+    ...conSinDatosFiscales(datos),
     vencimiento: datos.fecha,
     alicuota: null,
   }));
@@ -300,8 +351,15 @@ export function crearCasosUsoAjustes({
 
     formulario(servicioId, ajuste, desdeAjusteId) {
       return transaccional.ejecutar(async (repos) => {
-        const interno = !(await servicioVigente(repos, servicioId)).valor
-          .llevaFactura;
+        const servicioDelAjuste = (await servicioVigente(repos, servicioId))
+          .valor;
+        const interno = !servicioDelAjuste.llevaFactura;
+        const ultimoPuntoDeVenta = interno
+          ? null
+          : await repos.facturas.ultimoPuntoDeVenta();
+        const condicion = interno
+          ? null
+          : await condicionDelCliente(repos, servicioDelAjuste.clienteId);
         const asociables = await asociablesDe(repos, servicioId);
         const [primero] = asociables;
         // Desde un ajuste aprobado, el importe viene de él (recargo) o es el exceso a acreditar (descuento).
@@ -317,6 +375,14 @@ export function crearCasosUsoAjustes({
           escrito: {
             fecha: formatearISO(reloj.ahora()).slice(0, 10),
             alicuota: String(ALICUOTA_POR_DEFECTO),
+            ...(interno
+              ? {}
+              : {
+                  letra: letraSugerida(condicion),
+                  ...(ultimoPuntoDeVenta === null
+                    ? {}
+                    : { puntoVenta: String(ultimoPuntoDeVenta) }),
+                }),
             ...(deAjuste === null
               ? {
                   [nombreDeMoneda("importe")]:
@@ -333,11 +399,8 @@ export function crearCasosUsoAjustes({
 
     crear(actor, servicioId, ajuste, escrito, archivo, desdeAjusteId) {
       return transaccional.ejecutar(async (repos) => {
-        const { llevaFactura } = await exigirParaEscribir(
-          actor,
-          repos,
-          servicioId,
-        );
+        const { llevaFactura, clienteId: clienteDelServicio } =
+          await exigirParaEscribir(actor, repos, servicioId);
         const interno = !llevaFactura;
         // Sin factura no hay notas de crédito ni de débito (R8).
         if (interno && ajuste !== "adicional") {
@@ -354,10 +417,12 @@ export function crearCasosUsoAjustes({
           });
         }
         const asociables = await asociablesDe(repos, servicioId);
+        const legado = !interno && esEscritoLegado(escrito);
         const campos = camposDe(
           ajuste,
           campoAsociado(ajuste, asociables),
           interno,
+          legado,
         );
         const tipo = interno ? "interno" : TIPO_DE_AJUSTE[ajuste];
         const escritoAsociado = (escrito[CAMPO_ASOCIADO] ?? "").trim();
@@ -374,8 +439,12 @@ export function crearCasosUsoAjustes({
           interno
             ? VALIDACION_INTERNA
             : ajuste === "nota_credito"
-              ? VALIDACION_DE_CREDITO
-              : VALIDACION_CON_VENCIMIENTO,
+              ? legado
+                ? VALIDACION_LEGADA_DE_CREDITO
+                : VALIDACION_DE_CREDITO
+              : legado
+                ? VALIDACION_LEGADA_CON_VENCIMIENTO
+                : VALIDACION_CON_VENCIMIENTO,
           escrito,
         );
         const adjunto = validarAdjuntoOpcional(archivo);
@@ -414,9 +483,19 @@ export function crearCasosUsoAjustes({
         if (
           validado.ok &&
           !interno &&
-          (await repos.facturas.existeNumero(validado.datos.numero, tipo))
+          ((await repos.facturas.existeNumero(validado.datos.numero, tipo)) ||
+            (validado.datos.letra !== null &&
+              validado.datos.puntoVenta !== null &&
+              validado.datos.numeroComprobante !== null &&
+              (await repos.facturas.existeComprobante(
+                tipo,
+                validado.datos.letra,
+                validado.datos.puntoVenta,
+                validado.datos.numeroComprobante,
+              ))))
         ) {
-          errores.numero = `Ya hay una ${tipoVisible({ tipo, adicional: false }).toLowerCase()} vigente con ese número.`;
+          errores[legado ? "numero" : "numeroComprobante"] =
+            `Ya hay una ${tipoVisible({ tipo, adicional: false }).toLowerCase()} vigente con ese número.`;
         }
         if (!validado.ok || !adjunto.ok || Object.keys(errores).length > 0) {
           return { ok: false, errores };
@@ -455,6 +534,14 @@ export function crearCasosUsoAjustes({
               adicional: ajuste === "adicional",
               comprobanteAsociadoId: asociadoId,
               motivoAnulacion: null,
+              letra: datos.letra,
+              puntoVenta: datos.puntoVenta,
+              numeroComprobante: datos.numeroComprobante,
+              cae: datos.cae,
+              caeVencimiento: datos.caeVencimiento,
+              condicionIvaCliente: interno
+                ? null
+                : await condicionDelCliente(repos, clienteDelServicio),
             },
             actor,
             reloj,

@@ -82,6 +82,8 @@ export async function generarPendientes(): Promise<number> {
               observaciones,
               gastoRecurrenteId: gasto.id,
               periodo,
+              // Sin crédito fiscal ni desglose (B1).
+              tipoComprobante: "recibo",
               creadoEn: ahora,
               creadoPor: ACTOR,
               actualizadoEn: ahora,

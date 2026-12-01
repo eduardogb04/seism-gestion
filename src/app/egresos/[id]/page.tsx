@@ -27,6 +27,7 @@ import { Ventana } from "../../_ui/ventana.tsx";
 import { VentanaDePago } from "../../_ui/ventana-de-movimiento.tsx";
 import { sesionExigida } from "../../(auth)/sesion-actual.ts";
 import { anularPagoDeEgreso } from "../acciones.ts";
+import { DetalleFiscalDelEgreso } from "./detalle-fiscal.tsx";
 
 type Props = {
   readonly params: Promise<{ id: string }>;
@@ -160,6 +161,7 @@ export default async function PagosDeUnEgreso({ params, searchParams }: Props) {
             </Enlace>
           </p>
         ) : null}
+        <DetalleFiscalDelEgreso egresoId={id} puedeEscribir={puedeEscribir} />
         <h2 className="mb-2 text-xl font-semibold">Pagos</h2>
         <Pagos
           detalle={detalle}

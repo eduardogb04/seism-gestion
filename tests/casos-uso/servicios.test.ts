@@ -133,7 +133,6 @@ function altaDeCliente(
     provincia: "cordoba",
     codigoPostal: "X5000",
     esCliente: esCliente ? "si" : "",
-    esProveedor: esCliente ? "" : "si",
   });
 }
 

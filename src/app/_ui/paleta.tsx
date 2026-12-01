@@ -1,7 +1,14 @@
 "use client";
 
 import { Command } from "cmdk";
-import { Building2, CornerDownLeft, Plus, Search, Wrench } from "lucide-react";
+import {
+  Building2,
+  CornerDownLeft,
+  Plus,
+  Search,
+  Truck,
+  Wrench,
+} from "lucide-react";
 import { useRouter } from "next/navigation.js";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { buscar, type Resultado } from "../../server/busqueda.ts";
@@ -126,7 +133,7 @@ export function Paleta({
         <Command.Input
           value={texto}
           onValueChange={setTexto}
-          placeholder="Buscar servicios, clientes o ir a una sección…"
+          placeholder="Buscar servicios, clientes, proveedores o ir a una sección…"
           className="h-13 flex-1 bg-transparent text-[15px] text-texto outline-none placeholder:text-texto-3"
         />
         {buscando ? (
@@ -150,6 +157,8 @@ export function Paleta({
               >
                 {r.tipo === "servicio" ? (
                   <Wrench aria-hidden="true" className="size-4 shrink-0" />
+                ) : r.tipo === "proveedor" ? (
+                  <Truck aria-hidden="true" className="size-4 shrink-0" />
                 ) : (
                   <Building2 aria-hidden="true" className="size-4 shrink-0" />
                 )}

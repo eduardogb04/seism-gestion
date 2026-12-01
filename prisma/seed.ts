@@ -207,7 +207,6 @@ const CLIENTE_BASE: DatosCliente = {
   provincia: "cordoba",
   codigoPostal: "X5000",
   esCliente: true,
-  esProveedor: false,
   nombreCorto: null,
   grupoId: null,
   contactoNombre: null,
@@ -248,7 +247,6 @@ const CLIENTES_DE_DEMOSTRACION: readonly {
     datos: {
       razonSocial: "Servicios Ejemplo Tres S.A.",
       cuit: "30000000031",
-      esProveedor: true,
     },
     grupo: "Grupo Centro",
   },
@@ -257,7 +255,6 @@ const CLIENTES_DE_DEMOSTRACION: readonly {
       razonSocial: "Proveedora Ejemplo Cinco S.A.",
       cuit: "30000000058",
       esCliente: false,
-      esProveedor: true,
       provincia: "mendoza",
       codigoPostal: "M5500",
     },

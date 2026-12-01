@@ -71,7 +71,6 @@ export async function sembrarServicio(
     provincia: "cordoba",
     codigoPostal: "X5000",
     esCliente: "si",
-    esProveedor: "",
   });
   const tipo = await abm.crear(actor, TIPOS_DE_SERVICIO, {
     nombre: "Auditoría de ejemplo",

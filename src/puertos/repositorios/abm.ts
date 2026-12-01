@@ -38,7 +38,6 @@ type EntidadesAbm = {
     readonly provincia: string;
     readonly codigoPostal: string;
     readonly esCliente: boolean;
-    readonly esProveedor: boolean;
     readonly nombreCorto: string | null;
     readonly grupoId: string | null;
     readonly contactoNombre: string | null;

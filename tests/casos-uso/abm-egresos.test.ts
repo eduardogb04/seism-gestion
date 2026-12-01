@@ -107,7 +107,6 @@ function altaDeCliente(): Promise<string> {
     provincia: "cordoba",
     codigoPostal: "X5000",
     esCliente: "si",
-    esProveedor: "",
   });
 }
 

@@ -236,7 +236,6 @@ model Cliente {
   provincia        String
   codigoPostal     String           @map("codigo_postal")
   esCliente        Boolean          @map("es_cliente")
-  esProveedor      Boolean          @map("es_proveedor")
   nombreCorto      String?          @map("nombre_corto")
   grupoId          String?          @map("grupo_id") @db.Uuid
   grupo            Grupo?           @relation(fields: [grupoId], references: [id], onDelete: Restrict)

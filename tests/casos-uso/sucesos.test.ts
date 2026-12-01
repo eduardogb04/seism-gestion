@@ -279,7 +279,6 @@ describe("una situación suelta del cliente", () => {
         provincia: "cordoba",
         codigoPostal: "X5000",
         esCliente: "si",
-        esProveedor: "",
       },
     );
     expect(resultado.ok).toBe(true);

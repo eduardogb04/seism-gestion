@@ -279,6 +279,8 @@ model Proveedor {
   observaciones  String?
   clienteId      String?   @map("cliente_id") @db.Uuid
   cliente        Cliente?  @relation(fields: [clienteId], references: [id], onDelete: Restrict)
+  // Condición frente al IVA (B1): la misma lista que la de los clientes; nulo en los ya cargados.
+  condicionIva   String?   @map("condicion_iva")
   creadoEn       DateTime  @map("creado_en") @db.Timestamptz(3)
   creadoPor      Json      @map("creado_por") @db.JsonB
   actualizadoEn  DateTime  @map("actualizado_en") @db.Timestamptz(3)
@@ -514,12 +516,19 @@ model Egreso {
   gastoRecurrenteId String?     @map("gasto_recurrente_id") @db.Uuid
   gastoRecurrente   GastoRecurrente? @relation(fields: [gastoRecurrenteId], references: [id], onDelete: Restrict)
   periodo           String?
+  // Detalle fiscal (B1): lo que necesitan el libro de IVA y el contador; todo nulo en los ya cargados.
+  tipoComprobante         String?  @map("tipo_comprobante")
+  puntoVenta              Int?     @map("punto_venta")
+  numeroComprobanteFiscal Int?     @map("numero_comprobante_fiscal")
+  // El mes al que se imputa el crédito fiscal, `aaaa-mm`.
+  periodoFiscal           String?  @map("periodo_fiscal")
   creadoEn          DateTime    @map("creado_en") @db.Timestamptz(3)
   creadoPor         Json        @map("creado_por") @db.JsonB
   actualizadoEn     DateTime    @map("actualizado_en") @db.Timestamptz(3)
   actualizadoPor    Json        @map("actualizado_por") @db.JsonB
   eliminadoEn       DateTime?   @map("eliminado_en") @db.Timestamptz(3)
   eliminadoPor      Json?       @map("eliminado_por") @db.JsonB
+  importes          EgresoImporte[]
   pagos             Pago[]
   liquidacionesSueldos Liquidacion[] @relation("egresoSueldos")
   liquidacionesCargas  Liquidacion[] @relation("egresoCargas")
@@ -887,6 +896,7 @@ model Documento {
   facturas               Factura[]
   egresos                Egreso[]
   cobros                 Cobro[]
+  retencionesDeCobro     CobroRetencion[]
   deServicios            ServicioDocumento[]
   ampliacionOrdenCompras AmpliacionOrdenCompra[]
   ajustesFacturacion     AjusteFacturacion[]
@@ -1068,6 +1078,15 @@ model Factura {
   ajustesFacturacion    AjusteFacturacion[]
   // Las notas y la adicional se anulan con un motivo.
   motivoAnulacion       String?      @map("motivo_anulacion")
+  // Datos fiscales (B1), nulos en lo ya cargado y en los comprobantes internos: letra (A, B o E),
+  // punto de venta, número, CAE y su vencimiento, y la condición de IVA del cliente al emitir.
+  // El índice único parcial `facturas_comprobante_unico` (solo en la migración) evita repetirlos.
+  letra                 String?
+  puntoVenta            Int?         @map("punto_venta")
+  numeroComprobante     Int?         @map("numero_comprobante")
+  cae                   String?
+  caeVencimiento        DateTime?    @map("cae_vencimiento") @db.Date
+  condicionIvaCliente   String?      @map("condicion_iva_cliente")
   creadoEn              DateTime     @map("creado_en") @db.Timestamptz(3)
   creadoPor             Json         @map("creado_por") @db.JsonB
   actualizadoEn         DateTime     @map("actualizado_en") @db.Timestamptz(3)
@@ -1109,11 +1128,62 @@ model Cobro {
   actualizadoPor       Json       @map("actualizado_por") @db.JsonB
   eliminadoEn          DateTime?  @map("eliminado_en") @db.Timestamptz(3)
   eliminadoPor         Json?      @map("eliminado_por") @db.JsonB
+  retenciones          CobroRetencion[]
 
   @@index([facturaId])
   @@index([cuentaId])
   @@index([ordenPagoDocumentoId])
   @@map("cobros")
+}
+
+// Una retención de un cobro, por tipo y con su certificado (B1). `cobros.retencion_centavos` sigue
+// siendo la suma de sus filas: lo que calcula saldos no las lee. En la moneda de la factura.
+model CobroRetencion {
+  id                String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  cobroId           String     @map("cobro_id") @db.Uuid
+  cobro             Cobro      @relation(fields: [cobroId], references: [id], onDelete: Restrict)
+  // iva | ganancias | iibb | suss | otra
+  tipo              String
+  // Solo IIBB: `catamarca`, `salta`...
+  jurisdiccion      String?
+  importeCentavos   BigInt     @map("importe_centavos")
+  certificadoNumero String?    @map("certificado_numero")
+  fecha             DateTime   @db.Date
+  documentoId       String?    @map("documento_id") @db.Uuid
+  documento         Documento? @relation(fields: [documentoId], references: [id], onDelete: Restrict)
+  creadoEn          DateTime   @map("creado_en") @db.Timestamptz(3)
+  creadoPor         Json       @map("creado_por") @db.JsonB
+  actualizadoEn     DateTime   @map("actualizado_en") @db.Timestamptz(3)
+  actualizadoPor    Json       @map("actualizado_por") @db.JsonB
+  eliminadoEn       DateTime?  @map("eliminado_en") @db.Timestamptz(3)
+  eliminadoPor      Json?      @map("eliminado_por") @db.JsonB
+
+  @@index([cobroId])
+  @@index([documentoId])
+  @@map("cobros_retenciones")
+}
+
+// El desglose fiscal de un egreso (B1): neto por alícuota, IVA, percepciones y otros. Si hay, su
+// suma es el importe del egreso (regla de dominio). En la moneda del egreso.
+model EgresoImporte {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  egresoId        String    @map("egreso_id") @db.Uuid
+  egreso          Egreso    @relation(fields: [egresoId], references: [id], onDelete: Restrict)
+  // neto_21 | neto_105 | neto_27 | no_gravado | exento | iva_21 | iva_105 | iva_27 |
+  // percepcion_iva | percepcion_iibb | impuestos_internos | otros
+  concepto        String
+  // Solo en la percepción de IIBB.
+  jurisdiccion    String?
+  importeCentavos BigInt    @map("importe_centavos")
+  creadoEn        DateTime  @map("creado_en") @db.Timestamptz(3)
+  creadoPor       Json      @map("creado_por") @db.JsonB
+  actualizadoEn   DateTime  @map("actualizado_en") @db.Timestamptz(3)
+  actualizadoPor  Json      @map("actualizado_por") @db.JsonB
+  eliminadoEn     DateTime? @map("eliminado_en") @db.Timestamptz(3)
+  eliminadoPor    Json?     @map("eliminado_por") @db.JsonB
+
+  @@index([egresoId])
+  @@map("egresos_importes")
 }
 
 // Sueldos (R13): el padrón de personal y lo que liquida el contador, mes a mes. Solo administradores.

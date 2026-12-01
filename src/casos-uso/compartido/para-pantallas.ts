@@ -16,3 +16,7 @@ export { nombreDelPeriodo } from "../../dominio/gastos-recurrentes/periodos.ts";
 export * from "../../dominio/servicios/comprobante.ts";
 export * from "../../dominio/servicios/estados.ts";
 export * from "../../dominio/servicios/recurso-de-plantilla.ts";
+export * from "../../dominio/compartido/fiscal.ts";
+export * from "../../dominio/egresos/desglose.ts";
+export * from "../../dominio/servicios/comprobante-fiscal.ts";
+export * from "../../dominio/servicios/retenciones.ts";

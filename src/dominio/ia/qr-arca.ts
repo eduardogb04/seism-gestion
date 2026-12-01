@@ -127,9 +127,28 @@ function fechaValida(valor: unknown): string | null {
   if (typeof valor !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(valor)) {
     return null;
   }
-  const fecha = new Date(`${valor}T00:00:00Z`);
-  return !Number.isNaN(fecha.getTime()) &&
-    fecha.toISOString().slice(0, 10) === valor
+  const anio = Number(valor.slice(0, 4));
+  const mes = Number(valor.slice(5, 7));
+  const dia = Number(valor.slice(8, 10));
+  const bisiesto = (anio % 4 === 0 && anio % 100 !== 0) || anio % 400 === 0;
+  const diasDelMes = [
+    31,
+    bisiesto ? 29 : 28,
+    31,
+    30,
+    31,
+    30,
+    31,
+    31,
+    30,
+    31,
+    30,
+    31,
+  ][mes - 1];
+  return anio >= 2000 &&
+    diasDelMes !== undefined &&
+    dia >= 1 &&
+    dia <= diasDelMes
     ? valor
     : null;
 }

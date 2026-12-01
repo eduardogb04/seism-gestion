@@ -84,6 +84,10 @@ const NO_ESCRIBEN: Readonly<Record<string, string>> = {
     "fábrica (F2-05): arma los casos de uso de documentos con sus dependencias, no escribe nada",
   crearInterpretar:
     "fábrica (F0-28): arma `interpretar` con sus dependencias, no escribe nada",
+  crearConversar:
+    "fábrica (A2): arma `conversar` con sus dependencias, no escribe nada",
+  crearAsistente:
+    "fábrica (A2): arma el asistente con sus dependencias; la persona entra por cada operación",
 };
 
 function descripcion(firma: FirmaDeEscritura): string {

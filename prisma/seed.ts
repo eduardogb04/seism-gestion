@@ -122,6 +122,9 @@ const CONFIGURACION_SOLO_SI_FALTA: ReadonlyArray<{
   // Lo que se estima que cuesta una lectura de comprobante o de certificado.
   { clave: "ia.costo_estimado_usd.lectura-comprobante", valor: "0.005" },
   { clave: "ia.costo_estimado_usd.lectura-retencion", valor: "0.005" },
+  // El modelo del asistente del chat (con herramientas) y lo que se estima que cuesta cada vuelta (A2).
+  { clave: "ia.modelo.asistente", valor: "google/gemini-2.5-flash-lite" },
+  { clave: "ia.costo_estimado_usd.asistente", valor: "0.002" },
 ];
 
 /**

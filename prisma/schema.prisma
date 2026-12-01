@@ -166,6 +166,9 @@ model Usuario {
   serviciosACargo        Servicio[]
   recordatorios          Recordatorio[]
   reportes               Reporte[]
+  asistenteMensajes      AsistenteMensaje[]
+  asistentePropuestas    AsistentePropuesta[]
+  asistenteAdjuntos      AsistenteAdjunto[]
 
   @@map("usuarios")
 }
@@ -1320,4 +1323,56 @@ model Reporte {
   @@index([estado, estadoEn])
   @@index([usuarioId, creadoEn])
   @@map("reportes")
+}
+
+// El asistente dentro del sistema (A2): lo que dijo cada persona y el asistente en una conversación, las
+// herramientas que usó y lo que se confirmó. `rol`: persona | asistente | herramienta. Se guardan las
+// últimas 30 conversaciones por persona.
+model AsistenteMensaje {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  usuarioId      String   @map("usuario_id") @db.Uuid
+  usuario        Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+  conversacionId String   @map("conversacion_id") @db.Uuid
+  rol            String
+  contenido      Json     @db.JsonB
+  creadoEn       DateTime @map("creado_en") @db.Timestamptz(3)
+
+  @@index([usuarioId, conversacionId, creadoEn])
+  @@index([creadoEn])
+  @@map("asistente_mensajes")
+}
+
+// Una acción que el asistente propuso y está esperando el «Sí» de la persona. La ficha la arma el sistema
+// con datos de la base. `estado`: pendiente | confirmada | cancelada | vencida | fallida.
+model AsistentePropuesta {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  usuarioId      String    @map("usuario_id") @db.Uuid
+  usuario        Usuario   @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+  conversacionId String    @map("conversacion_id") @db.Uuid
+  accion         String
+  argumentos     Json      @db.JsonB
+  ficha          Json      @db.JsonB
+  estado         String    @default("pendiente")
+  venceEn        DateTime  @map("vence_en") @db.Timestamptz(3)
+  creadoEn       DateTime  @map("creado_en") @db.Timestamptz(3)
+  resueltaEn     DateTime? @map("resuelta_en") @db.Timestamptz(3)
+  resultado      String?
+
+  @@index([usuarioId, estado])
+  @@map("asistente_propuestas")
+}
+
+// Un archivo que la persona adjuntó en el chat: el original y las páginas ya preparadas por el navegador.
+model AsistenteAdjunto {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  usuarioId String   @map("usuario_id") @db.Uuid
+  usuario   Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+  nombre    String
+  archivo   Bytes
+  imagenes  Json     @db.JsonB
+  textoQr   String?  @map("texto_qr")
+  creadoEn  DateTime @map("creado_en") @db.Timestamptz(3)
+
+  @@index([usuarioId, creadoEn])
+  @@map("asistente_adjuntos")
 }

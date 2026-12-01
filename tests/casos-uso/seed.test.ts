@@ -106,9 +106,11 @@ describe("semilla", () => {
     // por defecto de una llamada a la IA, en dólares con punto decimal.
     expect(primeraVez.map((fila) => [fila.clave, fila.valor])).toEqual([
       ["calendario.dias_de_aviso", "30"],
+      ["ia.costo_estimado_usd.asistente", "0.002"],
       ["ia.costo_estimado_usd.defecto", "0.01"],
       ["ia.costo_estimado_usd.lectura-comprobante", "0.005"],
       ["ia.costo_estimado_usd.lectura-retencion", "0.005"],
+      ["ia.modelo.asistente", "google/gemini-2.5-flash-lite"],
       ["ia.modelo.lectura", "google/gemini-2.5-flash-lite"],
       ["ia.tope_mensual_usd", "2.00"],
     ]);

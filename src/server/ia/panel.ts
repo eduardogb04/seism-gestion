@@ -23,15 +23,22 @@ export type LecturaReciente = {
 
 export async function datosDelPanel() {
   const prisma = armado().prisma;
-  const [gasto, modelo, cuit, filas] = await Promise.all([
-    armado().ia.gastoDelMes(),
-    prisma.configuracion.findUnique({ where: { clave: "ia.modelo.lectura" } }),
-    prisma.configuracion.findUnique({ where: { clave: CLAVE_CUIT } }),
-    prisma.usoIa.findMany({
-      orderBy: { en: "desc" },
-      take: 20,
-    }),
-  ]);
+  const [gasto, modelo, modeloAsistente, cuit, filas, conversaciones] =
+    await Promise.all([
+      armado().ia.gastoDelMes(),
+      prisma.configuracion.findUnique({
+        where: { clave: "ia.modelo.lectura" },
+      }),
+      prisma.configuracion.findUnique({
+        where: { clave: "ia.modelo.asistente" },
+      }),
+      prisma.configuracion.findUnique({ where: { clave: CLAVE_CUIT } }),
+      prisma.usoIa.findMany({
+        orderBy: { en: "desc" },
+        take: 20,
+      }),
+      conversacionesRecientes(),
+    ]);
   const ids = [
     ...new Set(
       filas.flatMap(({ pedidoPor }) => (pedidoPor === null ? [] : [pedidoPor])),
@@ -58,6 +65,8 @@ export async function datosDelPanel() {
   return {
     gasto,
     modeloDeLectura: modelo?.valor ?? "",
+    modeloDelAsistente: modeloAsistente?.valor ?? "",
+    conversaciones,
     cuitPropio: cuit?.valor ?? "",
     lecturas,
     disponible: armado().ia.disponible,
@@ -68,6 +77,7 @@ export async function datosDelPanel() {
 export async function guardarConfiguracionIa(
   usuarioId: string,
   modelo: string,
+  modeloAsistente: string,
   tope: string,
   cuit: string,
 ): Promise<string | null> {
@@ -76,7 +86,11 @@ export async function guardarConfiguracionIa(
     return "El CUIT de SeisM no es válido: son 11 números y el último es el dígito verificador.";
   }
   const modeloLimpio = modelo.trim();
-  if (!MODELO_VALIDO.test(modeloLimpio)) {
+  const asistenteLimpio = modeloAsistente.trim();
+  if (
+    !MODELO_VALIDO.test(modeloLimpio) ||
+    !MODELO_VALIDO.test(asistenteLimpio)
+  ) {
     return "El modelo se escribe como en OpenRouter, por ejemplo google/gemini-2.5-flash-lite.";
   }
   const topeEscrito = tope.trim().replace(",", ".");
@@ -91,6 +105,7 @@ export async function guardarConfiguracionIa(
   const prisma = armado().prisma;
   for (const [clave, valor] of [
     ["ia.modelo.lectura", modeloLimpio],
+    ["ia.modelo.asistente", asistenteLimpio],
     ["ia.tope_mensual_usd", topeEscrito],
     [CLAVE_CUIT, cuitLimpio],
   ] as const) {
@@ -101,4 +116,67 @@ export async function guardarConfiguracionIa(
     });
   }
   return null;
+}
+
+export type ConversacionReciente = {
+  readonly id: string;
+  readonly persona: string;
+  readonly en: Date;
+  readonly mensajes: number;
+  readonly herramientas: readonly string[];
+  readonly confirmo: readonly string[];
+};
+
+/** Las últimas conversaciones del asistente: quién, cuándo, qué herramientas usó y qué confirmó. */
+async function conversacionesRecientes(): Promise<ConversacionReciente[]> {
+  const prisma = armado().prisma;
+  const filas = await prisma.asistenteMensaje.findMany({
+    orderBy: { creadoEn: "desc" },
+    take: 400,
+  });
+  const grupos = new Map<string, typeof filas>();
+  for (const fila of filas) {
+    grupos.set(fila.conversacionId, [
+      ...(grupos.get(fila.conversacionId) ?? []),
+      fila,
+    ]);
+  }
+  const personas = new Map(
+    (
+      await prisma.usuario.findMany({
+        where: { id: { in: [...new Set(filas.map((f) => f.usuarioId))] } },
+        select: { id: true, nombre: true, email: true },
+      })
+    ).map(({ id, nombre, email }) => [id, nombre ?? email]),
+  );
+  const objeto = (v: unknown): Record<string, unknown> =>
+    typeof v === "object" && v !== null && !Array.isArray(v)
+      ? (v as Record<string, unknown>)
+      : {};
+  return [...grupos.entries()].slice(0, 15).map(([id, mensajes]) => {
+    const herramientas = new Set<string>();
+    const confirmo: string[] = [];
+    for (const m of mensajes) {
+      const c = objeto(m.contenido);
+      if (m.rol === "herramienta" && typeof c.nombre === "string") {
+        herramientas.add(c.nombre);
+      }
+      const conf = objeto(c.confirmacion);
+      if (typeof conf.accion === "string") {
+        confirmo.push(
+          conf.ok === true ? conf.accion : `${conf.accion} (falló)`,
+        );
+      }
+    }
+    const primero = mensajes[0];
+    return {
+      id,
+      persona:
+        primero === undefined ? "—" : (personas.get(primero.usuarioId) ?? "—"),
+      en: primero?.creadoEn ?? new Date(0),
+      mensajes: mensajes.filter((m) => m.rol === "persona").length,
+      herramientas: [...herramientas],
+      confirmo,
+    };
+  });
 }

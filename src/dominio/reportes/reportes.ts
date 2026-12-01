@@ -54,14 +54,14 @@ export const esUrgencia = (valor: string): valor is Urgencia =>
 export const esEstado = (valor: string): valor is EstadoDeReporte =>
   (ESTADOS as readonly string[]).includes(valor);
 
-/** Los descartados con cambio de estado anterior a esta fecha son los que se borran. */
-export function corteDeDescartados(ahora: Date): Date {
-  return new Date(ahora.getTime() - DIAS_PARA_BORRAR_DESCARTADOS * MS_POR_DIA);
+/** Los descartados con cambio de estado anterior a este instante (ms) son los que se borran. */
+export function corteDeDescartados(ahoraMs: number): number {
+  return ahoraMs - DIAS_PARA_BORRAR_DESCARTADOS * MS_POR_DIA;
 }
 
 /** El inicio de la ventana del límite por hora. */
-export function inicioDeLaHora(ahora: Date): Date {
-  return new Date(ahora.getTime() - 60 * 60 * 1000);
+export function inicioDeLaHora(ahoraMs: number): number {
+  return ahoraMs - 60 * 60 * 1000;
 }
 
 export type ErrorDelNavegador = {

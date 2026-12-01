@@ -6,6 +6,7 @@ import {
   FolderOpen,
   HandCoins,
   House,
+  Inbox,
   Landmark,
   Layers,
   ListChecks,
@@ -113,6 +114,12 @@ export const GRUPOS: readonly Grupo[] = [
         texto: "Usuarios",
         ruta: "/configuracion/usuarios",
         Icono: UserCog,
+        soloAdministrador: true,
+      },
+      {
+        texto: "Reportes",
+        ruta: "/configuracion/reportes",
+        Icono: Inbox,
         soloAdministrador: true,
       },
       {

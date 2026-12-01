@@ -109,12 +109,12 @@ export function crearAlmacenDisco(
       }
     },
 
-    async borrar(referencia) {
+    async retirar(referencia) {
       const ruta = rutaDe(referencia);
       try {
         await rm(ruta, { force: true });
       } catch (error) {
-        throw errorDeDisco("borrar", referencia, error);
+        throw errorDeDisco("retirar", referencia, error);
       }
     },
 

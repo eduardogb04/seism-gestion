@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { Avisos } from "./_ui/avisos.tsx";
 import { preferenciasDe } from "./_ui/preferencias.ts";
 import { ConPreferencias } from "./_ui/preferencias-en-pantalla.tsx";
+import { VentanaDeReporte } from "./_ui/reportar/ventana-de-reporte.tsx";
 import "./globales.css";
 
 export const metadata = {
@@ -33,6 +34,7 @@ export default async function LayoutRaiz({
         <ConPreferencias preferencias={preferencias}>
           {children}
           <Avisos />
+          <VentanaDeReporte />
         </ConPreferencias>
       </body>
     </html>

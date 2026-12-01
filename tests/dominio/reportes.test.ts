@@ -8,13 +8,13 @@ import {
 
 describe("reportes: reglas", () => {
   it("el corte de descartados es 45 días antes", () => {
-    const corte = corteDeDescartados(new Date("2026-12-01T12:00:00.000Z"));
-    expect(corte.toISOString()).toBe("2026-10-17T12:00:00.000Z");
+    const corte = corteDeDescartados(Date.parse("2026-12-01T12:00:00.000Z"));
+    expect(new Date(corte).toISOString()).toBe("2026-10-17T12:00:00.000Z");
   });
 
   it("el límite por hora mira la hora anterior", () => {
-    const inicio = inicioDeLaHora(new Date("2026-12-01T12:00:00.000Z"));
-    expect(inicio.toISOString()).toBe("2026-12-01T11:00:00.000Z");
+    const inicio = inicioDeLaHora(Date.parse("2026-12-01T12:00:00.000Z"));
+    expect(new Date(inicio).toISOString()).toBe("2026-12-01T11:00:00.000Z");
   });
 
   it("el contexto se recorta y se queda con los últimos 10 errores", () => {

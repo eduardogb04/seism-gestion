@@ -157,15 +157,15 @@ export function suiteAlmacenDocumentos(
       expect(await almacen.existe(otra as Referencia)).toBe(false);
     });
 
-    it("borrar saca el documento y no falla si ya no estaba", async () => {
+    it("retirar saca el archivo y no falla si ya no estaba", async () => {
       const referencia = await almacen.guardar(
         claveNueva(),
         Uint8Array.of(5),
         "application/pdf",
       );
-      await almacen.borrar(referencia);
+      await almacen.retirar(referencia);
       expect(await almacen.existe(referencia)).toBe(false);
-      await almacen.borrar(referencia);
+      await almacen.retirar(referencia);
     });
 
     it("existe no confunde un prefijo con un documento", async () => {

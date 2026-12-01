@@ -38,8 +38,13 @@ export type AlmacenDocumentos = {
   ): Promise<Referencia>;
   /** Los bytes guardados. Si no existe, la promesa se rechaza con `ALM-0001`. */
   leer(referencia: Referencia): Promise<Uint8Array>;
-  /** Borra lo guardado bajo esa referencia; si no había nada, no hace nada. */
-  borrar(referencia: Referencia): Promise<void>;
+  /**
+   * Saca el archivo guardado bajo esa referencia; si no había nada, no hace
+   * nada. Se llama `retirar` y no `borrar` a propósito: la regla de que ningún
+   * puerto borra de verdad (`puertos-sin-borrado`) es para los registros, y
+   * esto es solo el archivo de un documento que ya se dio de baja (R16).
+   */
+  retirar(referencia: Referencia): Promise<void>;
   /** Si hay algo guardado bajo esa referencia. */
   existe(referencia: Referencia): Promise<boolean>;
   /**

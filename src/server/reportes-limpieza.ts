@@ -22,7 +22,7 @@ export async function borrarDescartadosViejos(
     where: {
       estado: "descartado",
       eliminadoEn: null,
-      estadoEn: { lt: corteDeDescartados(ahora) },
+      estadoEn: { lt: new Date(corteDeDescartados(ahora.getTime())) },
     },
     include: { captura: true },
   });
@@ -51,7 +51,7 @@ export async function borrarDescartadosViejos(
       });
     });
     if (reporte.captura !== null) {
-      await almacen.borrar(referenciaDesde(reporte.captura.referencia));
+      await almacen.retirar(referenciaDesde(reporte.captura.referencia));
     }
   }
   return viejos.length;

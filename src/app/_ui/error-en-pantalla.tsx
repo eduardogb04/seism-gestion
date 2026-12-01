@@ -7,6 +7,7 @@
 
 import { CircleAlert } from "lucide-react";
 import type { ErrorDeLogin } from "../../casos-uso/sesion/errores.ts";
+import { BotonDeError } from "./reportar/boton-de-error.tsx";
 
 export function ErrorEnPantalla({ error }: { readonly error: ErrorDeLogin }) {
   return (
@@ -30,6 +31,9 @@ export function ErrorEnPantalla({ error }: { readonly error: ErrorDeLogin }) {
           · {error.mensaje}
         </p>
         <p className="mt-1 mb-0 text-texto-2">{error.queHacer}</p>
+        <div className="mt-3">
+          <BotonDeError codigo={error.codigo} />
+        </div>
       </div>
     </section>
   );

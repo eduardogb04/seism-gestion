@@ -4,6 +4,7 @@ import { Command } from "cmdk";
 import {
   Building2,
   CornerDownLeft,
+  MessageCircleQuestion,
   Plus,
   Search,
   Truck,
@@ -13,6 +14,7 @@ import { useRouter } from "next/navigation.js";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { buscar, type Resultado } from "../../server/busqueda.ts";
 import { ALTAS, GRUPOS } from "./navegacion.ts";
+import { reportarProblema } from "./reportar/reportar.ts";
 
 export const EVENTO_ABRIR_PALETA = "seism:paleta";
 
@@ -110,8 +112,10 @@ export function Paleta({
       (s) => (!s.soloAdministrador || esAdministrador) && coincide(s.texto),
     ),
   })).filter((g) => g.secciones.length > 0);
+  const ayuda = coincide("Reportar un problema o sugerencia");
   const nada =
     !buscando &&
+    !ayuda &&
     resultados.length === 0 &&
     altas.length === 0 &&
     grupos.length === 0;
@@ -186,6 +190,23 @@ export function Paleta({
                 ) : null}
               </Command.Item>
             ))}
+          </Command.Group>
+        ) : null}
+        {ayuda ? (
+          <Command.Group heading="Ayuda">
+            <Command.Item
+              value="Reportar un problema o sugerencia"
+              onSelect={() => {
+                setAbierta(false);
+                setTexto("");
+                // La paleta se está cerrando: la captura espera a que ya no esté.
+                setTimeout(() => void reportarProblema(), 150);
+              }}
+              className={item}
+            >
+              <MessageCircleQuestion aria-hidden="true" className="size-4" />
+              Reportar un problema o sugerencia
+            </Command.Item>
           </Command.Group>
         ) : null}
         {grupos.map((g) => (

@@ -116,12 +116,12 @@ export function crearAlmacenS3(opciones: OpcionesAlmacenS3): AlmacenDocumentos {
       }
     },
 
-    async borrar(referencia) {
+    async retirar(referencia) {
       const Key = referenciaDesde(referencia);
       try {
         await cliente.send(new DeleteObjectCommand({ Bucket, Key }));
       } catch (error) {
-        throw errorDeS3("borrar", Key, error);
+        throw errorDeS3("retirar", Key, error);
       }
     },
 

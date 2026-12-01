@@ -3,8 +3,10 @@
 import {
   ChevronDown,
   ChevronsUpDown,
+  ListChecks,
   LogOut,
   Menu,
+  MessageCircleQuestion,
   Monitor,
   Moon,
   PanelLeftClose,
@@ -26,6 +28,7 @@ import { ALTAS, rutaActiva, seccionesVisibles } from "./navegacion.ts";
 import { abrirPaleta, Paleta } from "./paleta.tsx";
 import type { Tema } from "./preferencias.ts";
 import { usePreferencias } from "./preferencias-en-pantalla.tsx";
+import { reportarProblema } from "./reportar/reportar.ts";
 
 const TEMAS: readonly { tema: Tema; texto: string; Icono: typeof Sun }[] = [
   { tema: "claro", texto: "Claro", Icono: Sun },
@@ -206,6 +209,15 @@ export function BarraLateral({
                 Ctrl K
               </kbd>
             </button>
+            <button
+              type="button"
+              onClick={() => void reportarProblema()}
+              title="Reportar un problema o sugerencia"
+              aria-label="Reportar un problema o sugerencia"
+              className="presionable hidden size-9 shrink-0 items-center justify-center rounded-md border border-borde bg-superficie text-texto-3 shadow-tarjeta hover:border-borde-fuerte hover:text-texto-2 md:inline-flex"
+            >
+              <MessageCircleQuestion aria-hidden="true" className="size-4" />
+            </button>
             {avisos === null ? null : (
               <CampanaDeAvisos
                 avisos={avisos}
@@ -368,6 +380,26 @@ export function BarraLateral({
                     </DropdownMenu.RadioItem>
                   ))}
                 </DropdownMenu.RadioGroup>
+                <DropdownMenu.Separator className="my-1.5 h-px bg-borde" />
+                <DropdownMenu.Item
+                  className={ITEM_MENU}
+                  // El menú se está cerrando: la captura espera a que ya no esté.
+                  onSelect={() =>
+                    setTimeout(() => void reportarProblema(), 150)
+                  }
+                >
+                  <MessageCircleQuestion
+                    aria-hidden="true"
+                    className="size-4"
+                  />
+                  Reportar un problema o sugerencia
+                </DropdownMenu.Item>
+                <DropdownMenu.Item asChild className={ITEM_MENU}>
+                  <Link href="/reportes/mios" className="no-underline">
+                    <ListChecks aria-hidden="true" className="size-4" />
+                    Mis reportes
+                  </Link>
+                </DropdownMenu.Item>
                 <DropdownMenu.Separator className="my-1.5 h-px bg-borde" />
                 <DropdownMenu.Item
                   className={ITEM_MENU}

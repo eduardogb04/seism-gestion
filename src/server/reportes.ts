@@ -85,7 +85,10 @@ export async function crearReporte(
   }
   const ahora = new Date();
   const enLaHora = await prisma.reporte.count({
-    where: { usuarioId, creadoEn: { gte: inicioDeLaHora(ahora) } },
+    where: {
+      usuarioId,
+      creadoEn: { gte: new Date(inicioDeLaHora(ahora.getTime())) },
+    },
   });
   if (enLaHora >= LIMITE_POR_HORA) {
     throw new ErrorDeReportes(
@@ -102,7 +105,7 @@ export async function crearReporte(
   };
   const quien = jsonDe(actor);
   let capturaId: string | null = null;
-  if (archivo !== null && archivo.ok) {
+  if (archivo?.ok) {
     const { nombre, bytes, tipoMime } = archivo.archivo;
     const referencia = await almacen.guardar(
       nuevaClaveDocumento(),

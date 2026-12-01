@@ -116,9 +116,9 @@ import {
 } from "../../casos-uso/usuarios/usuarios.ts";
 import { catalogo } from "../../dominio/compartido/errores/catalogo.ts";
 import { nuevoError } from "../../dominio/compartido/errores/error-sistema.ts";
+import type { AlmacenDocumentos } from "../../puertos/almacen-documentos.ts";
 import type { EstadoLogin, Identidad } from "../../puertos/identidad.ts";
 import { type Entorno, validarEntorno } from "../entorno.ts";
-import type { AlmacenDocumentos } from "../../puertos/almacen-documentos.ts";
 import { crearAlmacenDocumentos, nuevaClaveDocumento } from "./almacen.ts";
 import {
   elegirIdentidad,

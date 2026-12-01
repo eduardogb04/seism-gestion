@@ -26,7 +26,9 @@ import {
 
 const TITULO = "Orden de compra y facturas de prueba — ejemplo";
 /** El número de una factura no se repite entre las vigentes: cada corrida usa los suyos. */
-const FACTURA = `0000-E2E-${Date.now()}`;
+const NUMERO_BASE = numeroUnico();
+const FACTURA_1 = textoDeComprobante(NUMERO_BASE + 1);
+const FACTURA_2 = textoDeComprobante(NUMERO_BASE + 2);
 
 test.beforeEach(async ({ browser, baseURL }) => {
   await asegurarOperadora(browser, baseURL);
@@ -65,9 +67,9 @@ test("una operadora carga una orden de compra y facturas parciales, ve el IVA an
   await expect(primera.locator("[data-total-con-iva]")).toHaveText(
     "ARS 484,00",
   );
-  await primera.getByLabel("Número").fill(`${FACTURA}-1`);
+  await llenarComprobante(primera, NUMERO_BASE + 1);
   await primera.getByLabel("Fecha", { exact: true }).fill("2026-10-13");
-  await primera.getByLabel("Vencimiento").fill("2026-11-13");
+  await primera.getByLabel("Vencimiento", { exact: true }).fill("2026-11-13");
   await primera
     .getByLabel("Orden de compra")
     .selectOption({ label: "OC-E2E-1 · ARS 1.000,00" });
@@ -77,7 +79,7 @@ test("una operadora carga una orden de compra y facturas parciales, ve el IVA an
   const facturas = page.getByRole("region", { name: "Facturas y cobros" });
   const primeraFila = facturas
     .getByRole("listitem")
-    .filter({ hasText: `${FACTURA}-1` });
+    .filter({ hasText: FACTURA_1 });
   await expect(primeraFila).toContainText("13/10/2026");
   await expect(primeraFila).toContainText("Vence 13/11/2026");
   await expect(primeraFila).toContainText(/Total con IVA ARS.?484,00/);
@@ -85,9 +87,9 @@ test("una operadora carga una orden de compra y facturas parciales, ve el IVA an
   // 3. La segunda, parcial.
   await page.getByRole("link", { name: "Emitir factura" }).first().click();
   const segunda = ventana(page, "Nueva factura");
-  await segunda.getByLabel("Número").fill(`${FACTURA}-2`);
+  await llenarComprobante(segunda, NUMERO_BASE + 2);
   await segunda.getByLabel("Fecha", { exact: true }).fill("2026-10-20");
-  await segunda.getByLabel("Vencimiento").fill("2026-11-20");
+  await segunda.getByLabel("Vencimiento", { exact: true }).fill("2026-11-20");
   await segunda.getByLabel("Importe sin IVA", { exact: true }).fill("250,00");
   await segunda
     .getByLabel("Orden de compra")
@@ -96,15 +98,19 @@ test("una operadora carga una orden de compra y facturas parciales, ve el IVA an
   await expect(ventana(page, "Nueva factura")).toHaveCount(0);
   const segundaFila = facturas
     .getByRole("listitem")
-    .filter({ hasText: `${FACTURA}-2` });
+    .filter({ hasText: FACTURA_2 });
   await expect(segundaFila).toContainText(/Total con IVA ARS.?302,50/);
   await expect(facturas).toContainText(/ARS.?786,50/);
 
   // 4. El resto del comprobante se ve en su pantalla, a la que lleva el número.
-  await primeraFila
-    .getByRole("link", { name: `${FACTURA}-1`, exact: true })
-    .click();
+  await primeraFila.getByRole("link", { name: FACTURA_1, exact: true }).click();
   await expect(page.getByText("OC-E2E-1").first()).toBeVisible();
   await expect(page.getByText("13/10/2026").first()).toBeVisible();
   await expect(page.getByText(/ARS.?84,00/).first()).toBeVisible();
 });
+
+import {
+  llenarComprobante,
+  numeroUnico,
+  textoDeComprobante,
+} from "./_arnes/comprobante.ts";

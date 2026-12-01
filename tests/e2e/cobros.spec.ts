@@ -33,8 +33,9 @@ const OPERADORA = "operador.catalogos@ejemplo.test";
 const TITULO = "Cobros de prueba — ejemplo";
 /** El número de una factura no se repite entre las vigentes: cada corrida usa los suyos. */
 const SUFIJO = Date.now();
-const FACTURA_EN_PESOS = `0000-COB-${SUFIJO}-1`;
-const FACTURA_EN_DOLARES = `0000-COB-${SUFIJO}-2`;
+const NUMERO_BASE = numeroUnico();
+const FACTURA_EN_PESOS = textoDeComprobante(NUMERO_BASE + 1);
+const FACTURA_EN_DOLARES = textoDeComprobante(NUMERO_BASE + 2);
 const ORDEN = `OC-COB-${SUFIJO}`;
 
 async function entrarComo(page: Page, email: string): Promise<void> {
@@ -74,9 +75,11 @@ async function cargarFactura(
 ): Promise<void> {
   await page.getByRole("link", { name: "Emitir factura" }).first().click();
   const nueva = ventana(page, "Nueva factura");
-  await nueva.getByLabel("Número").fill(datos.numero);
+  await llenarComprobante(nueva, Number(datos.numero.slice(-8)));
   await nueva.getByLabel("Fecha", { exact: true }).fill(datos.fecha);
-  await nueva.getByLabel("Vencimiento").fill(datos.vencimiento);
+  await nueva
+    .getByLabel("Vencimiento", { exact: true })
+    .fill(datos.vencimiento);
   await nueva
     .getByLabel("Importe sin IVA", { exact: true })
     .fill(datos.importe);
@@ -130,7 +133,10 @@ async function abrirCobro(
   await cobro.getByLabel("Fecha").fill(datos.fecha);
   await cobro.getByLabel(/^Importe \(/).fill(datos.importe);
   if (datos.retencion !== undefined) {
-    await cobro.getByLabel(/^Retención/).fill(datos.retencion);
+    // B1: las retenciones son filas con tipo e importe; se agrega la primera.
+    await cobro.getByRole("button", { name: "Agregar retención" }).click();
+    await cobro.getByLabel("Tipo de retención 1").selectOption({ index: 1 });
+    await cobro.getByLabel("Importe 1", { exact: true }).fill(datos.retencion);
   }
   await cobro
     .getByLabel("Cuenta", { exact: true })
@@ -282,11 +288,13 @@ test("una operadora cobra facturas en partes, con retención y en pesos de una f
     "DOM-0012 · El importe supera lo que falta cobrar: quedan ARS 710,00.",
   );
   await expect(deMas.getByLabel(/^Importe \(/)).toHaveValue("700,00");
-  await expect(deMas.getByLabel(/^Retención/)).toHaveValue("11,00");
+  await expect(deMas.getByLabel("Importe 1", { exact: true })).toHaveValue(
+    "11,00",
+  );
 
   // El segundo, con retención, salda la factura.
   await deMas.getByLabel(/^Importe \(/).fill("500,00");
-  await deMas.getByLabel(/^Retención/).fill("210,00");
+  await deMas.getByLabel("Importe 1", { exact: true }).fill("210,00");
   await deMas.getByRole("button", { name: "Cobrar" }).click();
   await expect(ventana(page, "Cobrar factura")).toHaveCount(0);
   await expect(porCobrar).toHaveCount(0);
@@ -356,3 +364,9 @@ test("una operadora cobra facturas en partes, con retención y en pesos de una f
     "1.200,00 · Cotización de prueba",
   );
 });
+
+import {
+  llenarComprobante,
+  numeroUnico,
+  textoDeComprobante,
+} from "./_arnes/comprobante.ts";

@@ -58,6 +58,10 @@ type ConsultaPorPagar = {
   /** Sin esto, por vencimiento (los que no tienen, al final). */
   readonly orden?: (typeof COLUMNAS_POR_PAGAR)[number];
   readonly direccion?: "asc" | "desc";
+  /** Solo los de este proveedor (su id). */
+  readonly proveedorId?: string;
+  /** Solo los que deben algo y vencieron antes de este día (`aaaa-mm-dd`). */
+  readonly vencidosAntesDe?: string;
   readonly saltear: number;
   readonly cantidad: number;
 };
@@ -79,5 +83,10 @@ export type RepositorioPagos = RepositorioDe<DatosPago> & {
     readonly filas: readonly FilaPorPagar[];
     readonly total: number;
     readonly saldos: readonly Importe<Moneda>[];
+    /** Los proveedores con algo pendiente (sin los filtros), por nombre. */
+    readonly proveedores: readonly {
+      readonly id: string;
+      readonly nombre: string;
+    }[];
   }>;
 };

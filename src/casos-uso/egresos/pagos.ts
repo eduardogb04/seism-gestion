@@ -31,7 +31,7 @@ import {
   type Moneda,
   parsearImporte,
 } from "../../dominio/compartido/importe.ts";
-import type { Reloj } from "../../dominio/compartido/reloj.ts";
+import { formatearISO, type Reloj } from "../../dominio/compartido/reloj.ts";
 import { pagar, saldoDe } from "../../dominio/compartido/saldo.ts";
 import type { GeneradorId } from "../../puertos/generador-id.ts";
 import type { RegistroAbm } from "../../puertos/repositorios/abm.ts";
@@ -151,6 +151,14 @@ type ListadoPorPagar = {
   readonly pagina: number;
   readonly paginas: number;
   readonly incluirPagados: boolean;
+  /** El proveedor elegido (su id) o vacío: todos. */
+  readonly proveedorId: string;
+  readonly soloVencidos: boolean;
+  /** Los proveedores con algo pendiente, para el filtro. */
+  readonly proveedores: readonly {
+    readonly valor: string;
+    readonly texto: string;
+  }[];
   /** Lo que queda por pagar, un total por moneda. */
   readonly saldos: readonly string[];
 };
@@ -199,7 +207,7 @@ async function saldoDelEgreso(
     buscaEn: [],
     filtros: [{ columna: "egresoId", igual: egreso.valor.id }],
     marcadas: [],
-    mes: null,
+    periodo: null,
     orden: "fecha",
     direccion: "asc",
     saltear: 0,
@@ -335,6 +343,8 @@ export function crearCasosUsoPagos({
         .object({
           pagados: z.string().catch(""),
           pagina: z.coerce.number().int().min(1).catch(1),
+          proveedor: z.uuid().catch(""),
+          vencidos: z.string().catch(""),
         })
         .parse(parametros);
       const { orden, direccion } = parametrosDe(
@@ -342,15 +352,23 @@ export function crearCasosUsoPagos({
         parametros,
       );
       const incluirPagados = leidos.pagados === "si";
+      const soloVencidos = leidos.vencidos === "1";
       return transaccional.ejecutar(async (repos) => {
         const hoy = reloj.ahora();
-        const { filas, total, saldos } = await repos.pagos.porPagar({
-          incluirPagados,
-          orden,
-          direccion,
-          saltear: (leidos.pagina - 1) * PAGOS_POR_PAGINA,
-          cantidad: PAGOS_POR_PAGINA,
-        });
+        const { filas, total, saldos, proveedores } =
+          await repos.pagos.porPagar({
+            incluirPagados,
+            orden,
+            direccion,
+            ...(leidos.proveedor === ""
+              ? {}
+              : { proveedorId: leidos.proveedor }),
+            ...(soloVencidos
+              ? { vencidosAntesDe: formatearISO(hoy).slice(0, 10) }
+              : {}),
+            saltear: (leidos.pagina - 1) * PAGOS_POR_PAGINA,
+            cantidad: PAGOS_POR_PAGINA,
+          });
         return {
           orden,
           direccion,
@@ -377,6 +395,12 @@ export function crearCasosUsoPagos({
           pagina: leidos.pagina,
           paginas: Math.max(1, Math.ceil(total / PAGOS_POR_PAGINA)),
           incluirPagados,
+          proveedorId: leidos.proveedor,
+          soloVencidos,
+          proveedores: proveedores.map(({ id, nombre }) => ({
+            valor: id,
+            texto: nombre,
+          })),
           saldos: saldos.map(formatearImporte),
         };
       });

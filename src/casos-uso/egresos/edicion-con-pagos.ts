@@ -22,7 +22,7 @@ export async function rechazosPorPagos(
     buscaEn: [],
     filtros: [{ columna: "egresoId", igual: actual.valor.id }],
     marcadas: [],
-    mes: null,
+    periodo: null,
     orden: "fecha",
     direccion: "asc",
     saltear: 0,

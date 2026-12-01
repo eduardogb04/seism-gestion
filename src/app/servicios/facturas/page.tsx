@@ -6,8 +6,10 @@
  * dice su tipo y se filtra por él (`?tipo=`, F6-03); la nota de crédito resta.
  */
 
+import { textoDelPeriodo } from "../../../casos-uso/compartido/periodo.ts";
 import { ROLES_QUE_ESCRIBEN_SERVICIOS } from "../../../casos-uso/servicios/servicios.ts";
 import { armado } from "../../../infraestructura/arranque/armado.ts";
+import { periodoDePantalla } from "../../../server/periodo.ts";
 import { EncabezadoDePlata } from "../../_plata/encabezado-de-plata.tsx";
 import {
   FilaDeFiltros,
@@ -21,6 +23,7 @@ import {
 import { clasesDeBoton } from "../../_ui/boton.tsx";
 import { cn } from "../../_ui/cn.ts";
 import { Enlace } from "../../_ui/enlace-next.ts";
+import { FiltroDePeriodo } from "../../_ui/filtro-de-periodo.tsx";
 import { IconoDeDocumento } from "../../_ui/icono-de-documento.tsx";
 import { Marco } from "../../_ui/marco.tsx";
 import {
@@ -44,7 +47,8 @@ export default async function Ingresos({ searchParams }: Props) {
   const parametros = await searchParams;
   const listado = await armado().tablero.listados.facturas(parametros);
   const { email, rol } = sesion.usuario;
-  const { mes, moneda, filas, orden, direccion, tipo } = listado;
+  const { mes, periodo, moneda, filas, orden, direccion, tipo } = listado;
+  const { hoy } = periodoDePantalla(parametros, "este-mes");
   const puedeEscribir = ROLES_QUE_ESCRIBEN_SERVICIOS.includes(rol);
   const aCobrar =
     typeof parametros.cobrar === "string" ? parametros.cobrar : null;
@@ -56,7 +60,8 @@ export default async function Ingresos({ searchParams }: Props) {
     tipoNuevo: string = tipo,
   ) => {
     const consulta = new URLSearchParams({
-      mes: mes.mes,
+      desde: periodo.desde,
+      hasta: periodo.hasta,
       moneda,
       orden: ordenNuevo,
       direccion: direccionNueva,
@@ -95,11 +100,12 @@ export default async function Ingresos({ searchParams }: Props) {
   return (
     <Marco email={email} rol={rol} rutaActual={RUTA}>
       <main className="flex flex-col gap-5">
-        <EncabezadoDePlata activa="ingresos" />
+        <EncabezadoDePlata activa="ingresos" periodo={periodo} />
         <p className="m-0 text-texto-2">
-          Facturado en <strong className="text-texto">{mes.nombre}</strong> en{" "}
-          {moneda}. <Enlace href={`/?mes=${mes.mes}`}>Volver al inicio</Enlace>
+          Facturado en {moneda}.{" "}
+          <Enlace href={`/?mes=${mes.mes}`}>Volver al inicio</Enlace>
         </p>
+        <FiltroDePeriodo hoy={hoy} periodo={periodo} />
         <FilaDeFiltros>
           <FiltroEnlace
             href={enlace(orden, direccion, undefined, "")}
@@ -120,7 +126,7 @@ export default async function Ingresos({ searchParams }: Props) {
         {filas.length === 0 ? (
           <Vacio
             titulo="No hay facturas con estos filtros."
-            texto="Probá con otro tipo o con otro mes desde el inicio."
+            texto="Probá con otro tipo o con otro período."
           />
         ) : (
           <>
@@ -131,7 +137,7 @@ export default async function Ingresos({ searchParams }: Props) {
               )}
             >
               <Tabla
-                titulo="Facturas del mes"
+                titulo={`Facturas: ${textoDelPeriodo(periodo)}`}
                 cabeceras={[
                   "Tipo",
                   ordenable("Factura", "numero"),

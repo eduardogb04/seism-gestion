@@ -268,7 +268,7 @@ async function plantillasOfrecidas(
     buscaEn: [],
     filtros: [],
     marcadas: [],
-    mes: null,
+    periodo: null,
     orden: "nombre",
     direccion: "asc",
     saltear: 0,

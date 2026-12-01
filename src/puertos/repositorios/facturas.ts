@@ -61,6 +61,7 @@ type FacturaConServicio = {
   readonly servicioCodigo: string;
   /** La razón social del cliente del servicio. */
   readonly cliente: string;
+  readonly clienteId: string;
   readonly responsableId: string;
 };
 

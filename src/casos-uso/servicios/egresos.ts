@@ -46,7 +46,7 @@ export function crearCasosUsoEgresosDeServicio({
           buscaEn: [],
           filtros: [{ columna: "servicioId", igual: servicioId }],
           marcadas: [],
-          mes: null,
+          periodo: null,
           orden: "fecha",
           direccion: "asc",
           saltear: 0,

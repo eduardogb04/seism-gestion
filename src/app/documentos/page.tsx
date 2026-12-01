@@ -16,6 +16,7 @@ import {
   Search,
 } from "lucide-react";
 import { armado } from "../../infraestructura/arranque/armado.ts";
+import { periodoDePantalla } from "../../server/periodo.ts";
 import {
   FilaDeFiltros,
   FiltroEnlace,
@@ -25,6 +26,7 @@ import {
 import { CLASES_DE_CONTROL } from "../_ui/campo-texto.tsx";
 import { cn } from "../_ui/cn.ts";
 import { Enlace } from "../_ui/enlace-next.ts";
+import { FiltroDePeriodo } from "../_ui/filtro-de-periodo.tsx";
 import { Marco } from "../_ui/marco.tsx";
 import { sesionExigida } from "../(auth)/sesion-actual.ts";
 import type { PropsListado } from "../catalogo/_abm/paginas.tsx";
@@ -47,7 +49,8 @@ type Vista = {
   origen: string;
   cliente: string;
   servicio: string;
-  periodo: string;
+  desde: string;
+  hasta: string;
   cuadricula: boolean;
   pagina: number;
 };
@@ -59,7 +62,8 @@ function enlaceA(vista: Vista, cambios: Partial<Vista> = {}): string {
     ...(v.origen === "" ? {} : { origen: v.origen }),
     ...(v.cliente === "" ? {} : { cliente: v.cliente }),
     ...(v.servicio === "" ? {} : { servicio: v.servicio }),
-    ...(v.periodo === "" ? {} : { periodo: v.periodo }),
+    desde: v.desde,
+    hasta: v.hasta,
     ...(v.cuadricula ? { vista: "cuadricula" } : {}),
     ...(v.pagina > 1 ? { pagina: String(v.pagina) } : {}),
   }).toString();
@@ -131,9 +135,7 @@ export default async function Documentos({ searchParams }: PropsListado) {
   const { email, rol } = sesion.usuario;
   const prisma = armado().prisma;
   const buscar = texto(parametros.buscar);
-  const periodo = /^\d{4}-\d{2}$/.test(texto(parametros.periodo))
-    ? texto(parametros.periodo)
-    : "";
+  const { hoy, periodo } = periodoDePantalla(parametros, "este-mes");
 
   const [documentos, usuarios] = await Promise.all([
     prisma.documento.findMany({
@@ -221,7 +223,8 @@ export default async function Documentos({ searchParams }: PropsListado) {
     origen: origenPedido,
     cliente: texto(parametros.cliente),
     servicio: texto(parametros.servicio),
-    periodo,
+    desde: periodo.desde,
+    hasta: periodo.hasta,
     cuadricula: parametros.vista === "cuadricula",
     pagina: 1,
   };
@@ -231,7 +234,8 @@ export default async function Documentos({ searchParams }: PropsListado) {
       (vista.origen === "" || f.origen === vista.origen) &&
       (vista.cliente === "" || f.cliente?.id === vista.cliente) &&
       (vista.servicio === "" || f.servicio?.id === vista.servicio) &&
-      (periodo === "" || f.mes === periodo) &&
+      f.mes >= periodo.desde &&
+      f.mes <= periodo.hasta &&
       (buscado === "" || normal(f.nombre).includes(buscado)),
   );
   const paginas = Math.max(1, Math.ceil(filtradas.length / POR_PAGINA));
@@ -385,16 +389,8 @@ export default async function Documentos({ searchParams }: PropsListado) {
               </option>
             ))}
           </select>
-          <label className="sr-only" htmlFor="filtro-periodo">
-            Período
-          </label>
-          <input
-            id="filtro-periodo"
-            type="month"
-            name="periodo"
-            defaultValue={periodo}
-            className={cn(CLASES_DE_CONTROL, "sm:w-40")}
-          />
+          <input type="hidden" name="desde" value={periodo.desde} />
+          <input type="hidden" name="hasta" value={periodo.hasta} />
           {vista.origen === "" ? null : (
             <input type="hidden" name="origen" value={vista.origen} />
           )}
@@ -408,6 +404,7 @@ export default async function Documentos({ searchParams }: PropsListado) {
             Filtrar
           </button>
         </form>
+        <FiltroDePeriodo hoy={hoy} periodo={periodo} />
         <FilaDeFiltros>
           <FiltroEnlace
             href={enlaceA(vista, { origen: "" })}

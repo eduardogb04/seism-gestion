@@ -215,10 +215,11 @@ type ConsultaDe<D> = {
   }[];
   /** Solo los que tienen la casilla marcada en cada una de estas columnas. */
   readonly marcadas: readonly ColumnaDeSiNo<D>[];
-  /** Solo los de un mes (`aaaa-mm`) de una columna de día. Ninguno no filtra. */
-  readonly mes: {
+  /** Solo los de un tramo de días `[desde, hasta)` (`aaaa-mm-dd`) de una columna de día. Ninguno no filtra. */
+  readonly periodo: {
     readonly columna: ColumnaDeTexto<D>;
-    readonly mes: string;
+    readonly desde: string;
+    readonly hasta: string;
   } | null;
   readonly orden: ColumnaDeOrden<D>;
   readonly direccion: "asc" | "desc";
@@ -247,8 +248,6 @@ export type RepositorioDe<D> = {
       readonly exacto: boolean;
     }[],
   ): Promise<RegistroDe<D> | null>;
-  /** Los meses (`aaaa-mm`) de los no eliminados en una columna de día, del más nuevo al más viejo. */
-  mesesCon(columna: ColumnaDeTexto<D>): Promise<readonly string[]>;
   /** ¿Hay algún no eliminado con exactamente ese valor en `columna`? */
   hayVigenteCon(columna: ColumnaDeTexto<D>, valor: string): Promise<boolean>;
   /**

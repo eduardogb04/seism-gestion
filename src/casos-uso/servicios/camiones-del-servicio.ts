@@ -96,7 +96,7 @@ export function crearCasosUsoCamionesDelServicio({
             buscaEn: [],
             filtros: [{ columna: "clienteId", igual: servicio.clienteId }],
             marcadas: [],
-            mes: null,
+            periodo: null,
             orden: "patenteTractor",
             direccion: "asc",
             saltear: 0,

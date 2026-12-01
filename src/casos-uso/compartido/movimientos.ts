@@ -248,7 +248,7 @@ export async function cuentasActivas(
     buscaEn: [],
     filtros: [],
     marcadas: ["activa"],
-    mes: null,
+    periodo: null,
     orden: "nombre",
     direccion: "asc",
     saltear: 0,

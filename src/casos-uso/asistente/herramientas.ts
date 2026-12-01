@@ -54,7 +54,10 @@ export const ESQUEMAS = {
         .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "La hora va como hh:mm.")
         .nullish()
         .transform((valor) => valor ?? null),
-      para_todos: z.boolean(),
+      para_todos: z
+        .boolean()
+        .nullish()
+        .transform((valor) => valor ?? false),
     })
     .strict(),
   registrar_egreso_desde_adjunto: z
@@ -193,7 +196,7 @@ export const DEFINICIONES: readonly DefinicionDeHerramienta[] = [
             "true si lo ve todo el equipo; false si es solo de la persona.",
         },
       },
-      ["titulo", "fecha", "para_todos"],
+      ["titulo", "fecha"],
     ),
   },
   {

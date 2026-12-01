@@ -5,6 +5,11 @@
  * arma la ficha de confirmación **con datos de la base, no con el texto del
  * modelo**. El mismo control se repite al confirmar, justo antes de escribir.
  */
+
+import {
+  admiteCarga,
+  type EstadoServicio,
+} from "../../dominio/servicios/estados.ts";
 import type {
   ArgumentosDeRecordatorio,
   ArgumentosDeTildarHito,
@@ -20,6 +25,7 @@ export type LectorDeHitos = {
     readonly codigo: string;
     readonly titulo: string;
     readonly cliente: string;
+    readonly etapa: EstadoServicio;
   } | null>;
   /** El hito vigente (no dado de baja) con ese id, o `null`. */
   hitoPorId(id: string): Promise<{
@@ -44,6 +50,13 @@ export async function prepararTildarHito(
   const servicio = await lector.servicioPorCodigo(argumentos.servicio);
   if (servicio === null) {
     return { ok: false, motivo: "No existe ese servicio." };
+  }
+  if (!admiteCarga(servicio.etapa, "tildarHito")) {
+    return {
+      ok: false,
+      motivo:
+        "Ese servicio no está en ejecución: en esa etapa no se tildan hitos.",
+    };
   }
   const hito = await lector.hitoPorId(argumentos.hitoId);
   if (hito === null || hito.servicioId !== servicio.id) {

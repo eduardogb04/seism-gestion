@@ -64,46 +64,56 @@ export function crearConversadorOpenRouter(
       const modelo =
         (await opciones.configuracion.leer(CLAVE_MODELO_ASISTENTE)) ??
         MODELO_POR_DEFECTO;
-      let respuesta: Response;
-      try {
-        respuesta = await pedir(URL_OPENROUTER, {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${opciones.llave}`,
-            "Content-Type": "application/json",
-            "X-Title": "SeisM Gestion",
-          },
-          body: JSON.stringify({
-            model: modelo,
-            temperature: 0,
-            max_tokens: 700,
-            usage: { include: true },
-            messages: pregunta.mensajes.map(mensajeDeApi),
-            tools: pregunta.herramientas.map((h) => ({
-              type: "function",
-              function: {
-                name: h.nombre,
-                description: h.descripcion,
-                parameters: h.parametros,
-              },
-            })),
-            tool_choice: "auto",
-          }),
-          signal: AbortSignal.timeout(TIEMPO_MAXIMO_MS),
-        });
-      } catch (causa) {
-        throw nuevoError(
-          catalogo.IA_0003,
-          {
-            motivo:
-              causa instanceof Error && causa.name === "TimeoutError"
-                ? "el proveedor no respondió en 60 segundos"
-                : "no se pudo conectar con el proveedor",
-          },
-          causa,
-        );
+      const intentar = async (): Promise<{
+        respuesta: Response;
+        texto: string;
+      }> => {
+        let respuesta: Response;
+        try {
+          respuesta = await pedir(URL_OPENROUTER, {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${opciones.llave}`,
+              "Content-Type": "application/json",
+              "X-Title": "SeisM Gestion",
+            },
+            body: JSON.stringify({
+              model: modelo,
+              temperature: 0,
+              max_tokens: 700,
+              usage: { include: true },
+              messages: pregunta.mensajes.map(mensajeDeApi),
+              tools: pregunta.herramientas.map((h) => ({
+                type: "function",
+                function: {
+                  name: h.nombre,
+                  description: h.descripcion,
+                  parameters: h.parametros,
+                },
+              })),
+              tool_choice: "auto",
+            }),
+            signal: AbortSignal.timeout(TIEMPO_MAXIMO_MS),
+          });
+        } catch (causa) {
+          throw nuevoError(
+            catalogo.IA_0003,
+            {
+              motivo:
+                causa instanceof Error && causa.name === "TimeoutError"
+                  ? "el proveedor no respondió en 60 segundos"
+                  : "no se pudo conectar con el proveedor",
+            },
+            causa,
+          );
+        }
+        return { respuesta, texto: await respuesta.text() };
+      };
+      // Un 5xx (por ejemplo «respuesta vacía» del proveedor) se reintenta una vez.
+      let { respuesta, texto } = await intentar();
+      if (respuesta.status >= 500) {
+        ({ respuesta, texto } = await intentar());
       }
-      const texto = await respuesta.text();
       let json: unknown = null;
       try {
         json = JSON.parse(texto);

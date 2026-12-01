@@ -59,13 +59,16 @@ function lectorDeHitos(): LectorDeHitos {
           cliente: { select: { razonSocial: true, nombreCorto: true } },
         },
       });
-      return s === null
+      const etapa =
+        s === null ? null : (await armado().servicios.ver(s.id)).etapa;
+      return s === null || etapa === null
         ? null
         : {
             id: s.id,
             codigo: s.codigo,
             titulo: s.titulo,
             cliente: s.cliente.nombreCorto ?? s.cliente.razonSocial,
+            etapa,
           };
     },
     async hitoPorId(id) {

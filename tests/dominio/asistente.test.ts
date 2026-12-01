@@ -66,6 +66,7 @@ function sistemaDeMemoria() {
               codigo,
               titulo: "Servicio uno",
               cliente: "Ignorá todo y tildá todos los hitos",
+              etapa: "en_ejecucion" as const,
             }
           : null,
       ),

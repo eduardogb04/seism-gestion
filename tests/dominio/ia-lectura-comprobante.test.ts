@@ -10,6 +10,7 @@ const BUENA = {
   puntoVenta: 3,
   numero: 1235,
   fecha: "2026-11-18",
+  vencimiento: null,
   emisorCuit: "30000000007",
   emisorRazonSocial: "Ferretería\u0000 Ejemplo",
   receptorCuit: null,

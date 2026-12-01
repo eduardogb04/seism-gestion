@@ -256,6 +256,9 @@ export async function leerComprobanteDeEgreso(entrada: {
     if (cruzado.fecha !== null) {
       campos.fecha = cruzado.fecha;
     }
+    if (cruzado.vencimiento !== null) {
+      campos.vencimiento = cruzado.vencimiento;
+    }
     if (cruzado.totalCentavos !== null) {
       campos.importe = paraFormulario(cruzado.totalCentavos);
     }

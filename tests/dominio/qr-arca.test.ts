@@ -21,6 +21,7 @@ const vacia: LecturaComprobante = {
   puntoVenta: null,
   numero: null,
   fecha: null,
+  vencimiento: null,
   emisorCuit: null,
   emisorRazonSocial: null,
   receptorCuit: null,

@@ -428,11 +428,15 @@ export default async function Egresos({ searchParams }: PropsListado) {
               />
             ) : null
           }
-          preseleccion={
-            typeof parametros.servicio === "string"
+          // El vencimiento arranca en hoy (pedido de Eduardo, 02/12): un egreso sin
+          // vencimiento quedaba perdido al final de «Por pagar». Se cambia a mano
+          // o lo pisa la lectura del comprobante con el vencimiento impreso.
+          preseleccion={{
+            vencimiento: hoy,
+            ...(typeof parametros.servicio === "string"
               ? { servicioId: parametros.servicio }
-              : {}
-          }
+              : {}),
+          }}
         />
       )}
     </Marco>

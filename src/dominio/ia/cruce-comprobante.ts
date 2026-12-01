@@ -28,6 +28,8 @@ export type LecturaComprobante = {
   readonly puntoVenta: number | null;
   readonly numero: number | null;
   readonly fecha: string | null;
+  /** «Fecha de Vto. para el pago» / «Vencimiento», si está impresa. */
+  readonly vencimiento: string | null;
   readonly emisorCuit: string | null;
   readonly emisorRazonSocial: string | null;
   readonly receptorCuit: string | null;
@@ -54,6 +56,7 @@ export type ComprobanteCruzado = {
   readonly puntoVenta: number | null;
   readonly numero: number | null;
   readonly fecha: string | null;
+  readonly vencimiento: string | null;
   readonly emisorCuit: string | null;
   readonly emisorRazonSocial: string | null;
   readonly moneda: "ARS" | "USD" | null;
@@ -385,6 +388,12 @@ export function cruzarComprobante(entrada: {
     puntoVenta,
     numero,
     fecha,
+    // Un vencimiento anterior a la fecha es una lectura cruzada: no se usa.
+    vencimiento:
+      lectura.vencimiento !== null &&
+      (fecha === null || lectura.vencimiento >= fecha)
+        ? lectura.vencimiento
+        : null,
     emisorCuit,
     emisorRazonSocial,
     moneda,

@@ -21,7 +21,7 @@ import type { ValorJson } from "../../puertos/ia.ts";
 
 export const PERFIL_COMPROBANTE = "lectura-comprobante";
 export const PERFIL_RETENCION = "lectura-retencion";
-export const VERSION_PROMPT_COMPROBANTE = "comprobante-2026-12-02.1";
+export const VERSION_PROMPT_COMPROBANTE = "comprobante-2026-12-02.2";
 export const VERSION_PROMPT_RETENCION = "retencion-2026-12-02.1";
 
 const TIPOS = [
@@ -67,6 +67,10 @@ export const esquemaLecturaComprobante = z.strictObject({
   puntoVenta: z.number().int().min(0).max(99999).nullable(),
   numero: z.number().int().min(0).max(99999999).nullable(),
   fecha: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .nullable(),
+  vencimiento: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/)
     .nullable(),
@@ -149,6 +153,7 @@ export const INSTRUCCIONES_COMPROBANTE = `Sos un transcriptor de comprobantes fi
 
 ${REGLAS_COMUNES}
 - tipoComprobante: factura_a, factura_b, factura_c, nc_a/nc_b/nc_c (nota de crédito), nd_a/nd_b/nd_c (nota de débito), ticket (tique de controlador fiscal, o de estacionamiento, peaje o combustible sin letra), recibo, liquidacion. La letra de la factura está en el recuadro de arriba al centro.
+- fecha: la «Fecha de Emisión» (o «Fecha»). NO es la de vencimiento, ni la del período facturado, ni la del CAE. vencimiento: la «Fecha de Vto. para el pago» o «Vencimiento» (no el «Vto. de CAE»), o null.
 - puntoVenta y numero: los de «Punto de Venta» y «Comp. Nro» (0003-00001235 es puntoVenta 3, numero 1235). En un ticket, los que figuren; si no hay, null.
 - Estos comprobantes son COMPRAS de SeisM: SeisM SRL es siempre el RECEPTOR (el cliente), nunca el emisor. emisorCuit y emisorRazonSocial son los de quien vende: el bloque de arriba (Razón Social, Domicilio Comercial, Condición frente al IVA, y el CUIT junto a Punto de Venta, Ingresos Brutos e Inicio de Actividades). receptorCuit es el del bloque del cliente («Apellido y Nombre / Razón Social», «Señor(es)», «Cliente»), que es el de SeisM. Si el único CUIT que ves es el de SeisM, emisorCuit va null.
 - netos: una entrada por alícuota de IVA discriminada (21, 10.5, 27, 5, 2.5 o 0) con su neto gravado y su IVA. Solo en facturas y notas A o M; en B, C y tickets dejá netos vacío.
@@ -200,6 +205,7 @@ export function lecturaDeComprobante(
     puntoVenta: salida.puntoVenta,
     numero: salida.numero,
     fecha: salida.fecha,
+    vencimiento: salida.vencimiento,
     emisorCuit: soloDigitos(salida.emisorCuit),
     emisorRazonSocial: salida.emisorRazonSocial,
     receptorCuit: soloDigitos(salida.receptorCuit),

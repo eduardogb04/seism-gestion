@@ -124,6 +124,7 @@ import type { AlmacenDocumentos } from "../../puertos/almacen-documentos.ts";
 import type { EstadoLogin, Identidad } from "../../puertos/identidad.ts";
 import { type Entorno, validarEntorno } from "../entorno.ts";
 import { crearAlmacenDocumentos, nuevaClaveDocumento } from "./almacen.ts";
+import { type ArmadoIa, armarIa } from "./ia.ts";
 import {
   elegirIdentidad,
   generarEstadoLogin,
@@ -183,6 +184,8 @@ export type Armado = {
   readonly tablero: CasosUsoTablero;
   /** Bajar un documento adjunto, de cualquier registro (F2-05). */
   readonly documentos: CasosUsoDocumentos;
+  /** La puerta única a la IA (A1): `interpretar` con tope, registro y validación. */
+  readonly ia: ArmadoIa;
   /** El panel de salud (`/salud`): `listarSalud` con sus puertos armados. */
   readonly salud: () => Promise<Salud>;
   generarEstadoLogin(): EstadoLogin;
@@ -322,6 +325,7 @@ function armar(): Armado {
     }),
     tablero: crearCasosUsoTablero({ transaccional, reloj }),
     documentos: crearCasosUsoDocumentos({ transaccional, almacen }),
+    ia: armarIa(entorno, prisma, reloj),
     salud: armarSalud(prisma, reloj),
     almacen,
     generarEstadoLogin,

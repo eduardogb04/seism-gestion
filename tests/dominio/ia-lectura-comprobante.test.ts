@@ -1,0 +1,151 @@
+import { describe, expect, test } from "vitest";
+import { crearIaOpenRouter } from "../../src/adaptadores/ia-openrouter/ia-openrouter.ts";
+import {
+  esquemaLecturaComprobante,
+  limpiarTexto,
+} from "../../src/casos-uso/ia/lectura-comprobante.ts";
+
+const BUENA = {
+  tipoComprobante: "factura_a",
+  puntoVenta: 3,
+  numero: 1235,
+  fecha: "2026-11-18",
+  emisorCuit: "30000000007",
+  emisorRazonSocial: "Ferretería\u0000 Ejemplo",
+  receptorCuit: null,
+  moneda: "ARS",
+  tipoCambio: null,
+  total: 124000,
+  netos: [{ alicuota: "21", neto: 100000, iva: 21000 }],
+  noGravado: null,
+  exento: null,
+  percepcionIva: null,
+  percepcionesIibb: [],
+  impuestosInternos: null,
+  otros: null,
+  confianza: {
+    tipo: "alta",
+    numero: "alta",
+    fecha: "alta",
+    proveedor: "alta",
+    total: "alta",
+    desglose: "alta",
+  },
+};
+
+describe("esquema de lectura de comprobantes", () => {
+  test("acepta lo esperado y limpia los textos", () => {
+    const leido = esquemaLecturaComprobante.parse(BUENA);
+    expect(leido.emisorRazonSocial).toBe("Ferretería Ejemplo");
+  });
+
+  test("es cerrado: un campo de más (una orden del documento) lo rechaza", () => {
+    expect(
+      esquemaLecturaComprobante.safeParse({
+        ...BUENA,
+        registrarPago: 1_000_000,
+      }).success,
+    ).toBe(false);
+  });
+
+  test("rechaza importes negativos, tipos inventados y fechas raras", () => {
+    expect(
+      esquemaLecturaComprobante.safeParse({ ...BUENA, total: -1 }).success,
+    ).toBe(false);
+    expect(
+      esquemaLecturaComprobante.safeParse({ ...BUENA, tipoComprobante: "pago" })
+        .success,
+    ).toBe(false);
+    expect(
+      esquemaLecturaComprobante.safeParse({ ...BUENA, fecha: "mañana" })
+        .success,
+    ).toBe(false);
+  });
+
+  test("limpiarTexto recorta y saca caracteres de control", () => {
+    expect(limpiarTexto(5)("  a\u0007b\n\nc  def")).toBe("ab c ");
+  });
+});
+
+describe("adaptador de OpenRouter (sin red)", () => {
+  const respuesta = (cuerpo: unknown, estado = 200) =>
+    Promise.resolve(new Response(JSON.stringify(cuerpo), { status: estado }));
+  const configuracion = {
+    leer: (clave: string) =>
+      Promise.resolve(
+        clave === "ia.modelo.lectura" ? "proveedor/modelo" : null,
+      ),
+  };
+
+  test("manda la imagen y el esquema, y devuelve el costo real en micro-dólares", async () => {
+    const pedidos: { url: string; cuerpo: Record<string, unknown> }[] = [];
+    const ia = crearIaOpenRouter({
+      llave: "llave-de-prueba",
+      configuracion,
+      pedir: ((url: string, init: { body: string }) => {
+        pedidos.push({ url, cuerpo: JSON.parse(init.body) });
+        return respuesta({
+          model: "proveedor/modelo",
+          choices: [{ message: { content: '{"a":1}' } }],
+          usage: { total_tokens: 100, cost: 0.000347 },
+        });
+      }) as typeof fetch,
+    });
+    const r = await ia.responder({
+      perfil: "lectura-comprobante",
+      entrada: "transcribí",
+      instrucciones: "sistema",
+      adjuntos: [{ mime: "image/jpeg", base64: "AAAA" }],
+      esquemaJson: { type: "object" },
+    });
+    expect(r.costoMicroUsd).toBe(347n);
+    expect(r.salida).toEqual({ a: 1 });
+    expect(pedidos[0]?.url).toBe(
+      "https://openrouter.ai/api/v1/chat/completions",
+    );
+    expect(pedidos[0]?.cuerpo.model).toBe("proveedor/modelo");
+    expect(pedidos[0]?.cuerpo.temperature).toBe(0);
+    expect(JSON.stringify(pedidos[0]?.cuerpo)).not.toContain("llave-de-prueba");
+  });
+
+  test("si el modelo no admite json_schema, reintenta con json_object", async () => {
+    let llamadas = 0;
+    const ia = crearIaOpenRouter({
+      llave: "x",
+      configuracion,
+      pedir: (() => {
+        llamadas += 1;
+        return llamadas === 1
+          ? respuesta({ error: "no" }, 400)
+          : respuesta({
+              choices: [{ message: { content: '```json\n{"b":2}\n```' } }],
+              usage: { total_tokens: 10, cost: 0 },
+            });
+      }) as typeof fetch,
+    });
+    const r = await ia.responder({
+      perfil: "lectura-retencion",
+      entrada: "x",
+      esquemaJson: { type: "object" },
+    });
+    expect(llamadas).toBe(2);
+    expect(r.salida).toEqual({ b: 2 });
+  });
+
+  test("un error de HTTP es IA-0003 y no lleva la llave", async () => {
+    const ia = crearIaOpenRouter({
+      llave: "llave-secreta",
+      configuracion,
+      pedir: (() => respuesta({ error: "caído" }, 502)) as typeof fetch,
+    });
+    const error = await ia
+      .responder({ perfil: "lectura-comprobante", entrada: "x" })
+      .catch((e: unknown) => e);
+    expect(JSON.stringify(error, Object.getOwnPropertyNames(error))).toContain(
+      "IA-0003",
+    );
+    expect(
+      JSON.stringify(error, Object.getOwnPropertyNames(error)),
+    ).not.toContain("llave-secreta");
+  });
+});

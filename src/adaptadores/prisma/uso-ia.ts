@@ -33,6 +33,9 @@ export function crearRepositorioUsoIa(prisma: PrismaClient): RepositorioUsoIa {
           propuesta:
             registro.propuesta === null ? Prisma.JsonNull : registro.propuesta,
           propuestaValida: registro.propuestaValida,
+          ...(registro.pedidoPor === undefined
+            ? {}
+            : { pedidoPor: registro.pedidoPor }),
         },
       });
     },

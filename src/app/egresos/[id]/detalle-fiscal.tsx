@@ -16,6 +16,7 @@ import { armado } from "../../../infraestructura/arranque/armado.ts";
 import { Boton } from "../../_ui/boton.tsx";
 import { CampoFilas, ErrorGeneral } from "../../_ui/campo-filas.tsx";
 import { FormularioAbm } from "../../_ui/formulario-abm.tsx";
+import { LectorDeComprobante } from "../../ia/lector-de-comprobante.tsx";
 import { aplicarAtajoFiscal, guardarDetalleFiscal } from "../acciones.ts";
 
 const ATAJOS = [
@@ -48,6 +49,9 @@ export async function DetalleFiscalDelEgreso({
         <p className="mb-3 text-texto-3" data-sin-detalle-fiscal>
           Sin detalle fiscal.
         </p>
+      ) : null}
+      {puedeEscribir ? (
+        <LectorDeComprobante modo="detalle" egresoId={egresoId} />
       ) : null}
       {puedeEscribir ? (
         <div className="mb-4 flex flex-wrap items-center gap-2">

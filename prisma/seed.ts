@@ -99,12 +99,29 @@ const CONFIGURACION_POR_DEFECTO: ReadonlyArray<{
   // Valores inventados de arranque.
   // El tope de gasto del mes: si el gasto del mes más el costo estimado de
   // la llamada lo supera, `interpretar` no llama y lanza IA-0001.
-  { clave: "ia.tope_mensual_usd", valor: "10.00" },
   // Costo estimado de una llamada, para el perfil que no tenga su propia
   // clave `ia.costo_estimado_usd.<perfil>`.
   { clave: "ia.costo_estimado_usd.defecto", valor: "0.01" },
   // Los días que cuenta «Vence en los próximos N días» en el inicio.
   { clave: "calendario.dias_de_aviso", valor: "30" },
+];
+
+/**
+ * Claves que se siembran **solo si faltan**: un administrador las cambia desde
+ * Configuración y el seed no pisa lo que ya cargó (A1).
+ */
+const CONFIGURACION_SOLO_SI_FALTA: ReadonlyArray<{
+  readonly clave: string;
+  readonly valor: string;
+}> = [
+  // El tope de gasto del mes en IA (USD): si el gasto del mes más el costo
+  // estimado de la llamada lo supera, `interpretar` no llama y lanza IA-0001.
+  { clave: "ia.tope_mensual_usd", valor: "2.00" },
+  // El modelo con visión que lee comprobantes y certificados (OpenRouter).
+  { clave: "ia.modelo.lectura", valor: "google/gemini-2.5-flash-lite" },
+  // Lo que se estima que cuesta una lectura de comprobante o de certificado.
+  { clave: "ia.costo_estimado_usd.lectura-comprobante", valor: "0.005" },
+  { clave: "ia.costo_estimado_usd.lectura-retencion", valor: "0.005" },
 ];
 
 /**
@@ -126,6 +143,14 @@ export async function sembrar(
       await prisma.configuracion.create({ data: { clave, valor } });
     } else if (existente.valor !== valor) {
       await prisma.configuracion.update({ where: { clave }, data: { valor } });
+    }
+  }
+  for (const { clave, valor } of CONFIGURACION_SOLO_SI_FALTA) {
+    const existente = await prisma.configuracion.findUnique({
+      where: { clave },
+    });
+    if (existente === null) {
+      await prisma.configuracion.create({ data: { clave, valor } });
     }
   }
   await sembrarAdministradorInicial(prisma, opciones);

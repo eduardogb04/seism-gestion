@@ -121,6 +121,7 @@ export function VentanaDeCobro({
                 jurisdicciones={JURISDICCIONES}
                 conCertificado
                 agregar="Agregar retención"
+                lector={{ facturaId }}
               />
             ),
           }}

@@ -50,6 +50,7 @@ import {
   type PropsListado,
   ventanaPedida,
 } from "../catalogo/_abm/paginas.tsx";
+import { LectorDeComprobante } from "../ia/lector-de-comprobante.tsx";
 
 const { ruta } = EGRESOS;
 
@@ -413,6 +414,9 @@ export default async function Egresos({ searchParams }: PropsListado) {
           pedida={pedida}
           vuelta={consultaDe(vista)}
           rutaAlCerrar={enlace(ruta, vista)}
+          antesDelAlta={
+            puedeEscribir ? <LectorDeComprobante modo="alta" /> : null
+          }
           preseleccion={
             typeof parametros.servicio === "string"
               ? { servicioId: parametros.servicio }

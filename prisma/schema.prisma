@@ -63,9 +63,12 @@ model UsoIa {
   // Nullable hasta que existan usuarios (lote 8), igual que en `configuracion`.
   decididoPor     String?   @map("decidido_por") @db.Uuid
   decididoEn      DateTime? @map("decidido_en") @db.Timestamptz(3)
+  // Quién pidió la lectura (A1): sirve al límite por persona y al panel de Configuración → IA.
+  pedidoPor       String?   @map("pedido_por") @db.Uuid
 
   // El tope suma el gasto de un mes: se busca por `en`.
   @@index([en])
+  @@index([pedidoPor, en])
   @@map("uso_ia")
 }
 

@@ -17,9 +17,9 @@
  * Todo inventado.
  */
 
-import { type Browser, expect, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
+import { asegurarOperadora } from "./_arnes/servicio.ts";
 
-const ADMIN = "admin@ejemplo.test";
 const OPERADORA = "operador.catalogos@ejemplo.test";
 
 async function entrarComo(page: Page, email: string): Promise<void> {
@@ -27,26 +27,6 @@ async function entrarComo(page: Page, email: string): Promise<void> {
   await page.getByRole("link", { name: email }).click();
   await expect(page).toHaveURL(/\/sesion$/);
   await expect(page.locator("[data-email-sesion]")).toHaveText(email);
-}
-
-async function asegurarOperadora(
-  browser: Browser,
-  baseURL: string | undefined,
-): Promise<void> {
-  const contexto = await browser.newContext(
-    baseURL === undefined ? {} : { baseURL },
-  );
-  const admin = await contexto.newPage();
-  await entrarComo(admin, ADMIN);
-  await admin.goto("/administracion/usuarios");
-  await expect(admin.getByRole("heading", { name: "Usuarios" })).toBeVisible();
-  if ((await admin.locator(`[data-usuario="${OPERADORA}"]`).count()) === 0) {
-    await admin.getByLabel("Email").fill(OPERADORA);
-    await admin.getByLabel("Rol", { exact: true }).selectOption("operador");
-    await admin.getByRole("button", { name: "Dar de alta" }).click();
-    await expect(admin.locator(`[data-usuario="${OPERADORA}"]`)).toBeVisible();
-  }
-  await contexto.close();
 }
 
 function fila(page: Page, texto: string | RegExp) {
@@ -105,18 +85,22 @@ test("una operadora paga un egreso en dos partes y otro en dólares desde una cu
     "page",
   );
   await expect(fila(page, /Honorarios contables/)).toContainText(
-    "ARS 300.000,00",
+    /ARS.?300[.]000,00/,
   );
   await expect(fila(page, /Honorarios contables/)).toContainText(/\d+ días?/);
-  await expect(fila(page, /Curso de capacitación/)).toContainText("USD 500,00");
-  // El otro Combustible (12/10) está sin pagar; el del 03/09 está pagado entero.
-  await expect(fila(page, /03\/09\/2026/)).toHaveCount(0);
-  await page.getByLabel("Ver también los pagados").check();
-  await page.getByRole("button", { name: "Aplicar" }).click();
-  await expect(fila(page, /03\/09\/2026/)).toContainText("ARS 0,00");
+  await expect(fila(page, /Curso de capacitación/)).toContainText(
+    /USD.?500,00/,
+  );
+  // El Combustible sin pagar (sin vencimiento) se ve; el pagado entero, solo con la casilla.
+  const combustibles = fila(page, /^Combustible .*Vehículos/);
+  await expect(combustibles).toHaveCount(1);
+  await page.getByRole("link", { name: "Ver también los pagados" }).click();
+  await expect(combustibles).toHaveCount(2);
   // Con la casilla, la fila saldada se ve pero no ofrece pagar; la que debe, sí.
   await expect(
-    fila(page, /03\/09\/2026/).getByRole("link", { name: "Registrar pago" }),
+    combustibles.filter({ hasText: /ARS.?0,00/ }).getByRole("link", {
+      name: "Registrar pago",
+    }),
   ).toHaveCount(0);
   await expect(
     fila(page, /Honorarios contables/).getByRole("link", {
@@ -134,29 +118,34 @@ test("una operadora paga un egreso en dos partes y otro en dólares desde una cu
       .getByRole("dialog", { name: "Registrar pago" })
       .locator("[data-pendiente]"),
   ).toHaveText("USD 500,00");
-  await page.getByRole("dialog").getByRole("link", { name: "Cerrar" }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Cerrar" })
+    .click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page).toHaveURL(/\/egresos\?/);
   await expect(
-    fila(page, /03\/09\/2026/).getByRole("link", { name: "Registrar pago" }),
+    fila(page, /03.09.2026/).getByRole("link", { name: "Registrar pago" }),
   ).toHaveCount(0);
   await page.goto("/egresos/pagos");
 
-  // Tocar el título de una columna ordena; la fila entera lleva al egreso.
+  // Tocar el título de una columna ordena (la lista se parte en Vencido y Próximo: cada grupo con su cabecera); la fila entera lleva al egreso.
   await page
-    .getByRole("columnheader", { name: "Concepto" })
+    .getByRole("columnheader", { name: "Egreso" })
+    .first()
     .getByRole("link")
     .click();
   await expect(page).toHaveURL(/orden=concepto&direccion=asc/);
   await expect(
-    page.getByRole("columnheader", { name: "Concepto" }),
+    page.getByRole("columnheader", { name: "Egreso" }).first(),
   ).toHaveAttribute("aria-sort", "ascending");
   await page
-    .getByRole("columnheader", { name: "Concepto" })
+    .getByRole("columnheader", { name: "Egreso" })
+    .first()
     .getByRole("link")
     .click();
   await expect(
-    page.getByRole("columnheader", { name: "Concepto" }),
+    page.getByRole("columnheader", { name: "Egreso" }).first(),
   ).toHaveAttribute("aria-sort", "descending");
 
   // 2. Pagar desde *Por pagar*: la ventana dice lo que falta y, al guardar, vuelve al listado.
@@ -183,7 +172,7 @@ test("una operadora paga un egreso en dos partes y otro en dólares desde una cu
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page).toHaveURL(/\/egresos\/pagos\?/);
   await expect(fila(page, /Honorarios contables/)).toContainText(
-    "ARS 200.000,00",
+    /ARS.?200[.]000,00/,
   );
   await abrirEgreso(page, "Honorarios contables");
   await expect(page.locator("[data-pagado]")).toHaveText("ARS 300.000,00");
@@ -255,9 +244,9 @@ test("una operadora paga un egreso en dos partes y otro en dólares desde una cu
   await page.goto("/catalogo/cuentas");
   await fila(page, /^Caja/).getByRole("link", { name: "Dar de baja" }).click();
   await page.getByRole("button", { name: "Confirmar baja" }).click();
-  await expect(
-    page.getByRole("dialog", { name: "Baja de cuenta" }),
-  ).toContainText("DOM-0010");
+  await expect(page.getByRole("dialog", { name: "Dar de baja" })).toContainText(
+    "DOM-0010",
+  );
 
   await abrirEgreso(page, "Notebook para el equipo");
   await fila(page, /05\/10\/2026/)

@@ -45,13 +45,18 @@ const { cookie, punto } = vi.hoisted(() => ({
 }));
 
 vi.mock("next/headers.js", () => ({
+  // Sin `referer`: la acción redirige, como desde una página sin origen.
+  headers: async () => new Headers(),
   cookies: async () => ({
     get: (nombre: string) =>
-      nombre === "seism_sesion" && cookie.valor !== undefined
+      nombre === "__Host-seism_sesion" && cookie.valor !== undefined
         ? { name: nombre, value: cookie.valor }
         : undefined,
   }),
 }));
+
+// `refresh` solo existe dentro de una acción de servidor de Next.
+vi.mock("next/cache.js", () => ({ refresh: () => undefined }));
 
 vi.mock("../../src/infraestructura/arranque/armado.ts", () => ({
   armado: () => punto.armado,

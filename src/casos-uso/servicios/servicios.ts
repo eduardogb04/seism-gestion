@@ -27,7 +27,15 @@ import {
   generarCodigoLegible,
   identificadorDesde,
 } from "../../dominio/compartido/identificador.ts";
-import { type Reloj, RelojFijo } from "../../dominio/compartido/reloj.ts";
+import {
+  diferenciaEnDias,
+  esDiaValido,
+  type FechaHora,
+  formatearISO,
+  parsearISO,
+  type Reloj,
+  RelojFijo,
+} from "../../dominio/compartido/reloj.ts";
 import {
   admiteBaja,
   cicloServicio,
@@ -35,9 +43,14 @@ import {
   ESTADO_INICIAL,
   ESTADOS_SERVICIO,
   type EstadoServicio,
+  inicioRealDe,
   PREFIJO_DE_CODIGO,
   transicionesManualesDesde,
 } from "../../dominio/servicios/estados.ts";
+import {
+  recursoDeLinea,
+  TIPOS_DE_RECURSO_DE_PLANTILLA,
+} from "../../dominio/servicios/recurso-de-plantilla.ts";
 import type { GeneradorId } from "../../puertos/generador-id.ts";
 import {
   type DatosServicio,
@@ -67,6 +80,7 @@ import {
   type CamposAbm,
   diaConBarras,
   type Escrito,
+  MARCADA,
   type OpcionAbm,
   type ValoresAbm,
 } from "../abm/definicion.ts";
@@ -174,6 +188,8 @@ export type DetalleDeServicio = {
   readonly estado: string;
   /** El estado como valor, para decidir qué etapa se dibuja. */
   readonly etapa: EstadoServicio;
+  /** Si se factura desde el sistema (R8); no: comprobante interno y sin orden de compra. */
+  readonly llevaFactura: boolean;
   /** Los estados por los que pasó, en orden y sin repetir; el actual incluido. */
   readonly recorridas: readonly EstadoServicio[];
   /** Cada dato con su etiqueta, en el orden en que se muestra. */
@@ -189,9 +205,28 @@ export type DetalleDeServicio = {
     readonly marcado: boolean;
   }[];
   readonly admiteBaja: boolean;
+  /** El inicio real, `dd/mm/aaaa`, si ya empezó la ejecución (R6). */
+  readonly inicioReal: string | null;
+  /** «Día N» de la obra, contando el del inicio como el 1; solo en «En ejecución». */
+  readonly diaDeObra: number | null;
   /** El servicio que este renueva (F4-07), si nació de cotizar la renovación de un vencimiento. */
   readonly renueva: { readonly id: string; readonly codigo: string } | null;
 };
+
+/** El día N de la obra: el del inicio es el 1. Solo mientras está «En ejecución». */
+function diaDeObra(
+  estado: EstadoServicio,
+  inicioReal: string | null,
+  hoy: FechaHora,
+): number | null {
+  if (estado !== "en_ejecucion" || inicioReal === null) {
+    return null;
+  }
+  const inicio = parsearISO(`${inicioReal}T00:00:00.000`);
+  return inicio.ok
+    ? Math.max(1, diferenciaEnDias(hoy, inicio.fechaHora) + 1)
+    : null;
+}
 
 export type CasosUsoServicios = {
   listar(
@@ -209,11 +244,13 @@ export type CasosUsoServicios = {
   ): Promise<ResultadoDeServicio>;
   /** La baja lógica: solo de un servicio que sigue «Creado». */
   marcarEliminado(actor: Actor, id: string): Promise<void>;
+  /** `inicioReal` (`aaaa-mm-dd`) solo se pide al pasar a «En ejecución». */
   cambiarEstado(
     actor: Actor,
     id: string,
     a: string,
     nota: string,
+    inicioReal?: string,
   ): Promise<void>;
   /** Reemplaza los sitios que abarca: todos tienen que ser sitios vigentes de su cliente. */
   guardarSitios(
@@ -268,7 +305,10 @@ async function responsables(
 type Leido =
   | {
       readonly ok: true;
-      readonly datos: Omit<DatosServicio, "codigo" | "modalidadFacturacion">;
+      readonly datos: Omit<
+        DatosServicio,
+        "codigo" | "modalidadFacturacion" | "fechaInicioReal"
+      >;
     }
   | { readonly ok: false; readonly errores: ErroresPorCampo };
 
@@ -297,6 +337,83 @@ async function leer(
 
 function etiquetaDe(opciones: readonly OpcionAbm[], valor: string): string {
   return opciones.find((opcion) => opcion.valor === valor)?.etiqueta ?? valor;
+}
+
+/**
+ * Crea como recursos del servicio los de las líneas de una plantilla de
+ * recursos (`tipo | descripción | cantidad`), sin fechas. Los usa aplicar la
+ * plantilla a mano y el alta del servicio, dentro de la transacción de quien llama.
+ */
+export async function agregarRecursosDeLineas(
+  actor: Actor,
+  repos: RepositoriosEnTransaccion,
+  reloj: Reloj,
+  generadorId: GeneradorId,
+  servicioId: string,
+  lineas: readonly string[],
+): Promise<void> {
+  for (const linea of lineas) {
+    const recurso = recursoDeLinea(linea);
+    // Una línea de camión (de antes de R11) se ignora: los camiones son del cliente.
+    if (
+      recurso === null ||
+      !(TIPOS_DE_RECURSO_DE_PLANTILLA as readonly string[]).includes(
+        recurso.tipo,
+      )
+    ) {
+      continue;
+    }
+    await repos.recursos.crear(
+      actor,
+      crearAuditable(
+        {
+          servicioId,
+          id: identificadorDesde<string>(generadorId.generar()),
+          tipo: recurso.tipo,
+          camionId: null,
+          descripcion: recurso.descripcion,
+          cantidad: recurso.cantidad,
+          desde: null,
+          hasta: null,
+        },
+        actor,
+        reloj,
+      ),
+    );
+  }
+}
+
+/** Un servicio nuevo nace con los recursos de las plantillas propias de su tipo (las genéricas no). */
+async function copiarRecursosDelTipo(
+  actor: Actor,
+  repos: RepositoriosEnTransaccion,
+  reloj: Reloj,
+  generadorId: GeneradorId,
+  servicioId: string,
+  tipoServicioId: string,
+): Promise<void> {
+  const { registros } = await repos.abm("PlantillaRecursos").listar({
+    buscaEn: [],
+    filtros: [],
+    marcadas: [],
+    mes: null,
+    orden: "nombre",
+    direccion: "asc",
+    saltear: 0,
+    cantidad: TODAS,
+  });
+  for (const { valor } of registros) {
+    if (valor.tipoServicioId === tipoServicioId) {
+      await agregarRecursosDeLineas(
+        actor,
+        repos,
+        reloj,
+        generadorId,
+        servicioId,
+        valor.recursos,
+      );
+    }
+  }
 }
 
 /**
@@ -338,12 +455,21 @@ export async function altaDeServicio(
         ...leido.datos,
         // Se elige en «Adjudicado» (F3-03).
         modalidadFacturacion: null,
+        fechaInicioReal: null,
         codigo: codigo.codigo,
         id,
       },
       actor,
       enEsteInstante,
     ),
+  );
+  await copiarRecursosDelTipo(
+    actor,
+    repos,
+    enEsteInstante,
+    generadorId,
+    id,
+    leido.datos.tipoServicioId,
   );
   const [alta] = cicloServicio.crear(ESTADO_INICIAL, {
     en: ahora,
@@ -446,6 +572,7 @@ export function crearCasosUsoServicios({
           id === undefined ? null : await servicioVigente(repos, id);
         const guardado: ValoresAbm = actual?.valor ?? {
           modalidad: "puntual",
+          llevaFactura: true,
         };
         const campos = camposDeServicio(
           await responsables(repos, actual?.valor.responsableId),
@@ -457,6 +584,9 @@ export function crearCasosUsoServicios({
           escrito: Object.fromEntries(
             campos.flatMap(([nombre]) => {
               const valor = guardado[nombre];
+              if (typeof valor === "boolean") {
+                return valor ? [[nombre, MARCADA]] : [];
+              }
               return typeof valor === "string" ? [[nombre, valor]] : [];
             }),
           ),
@@ -470,6 +600,7 @@ export function crearCasosUsoServicios({
         const historial = await historialDe(repos, id);
         const estado = cicloServicio.estadoActual(historial);
         const dias = diasPorEtapa(historial, reloj.ahora());
+        const inicioReal = inicioRealDe(valor.fechaInicioReal, historial);
         const quien = await nombresDeActores(repos);
         const [cliente] = await repos
           .abm("Cliente")
@@ -500,6 +631,7 @@ export function crearCasosUsoServicios({
           titulo: valor.titulo,
           estado: ETIQUETAS_DE_ESTADO[estado],
           etapa: estado,
+          llevaFactura: valor.llevaFactura,
           recorridas: [...new Set(historial.eventos.map(({ a }) => a))],
           datos: [
             ["Cliente", cliente?.valor.razonSocial ?? ""],
@@ -544,7 +676,10 @@ export function crearCasosUsoServicios({
               dias: dias[posicion] ?? 0,
             }))
             .reverse(),
-          transiciones: transicionesManualesDesde(estado).map((destino) => ({
+          transiciones: transicionesManualesDesde(
+            estado,
+            valor.llevaFactura,
+          ).map((destino) => ({
             valor: destino,
             etiqueta: botonDeCambio(destino),
           })),
@@ -554,6 +689,8 @@ export function crearCasosUsoServicios({
             marcado: marcados.has(sitio.id),
           })),
           admiteBaja: admiteBaja(estado),
+          inicioReal: inicioReal === null ? null : diaConBarras(inicioReal),
+          diaDeObra: diaDeObra(estado, inicioReal, reloj.ahora()),
           renueva:
             original === null
               ? null
@@ -587,6 +724,9 @@ export function crearCasosUsoServicios({
           leido.datos.fechaInicioEstimada !== actual.valor.fechaInicioEstimada
         ) {
           await exigirEtapa(repos, id, "planificacion");
+        }
+        if (leido.datos.llevaFactura !== actual.valor.llevaFactura) {
+          await exigirEtapa(repos, id, "llevaFactura");
         }
         const nuevo = { ...actual.valor, ...leido.datos };
         const guardado: ValoresAbm = actual.valor;
@@ -656,7 +796,7 @@ export function crearCasosUsoServicios({
       });
     },
 
-    cambiarEstado(actor, id, a, nota) {
+    cambiarEstado(actor, id, a, nota, inicioReal = "") {
       return transaccional.ejecutar(async (repos) => {
         await exigirRol(
           repos.usuarios,
@@ -677,6 +817,7 @@ export function crearCasosUsoServicios({
           id,
           destino.data,
           leida.data === "" ? null : leida.data,
+          servicio.valor.llevaFactura,
         );
         // Sin escribir nada: el error deshace el evento que recién agregó el cambio.
         if (
@@ -684,6 +825,29 @@ export function crearCasosUsoServicios({
           servicio.valor.modalidadFacturacion === null
         ) {
           throw nuevoError(catalogo.DOM_0038, { id });
+        }
+        if (destino.data === "en_ejecucion") {
+          // De hoy hacia atrás: ISO de día contra ISO de día se compara como texto.
+          if (
+            !esDiaValido(inicioReal) ||
+            inicioReal > formatearISO(reloj.ahora()).slice(0, 10)
+          ) {
+            throw nuevoError(catalogo.DOM_0047, { id, inicioReal });
+          }
+          const conInicio = marcarActualizado(
+            servicio,
+            { ...servicio.valor, fechaInicioReal: inicioReal },
+            actor,
+            reloj,
+          );
+          if (!conInicio.ok) {
+            throw nuevoError(catalogo.DOM_0009, { entidad: "Servicio", id });
+          }
+          await repos.servicios.actualizar(
+            actor,
+            conInicio.valor,
+            "actualizar",
+          );
         }
         if (destino.data === "finalizado") {
           await generarVencimientos(actor, repos, reloj, generadorId, servicio);

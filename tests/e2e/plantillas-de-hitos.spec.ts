@@ -13,6 +13,7 @@
  */
 
 import { expect, type Page, test } from "@playwright/test";
+import { servicioAdjudicado } from "./_arnes/servicio.ts";
 
 const ADMIN = "admin@ejemplo.test";
 const NOMBRE = `Plantilla de prueba ${Date.now()}`;
@@ -40,7 +41,7 @@ test("un administrador da de alta una plantilla con tres hitos, los reordena y l
       .getByRole("navigation", { name: "Secciones" })
       .getByRole("link", { name: "Plantillas de hitos" }),
   ).toHaveAttribute("aria-current", "page");
-  await page.getByRole("link", { name: "Alta de plantilla de hitos" }).click();
+  await page.getByRole("link", { name: "Nueva plantilla de hitos" }).click();
   const alta = ventana(page, "Alta de plantilla de hitos");
   await alta.getByLabel("Nombre", { exact: true }).fill(NOMBRE);
   for (const [lugar, texto] of [
@@ -96,41 +97,7 @@ test("un administrador da de alta una plantilla con tres hitos, los reordena y l
   await edicion.getByRole("link", { name: "Cancelar" }).click();
 
   // 2. Un servicio «Adjudicado» y la plantilla aplicada.
-  await page.goto("/servicios");
-  await page.getByRole("link", { name: "Alta de servicio" }).click();
-  const servicio = ventana(page, "Alta de servicio");
-  await servicio
-    .getByLabel("Cliente")
-    .selectOption({ label: "Empresa Ejemplo Uno S.A." });
-  await servicio
-    .getByLabel("Tipo de servicio")
-    .selectOption({ label: "Logística" });
-  await servicio.getByLabel("Título").fill(TITULO);
-  await servicio.getByLabel("Responsable").selectOption({ label: ADMIN });
-  await servicio.getByLabel("Fecha de pedido").fill("2026-10-10");
-  await servicio.getByRole("button", { name: "Guardar" }).click();
-  await expect(page).toHaveURL(/\/servicios\/[0-9a-f-]{36}\/[a-z-]+$/);
-  await page.getByRole("link", { name: "Cargar cotización" }).click();
-  const cotizacion = ventana(page, "Nueva cotización");
-  await cotizacion.getByLabel("Fecha").fill("2026-10-11");
-  await cotizacion.getByLabel("Importe", { exact: true }).fill("1.000,00");
-  await cotizacion.getByLabel("Documento").setInputFiles({
-    name: "cotizacion.pdf",
-    mimeType: "application/pdf",
-    buffer: Buffer.from("%PDF-1.4\nCotización de ejemplo\n"),
-  });
-  await cotizacion.getByRole("button", { name: "Cargar" }).click();
-  await expect(ventana(page, "Nueva cotización")).toHaveCount(0);
-  await page.getByRole("link", { name: "Cargar orden de compra" }).click();
-  const orden = ventana(page, "Nueva orden de compra");
-  await orden.getByLabel("Número").fill(`OC-E2E-PLANTILLA-${Date.now()}`);
-  await orden.getByLabel("Fecha").fill("2026-10-12");
-  await orden.getByLabel("Importe sin IVA", { exact: true }).fill("1.000,00");
-  await orden.getByRole("button", { name: "Cargar" }).click();
-  await expect(ventana(page, "Nueva orden de compra")).toHaveCount(0);
-  await expect(page.locator("[data-estado-del-servicio]")).toHaveText(
-    "Adjudicado",
-  );
+  await servicioAdjudicado(page, TITULO, `OC-E2E-PLANTILLA-${Date.now()}`);
 
   await page.getByLabel("Plantilla", { exact: true }).selectOption({
     label: NOMBRE,
@@ -148,6 +115,10 @@ test("un administrador da de alta una plantilla con tres hitos, los reordena y l
   await page
     .locator('[data-hito="Movilización"]')
     .getByRole("button", { name: "Quitar" })
+    .click();
+  await page
+    .getByRole("dialog", { name: /Quitar el hito/ })
+    .getByRole("button", { name: "Quitar", exact: true })
     .click();
   await expect(hitos).toHaveText([/Inspección/, /Informe/]);
 });

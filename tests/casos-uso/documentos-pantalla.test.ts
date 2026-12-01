@@ -61,9 +61,10 @@ const { cookie, punto } = vi.hoisted(() => ({
 }));
 
 vi.mock("next/headers.js", () => ({
+  headers: async () => new Headers(),
   cookies: async () => ({
     get: (nombre: string) =>
-      nombre === "seism_sesion" && cookie.valor !== undefined
+      nombre === "__Host-seism_sesion" && cookie.valor !== undefined
         ? { name: nombre, value: cookie.valor }
         : undefined,
   }),
@@ -139,7 +140,7 @@ function formulario(
     datos.set(nombre, valor);
   }
   if (archivo !== undefined) {
-    datos.set("archivo", new File([archivo.bytes], archivo.nombre));
+    datos.set("archivo", new File([archivo.bytes as BlobPart], archivo.nombre));
   }
   return datos;
 }

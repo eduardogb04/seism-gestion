@@ -4,7 +4,7 @@
  * que un chequeo solo ahí deja pasar. Estas pruebas recorren el código en
  * vez de confiar en la memoria de quien agregue la próxima página:
  *
- * - toda `page.tsx` de `src/app/administracion/**` y de `src/app/salud/**` llama a
+ * - toda `page.tsx` de `src/app/configuracion/**` y de `src/app/salud/**` llama a
  *   `accesoDeAdministrador()` **antes** de tocar el armado (los datos);
  * - nada de esas carpetas es JavaScript de cliente propio;
  * - toda `page.tsx` de `src/app/catalogo/**` (F1-03) y de `src/app/egresos/**`
@@ -27,16 +27,16 @@ function archivosBajo(carpeta: string): string[] {
   });
 }
 
-const DE_ADMINISTRACION = archivosBajo(path.join(RAIZ, "administracion"));
+const DE_ADMINISTRACION = archivosBajo(path.join(RAIZ, "configuracion"));
 const DE_SALUD = archivosBajo(path.join(RAIZ, "salud"));
 const PROTEGIDOS = [...DE_ADMINISTRACION, ...DE_SALUD];
 const PAGINAS = PROTEGIDOS.filter((ruta) =>
   ruta.endsWith(`${path.sep}page.tsx`),
 );
 
-describe("/administracion/** y /salud", () => {
+describe("/configuracion/** y /salud", () => {
   test("hay páginas que revisar, y `/salud` es una de ellas", () => {
-    expect(PAGINAS.length).toBeGreaterThanOrEqual(3);
+    expect(PAGINAS.length).toBeGreaterThanOrEqual(2);
     expect(PAGINAS.map((pagina) => path.relative(RAIZ, pagina))).toContain(
       path.join("salud", "page.tsx"),
     );
@@ -56,9 +56,11 @@ describe("/administracion/** y /salud", () => {
     },
   );
 
-  test("ningún archivo es JavaScript de cliente", () => {
-    const deCliente = PROTEGIDOS.filter((ruta) =>
-      /^\s*["']use client["']/m.test(readFileSync(ruta, "utf8")),
+  test("ningún archivo es JavaScript de cliente, salvo el botón que pide confirmación (R14)", () => {
+    const deCliente = PROTEGIDOS.filter(
+      (ruta) =>
+        !ruta.includes("revocar-o-reactivar") &&
+        /^\s*["']use client["']/m.test(readFileSync(ruta, "utf8")),
     );
 
     expect(deCliente).toEqual([]);

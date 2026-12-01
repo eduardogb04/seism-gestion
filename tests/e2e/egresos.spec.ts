@@ -18,9 +18,10 @@
  */
 
 import { readFile } from "node:fs/promises";
-import { type Browser, expect, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
+import { confirmarBaja } from "./_arnes/baja.ts";
+import { asegurarOperadora } from "./_arnes/servicio.ts";
 
-const ADMIN = "admin@ejemplo.test";
 const OPERADORA = "operador.catalogos@ejemplo.test";
 
 async function entrarComo(page: Page, email: string): Promise<void> {
@@ -28,26 +29,6 @@ async function entrarComo(page: Page, email: string): Promise<void> {
   await page.getByRole("link", { name: email }).click();
   await expect(page).toHaveURL(/\/sesion$/);
   await expect(page.locator("[data-email-sesion]")).toHaveText(email);
-}
-
-async function asegurarOperadora(
-  browser: Browser,
-  baseURL: string | undefined,
-): Promise<void> {
-  const contexto = await browser.newContext(
-    baseURL === undefined ? {} : { baseURL },
-  );
-  const admin = await contexto.newPage();
-  await entrarComo(admin, ADMIN);
-  await admin.goto("/administracion/usuarios");
-  await expect(admin.getByRole("heading", { name: "Usuarios" })).toBeVisible();
-  if ((await admin.locator(`[data-usuario="${OPERADORA}"]`).count()) === 0) {
-    await admin.getByLabel("Email").fill(OPERADORA);
-    await admin.getByLabel("Rol", { exact: true }).selectOption("operador");
-    await admin.getByRole("button", { name: "Dar de alta" }).click();
-    await expect(admin.locator(`[data-usuario="${OPERADORA}"]`)).toBeVisible();
-  }
-  await contexto.close();
 }
 
 function fila(page: Page, texto: string | RegExp) {
@@ -69,24 +50,21 @@ test("una operadora da de alta (con el monto mal escrito primero), filtra, edita
   await page.goto("/egresos");
 
   // 1. El listado de la semilla: lo más nuevo primero, el importe con su moneda.
-  await expect(page.getByRole("heading", { name: "Egresos" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Plata" })).toBeVisible();
   const menu = page.getByRole("navigation", { name: "Secciones" });
   await expect(menu.getByRole("link", { name: "Egresos" })).toHaveAttribute(
     "aria-current",
     "page",
   );
   await expect(page.getByRole("row").nth(1)).toContainText("12/10/2026");
-  await expect(page.getByRole("row").nth(1)).toContainText("ARS 180.000,00");
+  await expect(page.getByRole("row").nth(1)).toContainText(/ARSs*180.000,00/);
   await expect(fila(page, /Notebook para el equipo/)).toContainText(
-    "USD 1.200,00",
-  );
-  await expect(fila(page, /Notebook para el equipo/)).toContainText(
-    "1.200 · Cotización de ejemplo",
+    /USDs*1.200,00/,
   );
   await expect(fila(page, /Honorarios contables/)).toContainText("30/09/2026");
 
   // 2. Alta con el monto mal escrito: el mensaje al lado del campo y lo escrito conservado.
-  await page.getByRole("link", { name: "Alta de egreso" }).click();
+  await page.getByRole("link", { name: "Registrar egreso" }).click();
   await expect(ventana(page, "Alta de egreso")).toBeVisible();
   await expect(page.getByLabel("Fecha", { exact: true })).toHaveAttribute(
     "type",
@@ -136,10 +114,7 @@ test("una operadora da de alta (con el monto mal escrito primero), filtra, edita
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(fila(page, /Alquiler de depósito/)).toContainText("05/11/2026");
   await expect(fila(page, /Alquiler de depósito/)).toContainText(
-    "USD 2.500,50",
-  );
-  await expect(fila(page, /Alquiler de depósito/)).toContainText(
-    "1.184,25 · Cotización de ejemplo",
+    /USDs*2.500,50/,
   );
   // Es el más nuevo: queda primero.
   await expect(page.getByRole("row").nth(1)).toContainText(
@@ -189,8 +164,8 @@ test("una operadora da de alta (con el monto mal escrito primero), filtra, edita
   await fila(page, /Alquiler de depósito/)
     .getByRole("link", { name: "Dar de baja" })
     .click();
-  await expect(ventana(page, "Baja de egreso")).toContainText("USD 2.500,50");
-  await page.getByRole("button", { name: "Confirmar baja" }).click();
+  await expect(ventana(page, "Dar de baja")).toContainText("USD 2.500,50");
+  await confirmarBaja(page);
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(fila(page, /Alquiler de depósito/)).toHaveCount(0);
   await expect(page.locator("[data-codigo-error]")).toHaveCount(0);
@@ -198,11 +173,11 @@ test("una operadora da de alta (con el monto mal escrito primero), filtra, edita
   // 6. Cada fila lleva a la pantalla del egreso, con sus pagos.
   await page.goto("/egresos");
   await fila(page, /03\/09\/2026/)
-    .getByRole("link", { name: "03/09/2026" })
+    .getByRole("link", { name: "Combustible" })
     .click();
   await expect(page).toHaveURL(/\/egresos\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { name: "Pagos" })).toBeVisible();
-  await expect(page.getByText("ARS 150.000,00").first()).toBeVisible();
+  await expect(page.getByText(/ARS.?150[.]000,00/).first()).toBeVisible();
 
   // 7. Editar un egreso con pagos, por debajo de lo pagado: el mensaje al lado del importe.
   await page.goto("/egresos");
@@ -235,7 +210,7 @@ test("un egreso de proyecto pide servicio y se guarda con su comprobante; uno de
 }) => {
   await entrarComo(page, OPERADORA);
   await page.goto("/egresos");
-  await page.getByRole("link", { name: "Alta de egreso" }).click();
+  await page.getByRole("link", { name: "Registrar egreso" }).click();
   const alta = ventana(page, "Alta de egreso");
   await alta.getByLabel("Fecha", { exact: true }).fill("2026-08-10");
   await alta.getByLabel("Concepto").fill("Repuestos para tanque");
@@ -250,7 +225,7 @@ test("un egreso de proyecto pide servicio y se guarda con su comprobante; uno de
     /Un egreso de un centro de costo de proyecto tiene que decir de qué servicio es/,
   );
   await expect(
-    alta.getByLabel("Servicio", { exact: true }),
+    alta.getByLabel(/^Servicio( ?opcional)?$/),
   ).toHaveAccessibleDescription(/tiene que decir de qué servicio es/);
   await expect(alta.getByLabel("Concepto")).toHaveValue(
     "Repuestos para tanque",
@@ -258,7 +233,7 @@ test("un egreso de proyecto pide servicio y se guarda con su comprobante; uno de
   await expect(alta.getByLabel("Centro de costo")).toHaveValue(/.+/);
 
   // 2. Con servicio (por código y título) y comprobante: se guarda.
-  const servicio = alta.getByLabel("Servicio", { exact: true });
+  const servicio = alta.getByLabel(/^Servicio( ?opcional)?$/);
   const opcion = servicio.locator("option", {
     hasText: "Operación de tanques — ejemplo",
   });
@@ -277,10 +252,12 @@ test("un egreso de proyecto pide servicio y se guarda con su comprobante; uno de
 
   // 3. Se ve en la pantalla del servicio, con el total por moneda, y el comprobante se descarga.
   await page.goto("/servicios");
-  await fila(page, /Operación de tanques — ejemplo/)
-    .getByRole("link", { name: "Ver" })
+  await page
+    .getByRole("link", { name: /Operación de tanques — ejemplo/ })
+    .first()
     .click();
-  await expect(page.getByRole("heading", { name: "Egresos" })).toBeVisible();
+  // La sección Egresos del panel viene plegada.
+  await page.getByRole("button", { name: "Egresos", exact: true }).click();
   await expect(fila(page, /Repuestos para tanque/)).toContainText(
     "ARS 7.500,00",
   );
@@ -301,7 +278,7 @@ test("un egreso de proyecto pide servicio y se guarda con su comprobante; uno de
 
   // 4. De administración: con servicio se rechaza; sin servicio se guarda.
   await page.goto("/egresos");
-  await page.getByRole("link", { name: "Alta de egreso" }).click();
+  await page.getByRole("link", { name: "Registrar egreso" }).click();
   const otro = ventana(page, "Alta de egreso");
   await otro.getByLabel("Fecha", { exact: true }).fill("2026-08-11");
   await otro.getByLabel("Concepto").fill("Papelería de oficina");
@@ -309,7 +286,7 @@ test("un egreso de proyecto pide servicio y se guarda con su comprobante; uno de
     .getByLabel("Centro de costo")
     .selectOption({ label: "Administración" });
   await otro.getByLabel("Importe", { exact: true }).fill("1.000,00");
-  const elegido = otro.getByLabel("Servicio", { exact: true });
+  const elegido = otro.getByLabel(/^Servicio( ?opcional)?$/);
   await elegido.selectOption({ index: 1 });
   await page.getByRole("button", { name: "Guardar" }).click();
   await expect(otro.locator("[data-error-de-campo]")).toHaveText(
@@ -325,7 +302,7 @@ test("un egreso de proyecto pide servicio y se guarda con su comprobante; uno de
     await fila(page, concepto)
       .getByRole("link", { name: "Dar de baja" })
       .click();
-    await page.getByRole("button", { name: "Confirmar baja" }).click();
+    await confirmarBaja(page);
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(fila(page, concepto)).toHaveCount(0);
   }

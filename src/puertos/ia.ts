@@ -23,12 +23,26 @@ export type ValorJson =
   | readonly ValorJson[]
   | { readonly [clave: string]: ValorJson };
 
+/** Una imagen que acompaña la pregunta (la foto o las páginas de un comprobante). */
+export type AdjuntoIa = {
+  readonly mime: "image/png" | "image/jpeg" | "image/webp";
+  readonly base64: string;
+};
+
 /** Lo que se le pregunta al adaptador: con qué perfil y sobre qué texto. */
 export type PreguntaIa = {
-  /** El perfil (qué se le pide y con qué prompt). Los perfiles reales llegan en Fase 1. */
+  /** El perfil (qué se le pide y con qué prompt). */
   readonly perfil: string;
-  /** El texto a interpretar. */
+  /** El texto a interpretar (mensaje de usuario). */
   readonly entrada: string;
+  /** Las instrucciones fijas del perfil (mensaje de sistema), separadas de la entrada. */
+  readonly instrucciones?: string;
+  /** Imágenes del documento, en el mensaje de usuario. */
+  readonly adjuntos?: readonly AdjuntoIa[];
+  /** Versión del prompt del perfil, para el registro de uso. */
+  readonly versionPrompt?: string;
+  /** El esquema JSON de la salida esperada (lo valida igual Zod en `interpretar`). */
+  readonly esquemaJson?: ValorJson;
 };
 
 /** Lo que devuelve el adaptador: la salida **sin validar** y lo que costó. */

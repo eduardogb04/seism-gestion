@@ -337,28 +337,22 @@ export function crearCasosUsoVencimientos({
             reloj.ahora(),
           );
         }
-        for (const { valor } of await repos.recursos.listarDe(
+        for (const { valor } of await repos.serviciosCamiones.listarDe(
           original.valor.id,
         )) {
-          if (valor.tipo === "camion") {
-            await repos.recursos.crear(
+          await repos.serviciosCamiones.crear(
+            actor,
+            crearAuditable(
+              {
+                id: identificadorDesde<string>(generadorId.generar()),
+                servicioId: alta.id,
+                camionId: valor.camionId,
+                inspecciones: valor.inspecciones,
+              },
               actor,
-              crearAuditable(
-                {
-                  id: identificadorDesde<string>(generadorId.generar()),
-                  servicioId: alta.id,
-                  tipo: "camion",
-                  camionId: valor.camionId,
-                  descripcion: null,
-                  cantidad: null,
-                  desde: null,
-                  hasta: null,
-                },
-                actor,
-                reloj,
-              ),
-            );
-          }
+              reloj,
+            ),
+          );
         }
         await guardarCambio(actor, repos, actual, {
           estado: "renovado",

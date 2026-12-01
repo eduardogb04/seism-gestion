@@ -21,6 +21,7 @@ import type {
   Auditable,
 } from "../../dominio/compartido/auditable.ts";
 import type { Identificador } from "../../dominio/compartido/identificador.ts";
+import type { FechaHora } from "../../dominio/compartido/reloj.ts";
 
 /** `administrador` gestiona usuarios; `operador` usa el sistema. */
 export type Rol = "administrador" | "operador";
@@ -33,7 +34,7 @@ export type DatosUsuario = {
   readonly id: Identificador<"Usuario">;
   /** En minúsculas. */
   readonly email: string;
-  /** Se completa al primer ingreso (F0-31); el alta solo pide email y rol. */
+  /** Lo carga el administrador al dar de alta o editar (R14). */
   readonly nombre: string | null;
   readonly rol: Rol;
   readonly estado: EstadoUsuario;
@@ -48,6 +49,12 @@ export type RepositorioUsuarios = {
   buscarPorEmail(email: string): Promise<Usuario | null>;
   /** Todos los usuarios —también los revocados—, ordenados por email. */
   listar(): Promise<readonly Usuario[]>;
+  /**
+   * Cuándo abrió sesión por última vez cada usuario que alguna vez entró (R14).
+   * Lo deja `RepositorioSesiones.abrir`: las sesiones se borran al cerrarlas,
+   * así que la fecha vive en el usuario. Los que nunca entraron no figuran.
+   */
+  ultimosIngresos(): Promise<ReadonlyMap<Identificador<"Usuario">, FechaHora>>;
   /**
    * Guarda un usuario nuevo y deja su auditoría (`accion: "crear"`, sin
    * `antes`), hecha por `actor`. Si ya hay uno con ese email (sin distinguir

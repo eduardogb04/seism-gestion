@@ -26,12 +26,19 @@ import { catalogo } from "../../dominio/compartido/errores/catalogo.ts";
 import { nuevoError } from "../../dominio/compartido/errores/error-sistema.ts";
 import { identificadorDesde } from "../../dominio/compartido/identificador.ts";
 import {
+  crearImporte,
   formatearImporte,
   formatearMonto,
   type Importe,
   type Moneda,
 } from "../../dominio/compartido/importe.ts";
-import type { FechaHora, Reloj } from "../../dominio/compartido/reloj.ts";
+import {
+  type FechaHora,
+  formatearISO,
+  parsearISO,
+  type Reloj,
+} from "../../dominio/compartido/reloj.ts";
+import { descuentosAprobados } from "../../dominio/servicios/ajuste-facturacion.ts";
 import { sumaEn } from "../../dominio/servicios/avance.ts";
 import {
   cuentaParaLaOrden,
@@ -42,14 +49,15 @@ import {
   cuotaDelMes,
   devengadoPorMoneda,
   periodoAFacturar,
+  proximaCuota,
 } from "../../dominio/servicios/devengado.ts";
 import {
   admiteFactura,
   cicloServicio,
+  inicioRealDe,
   MODALIDADES_DE_FACTURACION,
   type ModalidadDeFacturacion,
 } from "../../dominio/servicios/estados.ts";
-import { saldoDeOrden } from "../../dominio/servicios/orden-compra.ts";
 import type { GeneradorId } from "../../puertos/generador-id.ts";
 import type { CuotaGuardada } from "../../puertos/repositorios/cuotas.ts";
 import type {
@@ -74,6 +82,7 @@ import { mesDe, primerDia } from "../tablero/mes.ts";
 import { exigirRol } from "../usuarios/reglas.ts";
 import { exigirEtapa, historialDe } from "./ciclo.ts";
 import { comprobanteDe, conCobrosDe } from "./cobranza.ts";
+import { cuentasDeAjustes } from "./cuentas-de-ajustes.ts";
 import {
   ROLES_QUE_ESCRIBEN_SERVICIOS,
   servicioVigente,
@@ -139,6 +148,11 @@ export type Facturacion = {
   /** `octubre de 2026`: el mes del reloj, al que se calcula lo devengado. */
   readonly alMes: string;
   readonly lineas: readonly LineaDeFacturacion[];
+  /** La próxima cuota mensual a facturar (R6): `dd/mm` y su importe sin IVA; `null` si no hay. */
+  readonly proximaCuota: {
+    readonly fecha: string;
+    readonly importe: string;
+  } | null;
 };
 
 export type CasosUsoFacturacion = {
@@ -233,6 +247,25 @@ function primerDiaDe(dia: string): FechaHora {
   return mes;
 }
 
+/** El inicio real (`aaaa-mm-dd`) como fecha del dominio. */
+function inicioRealFechaHora(dia: string | null): FechaHora | null {
+  const leido = dia === null ? null : parsearISO(`${dia}T00:00:00.000`);
+  return leido?.ok ? leido.fechaHora : null;
+}
+
+/** `dd/mm` de la fecha y el importe de la próxima cuota, listos para mostrar. */
+function deLaProxima(
+  cuota: ReturnType<typeof proximaCuota>,
+): Facturacion["proximaCuota"] {
+  if (cuota === null) {
+    return null;
+  }
+  const [, mes = "", dia = ""] = formatearISO(cuota.dia)
+    .slice(0, 10)
+    .split("-");
+  return { fecha: `${dia}/${mes}`, importe: formatearImporte(cuota.importe) };
+}
+
 const cuotasDelDominio = (cuotas: readonly CuotaGuardada[]): readonly Cuota[] =>
   cuotas.map(({ valor }) => ({
     desde: primerDiaDe(valor.desdeMes),
@@ -244,8 +277,7 @@ async function monedaDeLaOrden(
   repos: RepositoriosEnTransaccion,
   servicioId: string,
 ): Promise<Moneda | null> {
-  const [orden] = await repos.ordenesCompra.listarDe(servicioId);
-  return orden?.valor.importe.moneda ?? null;
+  return (await cuentasDeAjustes(repos, servicioId)).total?.moneda ?? null;
 }
 
 type CuotaLeida =
@@ -343,10 +375,11 @@ export function crearCasosUsoFacturacion({
       return transaccional.ejecutar(async (repos) => {
         const servicio = await servicioVigente(repos, servicioId);
         const { modalidadFacturacion } = servicio.valor;
-        const estado = cicloServicio.estadoActual(
-          await historialDe(repos, servicioId),
+        const historial = await historialDe(repos, servicioId);
+        const estado = cicloServicio.estadoActual(historial);
+        const inicioReal = inicioRealFechaHora(
+          inicioRealDe(servicio.valor.fechaInicioReal, historial),
         );
-        const [orden] = await repos.ordenesCompra.listarDe(servicioId);
         const vigentes = await repos.facturas.listarDe(servicioId);
         const facturas = await conCobrosDe(repos, vigentes);
         const comprobantes = vigentes.map(comprobanteDe);
@@ -358,14 +391,19 @@ export function crearCasosUsoFacturacion({
         const cuotas = await repos.cuotas.listarDe(servicioId);
         const quien = await nombresDeActores(repos);
         const hoy = reloj.ahora();
-        const cuenta =
-          orden === undefined
+        const { cuenta, saldo, paraCuentas, total } = await cuentasDeAjustes(
+          repos,
+          servicioId,
+        );
+        // Lo que queda por facturar baja con los descuentos aprobados (R5).
+        const aDescontar = descuentosAprobados(
+          paraCuentas,
+          total?.moneda ?? "ARS",
+        ).reduce((suma, { centavos }) => suma + centavos, 0n);
+        const totalNeto =
+          total === null
             ? null
-            : saldoDeOrden(
-                orden.valor.importe,
-                sinIva.map((importe) => ({ importe })),
-              );
-        const saldo = cuenta?.saldo ?? null;
+            : crearImporte(total.centavos - aDescontar, total.moneda);
         return {
           modalidad:
             modalidadFacturacion === null
@@ -383,12 +421,23 @@ export function crearCasosUsoFacturacion({
             quien: quien(creadoPor),
           })),
           alMes: nombreDelMes(hoy),
+          proximaCuota: deLaProxima(
+            proximaCuota({
+              modalidad: modalidadFacturacion,
+              estado,
+              orden: total,
+              cuotas: cuotasDelDominio(cuotas),
+              inicioReal,
+              fecha: hoy,
+            }),
+          ),
           lineas: devengadoPorMoneda({
             modalidad: modalidadFacturacion,
             estado,
-            orden: orden?.valor.importe ?? null,
+            orden: totalNeto,
             facturas: sinIva,
             cuotas: cuotasDelDominio(cuotas),
+            inicioReal,
             fecha: hoy,
           }).map(({ moneda, devengado, porFacturar }) => ({
             moneda,
@@ -568,3 +617,30 @@ export async function facturaDelMes(
 /** `agosto de 2031` de un período `aaaa-mm-01`. */
 export const nombreDelPeriodo = (periodo: string): string =>
   nombreDelMes(primerDiaDe(periodo));
+
+/**
+ * La próxima cuota mensual a facturar de un servicio «En ejecución» a `hoy`
+ * (R6), con su día y su importe sin IVA. `inicioReal` es el cargado; si falta
+ * se lee del historial. `null` si no hay (ver `proximaCuota`).
+ */
+export async function proximaCuotaDe(
+  repos: RepositoriosEnTransaccion,
+  servicioId: string,
+  inicioReal: string | null,
+  hoy: FechaHora,
+): Promise<{
+  readonly dia: FechaHora;
+  readonly importe: Importe<Moneda>;
+} | null> {
+  const servicio = await servicioVigente(repos, servicioId);
+  const historial = await historialDe(repos, servicioId);
+  const { total } = await cuentasDeAjustes(repos, servicioId);
+  return proximaCuota({
+    modalidad: servicio.valor.modalidadFacturacion,
+    estado: cicloServicio.estadoActual(historial),
+    orden: total,
+    cuotas: cuotasDelDominio(await repos.cuotas.listarDe(servicioId)),
+    inicioReal: inicioRealFechaHora(inicioRealDe(inicioReal, historial)),
+    fecha: hoy,
+  });
+}

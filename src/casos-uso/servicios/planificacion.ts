@@ -57,6 +57,7 @@ import { obligatorio, opcional } from "../abm/validaciones.ts";
 import { exigirRol } from "../usuarios/reglas.ts";
 import { exigirEtapa, historialDe } from "./ciclo.ts";
 import {
+  agregarRecursosDeLineas,
   ROLES_QUE_ESCRIBEN_SERVICIOS,
   servicioVigente,
   servicioVigenteBloqueado,
@@ -98,9 +99,16 @@ export type DetalleDePlanificacion = {
     /** dd/mm/aaaa; vacío si no se cargó. */
     readonly desde: string;
     readonly hasta: string;
+    /** Lo guardado, tal cual, para editarlo en el lugar. */
+    readonly escrito: Readonly<Record<string, string>>;
   }[];
   /** Las plantillas que se pueden aplicar: primero las del tipo del servicio y después las genéricas. */
   readonly plantillas: readonly {
+    readonly id: string;
+    readonly nombre: string;
+  }[];
+  /** Las plantillas de recursos que se pueden aplicar: primero las del tipo del servicio y después las genéricas. */
+  readonly plantillasDeRecursos: readonly {
     readonly id: string;
     readonly nombre: string;
   }[];
@@ -117,6 +125,8 @@ export type CasosUsoPlanificacion = {
     servicioId: string,
     escrito: Escrito,
   ): Promise<Resultado>;
+  /** Cambia el texto del hito; `DOM-0039` si ya está realizado. */
+  guardarHito(actor: Actor, id: string, escrito: Escrito): Promise<Resultado>;
   /** Quita el hito; `DOM-0039` si ya está realizado. */
   marcarEliminadoHito(actor: Actor, id: string): Promise<void>;
   /** Intercambia el lugar del hito con el de arriba o el de abajo; `DOM-0039` si ya está realizado. */
@@ -130,6 +140,15 @@ export type CasosUsoPlanificacion = {
    * propios: cambiar la plantilla después no los toca.
    */
   crearHitosDePlantilla(
+    actor: Actor,
+    servicioId: string,
+    plantillaId: string,
+  ): Promise<void>;
+  /**
+   * Copia los recursos de la plantilla al final de los del servicio, como
+   * recursos propios y sin fechas: cambiar la plantilla después no los toca.
+   */
+  crearRecursosDePlantilla(
     actor: Actor,
     servicioId: string,
     plantillaId: string,
@@ -150,6 +169,12 @@ export type CasosUsoPlanificacion = {
     servicioId: string,
     escrito: Escrito,
   ): Promise<Resultado>;
+  /** Cambia los datos del recurso, con las mismas reglas que el alta. */
+  guardarRecurso(
+    actor: Actor,
+    id: string,
+    escrito: Escrito,
+  ): Promise<Resultado>;
   marcarEliminadoRecurso(actor: Actor, id: string): Promise<void>;
 };
 
@@ -161,56 +186,32 @@ const VALIDACION_DE_HITO = z.object({ texto: obligatorio("el hito", 200) });
 
 const TIPOS_DE_RECURSO: readonly OpcionAbm[] = [
   { valor: "persona", etiqueta: "Persona" },
-  { valor: "camion", etiqueta: "Camión" },
   { valor: "equipo", etiqueta: "Equipo" },
   { valor: "material", etiqueta: "Material" },
 ];
 
 const CAMPOS_DE_RECURSO: CamposAbm = [
   ["tipo", { tipo: "opcion", etiqueta: "Tipo", opciones: TIPOS_DE_RECURSO }],
-  [
-    "camionId",
-    {
-      tipo: "relacion",
-      etiqueta: "Camión",
-      entidad: "Camion",
-      mostrar: "patenteTractor",
-    },
-  ],
   ["descripcion", { tipo: "texto", etiqueta: "Descripción", opcional: true }],
   ["cantidad", { tipo: "texto", etiqueta: "Cantidad", opcional: true }],
   ["desde", { tipo: "fecha", etiqueta: "Desde", opcional: true }],
   ["hasta", { tipo: "fecha", etiqueta: "Hasta", opcional: true }],
 ];
 
-const VALIDACION_DE_RECURSO: z.ZodType<Omit<DatosRecurso, "servicioId">> = z
+// Los camiones no son recursos: son del cliente y van aparte (`camiones-del-servicio.ts`, R11).
+const VALIDACION_DE_RECURSO: z.ZodType<
+  Omit<DatosRecurso, "servicioId" | "camionId">
+> = z
   .object({
-    tipo: z.string(),
-    camionId: z.string().nullable(),
+    tipo: z.enum(["persona", "equipo", "material"], "Elegí el tipo."),
     descripcion: opcional(200),
     cantidad: opcional(100),
     desde: z.string().nullable(),
     hasta: z.string().nullable(),
   })
   .superRefine((recurso, contexto) => {
-    const esCamion = recurso.tipo === "camion";
     const errores = [
-      [esCamion && recurso.camionId === null, "camionId", "Elegí el camión."],
-      [
-        !esCamion && recurso.camionId !== null,
-        "camionId",
-        "Solo un camión lleva camión: elegí «Ninguno».",
-      ],
-      [
-        !esCamion && recurso.descripcion === null,
-        "descripcion",
-        "Escribí la descripción.",
-      ],
-      [
-        esCamion && recurso.descripcion !== null,
-        "descripcion",
-        "Un camión no lleva descripción: dejala vacía.",
-      ],
+      [recurso.descripcion === null, "descripcion", "Escribí la descripción."],
       [
         recurso.tipo !== "material" && recurso.cantidad !== null,
         "cantidad",
@@ -261,8 +262,9 @@ function exigirNoRealizado(hito: Hito["valor"]): void {
 async function plantillasOfrecidas(
   repos: RepositoriosEnTransaccion,
   tipoServicioId: string,
+  entidad: "PlantillaHitos" | "PlantillaRecursos" = "PlantillaHitos",
 ) {
-  const { registros } = await repos.abm("PlantillaHitos").listar({
+  const { registros } = await repos.abm(entidad).listar({
     buscaEn: [],
     filtros: [],
     marcadas: [],
@@ -364,17 +366,6 @@ export function crearCasosUsoPlanificacion({
         const planificable = admiteCarga(estado, "planificacion");
         const quien = await nombresDeActores(repos);
         const recursos = await repos.recursos.listarDe(servicioId);
-        const camiones = new Map<string, string>(
-          (
-            await repos
-              .abm("Camion")
-              .buscarPorIds(
-                recursos.flatMap(({ valor: r }) =>
-                  r.camionId === null ? [] : [r.camionId],
-                ),
-              )
-          ).map(({ valor: camion }) => [camion.id, camion.patenteTractor]),
-        );
         return {
           hitos: (await repos.hitos.listarDe(servicioId)).map(
             ({ valor: hito }) => ({
@@ -394,17 +385,28 @@ export function crearCasosUsoPlanificacion({
             tipo:
               TIPOS_DE_RECURSO.find(({ valor: t }) => t === recurso.tipo)
                 ?.etiqueta ?? recurso.tipo,
-            detalle:
-              (recurso.camionId === null
-                ? recurso.descripcion
-                : camiones.get(recurso.camionId)) ?? "",
+            detalle: recurso.descripcion ?? "",
             grupo: recurso.tipo === "persona" ? "humanos" : "materiales",
             cantidad: recurso.cantidad ?? "",
             desde: aTexto(recurso.desde),
             hasta: aTexto(recurso.hasta),
+            escrito: {
+              tipo: recurso.tipo,
+              descripcion: recurso.descripcion ?? "",
+              cantidad: recurso.cantidad ?? "",
+              desde: recurso.desde ?? "",
+              hasta: recurso.hasta ?? "",
+            },
           })),
           plantillas: planificable
             ? await plantillasOfrecidas(repos, servicio.valor.tipoServicioId)
+            : [],
+          plantillasDeRecursos: planificable
+            ? await plantillasOfrecidas(
+                repos,
+                servicio.valor.tipoServicioId,
+                "PlantillaRecursos",
+              )
             : [],
           planificable,
           tildable: admiteCarga(estado, "tildarHito"),
@@ -424,6 +426,38 @@ export function crearCasosUsoPlanificacion({
           return validado;
         }
         await agregarHitos(actor, repos, servicioId, [validado.datos.texto]);
+        return { ok: true };
+      });
+    },
+
+    guardarHito(actor, id, escrito) {
+      return transaccional.ejecutar(async (repos) => {
+        const actual = await vigentePorId(repos.hitos.buscarPorId, "Hito", id);
+        await prepararEscritura(
+          repos,
+          actor,
+          actual.valor.servicioId,
+          "planificacion",
+        );
+        exigirNoRealizado(actual.valor);
+        const validado = validarEscrito(
+          CAMPOS_DE_HITO,
+          VALIDACION_DE_HITO,
+          escrito,
+        );
+        if (!validado.ok) {
+          return validado;
+        }
+        const cambiado = marcarActualizado(
+          actual,
+          { ...actual.valor, texto: validado.datos.texto },
+          actor,
+          reloj,
+        );
+        if (!cambiado.ok) {
+          throw nuevoError(catalogo.DOM_0009, { entidad: "Hito", id });
+        }
+        await repos.hitos.actualizar(actor, cambiado.valor, "actualizar");
         return { ok: true };
       });
     },
@@ -472,6 +506,25 @@ export function crearCasosUsoPlanificacion({
           plantillaId,
         );
         await agregarHitos(actor, repos, servicioId, plantilla.valor.hitos);
+      });
+    },
+
+    crearRecursosDePlantilla(actor, servicioId, plantillaId) {
+      return transaccional.ejecutar(async (repos) => {
+        await prepararEscritura(repos, actor, servicioId, "planificacion");
+        const plantilla = await vigentePorId(
+          repos.abm("PlantillaRecursos").buscarPorId,
+          "PlantillaRecursos",
+          plantillaId,
+        );
+        await agregarRecursosDeLineas(
+          actor,
+          repos,
+          reloj,
+          generadorId,
+          servicioId,
+          plantilla.valor.recursos,
+        );
       });
     },
 
@@ -538,11 +591,55 @@ export function crearCasosUsoPlanificacion({
         await repos.recursos.crear(
           actor,
           crearAuditable(
-            { ...validado.datos, servicioId, id: nuevoId() },
+            { ...validado.datos, camionId: null, servicioId, id: nuevoId() },
             actor,
             reloj,
           ),
         );
+        return { ok: true };
+      });
+    },
+
+    guardarRecurso(actor, id, escrito) {
+      return transaccional.ejecutar(async (repos) => {
+        const actual = await vigentePorId(
+          repos.recursos.buscarPorId,
+          "Recurso",
+          id,
+        );
+        await prepararEscritura(
+          repos,
+          actor,
+          actual.valor.servicioId,
+          "planificacion",
+        );
+        const validado = validarEscrito(
+          CAMPOS_DE_RECURSO,
+          VALIDACION_DE_RECURSO,
+          escrito,
+        );
+        if (!validado.ok) {
+          return validado;
+        }
+        const errores = await relacionesRotas(
+          repos,
+          CAMPOS_DE_RECURSO,
+          validado.datos,
+          {},
+        );
+        if (Object.keys(errores).length > 0) {
+          return { ok: false, errores };
+        }
+        const cambiado = marcarActualizado(
+          actual,
+          { ...actual.valor, ...validado.datos },
+          actor,
+          reloj,
+        );
+        if (!cambiado.ok) {
+          throw nuevoError(catalogo.DOM_0009, { entidad: "Recurso", id });
+        }
+        await repos.recursos.actualizar(actor, cambiado.valor, "actualizar");
         return { ok: true };
       });
     },

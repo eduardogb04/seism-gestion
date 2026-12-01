@@ -59,6 +59,15 @@ export default function configuracion(fase: string): NextConfig {
     agentRules: false,
     allowedDevOrigins: ["127.0.0.1"],
     experimental: { serverActions: { bodySizeLimit: "11mb" } },
+    // Usuarios se mudó a Configuración (R14): las rutas viejas siguen llevando.
+    redirects: () =>
+      Promise.resolve([
+        {
+          source: "/administracion/:camino*",
+          destination: "/configuracion/usuarios",
+          permanent: false,
+        },
+      ]),
   };
 
   if (fase === PHASE_PRODUCTION_BUILD || fase === PHASE_DEVELOPMENT_SERVER) {

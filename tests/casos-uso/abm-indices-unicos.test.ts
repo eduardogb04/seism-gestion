@@ -92,8 +92,9 @@ describe("índices únicos de los ABM", () => {
         relacion: esRelacion(entidad, campo),
       }));
       const tabla = columnas[0]?.tabla ?? entidad;
-      const esperadas = columnas.map(({ columna, relacion }) =>
-        relacion ? columna : `lower(${columna})`,
+      const esperadas = columnas.map(
+        ({ columna, relacion }) =>
+          relacion || columna === "cuil" ? columna : `lower(${columna})`, // el CUIL son dígitos: su índice no pasa por lower
       );
 
       const noNulas = columnas

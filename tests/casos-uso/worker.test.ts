@@ -281,7 +281,10 @@ describe("worker", () => {
         .find((l) => l.includes("worker arrancado"));
       expect(JSON.parse(linea ?? "{}")).toMatchObject({
         level: "info",
-        jobs: [{ nombre: "latido", cron: "*/5 * * * *" }],
+        jobs: [
+          { nombre: "latido", cron: "*/5 * * * *" },
+          { nombre: "borrar-reportes-descartados", cron: "15 4 * * *" },
+        ],
       });
     } finally {
       hijo.kill();

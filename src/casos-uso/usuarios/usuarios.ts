@@ -1,6 +1,6 @@
 /**
- * Casos de uso de usuarios (F0-30, ADR 0024): `darDeAlta`, `revocar` y
- * `cambiarRol`. Los tres:
+ * Casos de uso de usuarios (F0-30, ADR 0024, R14): `darDeAlta`, `editar`,
+ * `reactivar`, `revocar` y `cambiarRol`. Todos:
  *
  * - reciben un `Actor` obligatorio (F0-22) y solo los ejecuta una persona
  *   **administradora y activa** (`AUT-0003` si no);
@@ -31,7 +31,11 @@ import {
   type Identificador,
   identificadorDesde,
 } from "../../dominio/compartido/identificador.ts";
-import type { Reloj } from "../../dominio/compartido/reloj.ts";
+import {
+  diferenciaEnMilisegundos,
+  type FechaHora,
+  type Reloj,
+} from "../../dominio/compartido/reloj.ts";
 import type { GeneradorId } from "../../puertos/generador-id.ts";
 import type {
   RepositoriosEnTransaccion,
@@ -59,11 +63,48 @@ export type DependenciasUsuarios = {
   };
 };
 
+/** Un usuario de la lista, con cuándo entró por última vez (`null`: nunca). */
+export type UsuarioListado = {
+  readonly usuario: Usuario;
+  readonly ultimoIngreso: FechaHora | null;
+  /** Cuánto pasó desde ese ingreso, en milisegundos; `null` si nunca entró. */
+  readonly haceMs: number | null;
+};
+
+/** Lo que carga el administrador al dar de alta (el nombre ya viene validado). */
+export type DatosDeAlta = {
+  readonly nombre: string;
+  readonly email: string;
+  readonly rol: Rol;
+};
+
 export type CasosUsoUsuarios = {
   /** Todos los usuarios, por email. `AUT-0003` si `actor` no es un administrador activo. */
-  listar(actor: Actor): Promise<readonly Usuario[]>;
+  listar(actor: Actor): Promise<readonly UsuarioListado[]>;
   /** Da de alta un usuario activo. `AUT-0005` si el email ya existe; `AUT-0007` si no es un email. */
-  darDeAlta(actor: Actor, email: string, rol: Rol): Promise<Usuario>;
+  darDeAlta(actor: Actor, datos: DatosDeAlta): Promise<Usuario>;
+  /**
+   * Cambia el nombre y el rol de un usuario. Con el mismo nombre y rol, no
+   * cambia nada. `AUT-0004` si lo pasa a operador siendo el último administrador.
+   */
+  editar(
+    actor: Actor,
+    usuarioId: Identificador<"Usuario">,
+    datos: { readonly nombre: string; readonly rol: Rol },
+  ): Promise<Usuario>;
+  /**
+   * Cierra todas las sesiones del usuario sin revocarlo: tiene que volver a
+   * entrar (R14). Dice cuántas cerró. `AUT-0006` si no existe.
+   */
+  cerrarSesiones(
+    actor: Actor,
+    usuarioId: Identificador<"Usuario">,
+  ): Promise<number>;
+  /** Vuelve a activar a un revocado (R14). Si ya estaba activo, no cambia nada. */
+  reactivar(
+    actor: Actor,
+    usuarioId: Identificador<"Usuario">,
+  ): Promise<Usuario>;
   /**
    * Revoca al usuario y cierra todas sus sesiones. Si ya estaba revocado, no
    * cambia nada. `AUT-0006` si no existe.
@@ -110,11 +151,26 @@ export function crearCasosUsoUsuarios({
     listar(actor) {
       return transaccional.ejecutar(async (repos) => {
         await exigirAdministrador(repos.usuarios, actor);
-        return repos.usuarios.listar();
+        const [usuarios, ingresos] = await Promise.all([
+          repos.usuarios.listar(),
+          repos.usuarios.ultimosIngresos(),
+        ]);
+        const ahora = reloj.ahora();
+        return usuarios.map((usuario) => {
+          const ultimoIngreso = ingresos.get(usuario.valor.id) ?? null;
+          return {
+            usuario,
+            ultimoIngreso,
+            haceMs:
+              ultimoIngreso === null
+                ? null
+                : diferenciaEnMilisegundos(ahora, ultimoIngreso),
+          };
+        });
       });
     },
 
-    darDeAlta(actor, email, rol) {
+    darDeAlta(actor, { nombre, email, rol }) {
       return transaccional.ejecutar(async (repos) => {
         await exigirAdministrador(repos.usuarios, actor);
         const normalizado = normalizarEmail(email);
@@ -125,7 +181,7 @@ export function crearCasosUsoUsuarios({
           {
             id: identificadorDesde<"Usuario">(generadorId.generar()),
             email: normalizado,
-            nombre: null,
+            nombre,
             rol,
             estado: "activo",
           },
@@ -151,6 +207,45 @@ export function crearCasosUsoUsuarios({
       });
       sesiones.invalidarUsuario(usuarioId);
       return revocado;
+    },
+
+    async editar(actor, usuarioId, { nombre, rol }) {
+      const editado = await transaccional.ejecutar(async (repos) => {
+        const administradores =
+          await repos.usuarios.bloquearAdministradoresActivos();
+        await exigirAdministrador(repos.usuarios, actor);
+        const usuario = await exigirUsuario(repos.usuarios, usuarioId);
+        if (usuario.valor.nombre === nombre && usuario.valor.rol === rol) {
+          return usuario;
+        }
+        if (rol === "operador" && usuario.valor.rol !== "operador") {
+          exigirQueNoSeaElUltimoAdministrador(usuario, administradores);
+        }
+        return actualizar(repos, actor, usuario, { nombre, rol });
+      });
+      sesiones.invalidarUsuario(usuarioId);
+      return editado;
+    },
+
+    async cerrarSesiones(actor, usuarioId) {
+      const cerradas = await transaccional.ejecutar(async (repos) => {
+        await exigirAdministrador(repos.usuarios, actor);
+        await exigirUsuario(repos.usuarios, usuarioId);
+        return repos.sesiones.cerrarTodasDe(usuarioId);
+      });
+      sesiones.invalidarUsuario(usuarioId);
+      return cerradas;
+    },
+
+    async reactivar(actor, usuarioId) {
+      return transaccional.ejecutar(async (repos) => {
+        await exigirAdministrador(repos.usuarios, actor);
+        const usuario = await exigirUsuario(repos.usuarios, usuarioId);
+        if (usuario.valor.estado === "activo") {
+          return usuario;
+        }
+        return actualizar(repos, actor, usuario, { estado: "activo" });
+      });
     },
 
     async cambiarRol(actor, usuarioId, rol) {

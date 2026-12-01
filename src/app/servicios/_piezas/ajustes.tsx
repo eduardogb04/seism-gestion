@@ -25,6 +25,7 @@ import {
 } from "../../_ui/formulario-abm.tsx";
 import { Tabla } from "../../_ui/tabla.tsx";
 import { Ventana } from "../../_ui/ventana.tsx";
+import { Parte } from "../[id]/_molde/parte.tsx";
 import { IvaEnVivo } from "../[id]/iva-en-vivo.tsx";
 import { anularAjuste, cargarAjuste } from "../acciones.ts";
 
@@ -42,6 +43,7 @@ const NOMBRES: Readonly<Record<Ajuste, string>> = {
 const CABECERAS = ["Tipo", "Número", "Fecha", "Asociado a", "Total con IVA"];
 
 export function Ajustes({
+  enSeccion,
   ruta,
   puedeEscribir,
   ajustes,
@@ -50,6 +52,8 @@ export function Ajustes({
   cargar,
   anular,
 }: {
+  /** Dentro de una `Seccion` del molde: sin título propio. */
+  readonly enSeccion?: boolean | undefined;
   readonly ruta: string;
   readonly puedeEscribir: boolean;
   /** Las notas y facturas adicionales vigentes. */
@@ -66,11 +70,11 @@ export function Ajustes({
   readonly anular: (id: string) => Accion;
 }) {
   return (
-    <section className="mt-6">
-      <h2 className="mb-2 text-xl font-semibold">Ajustes</h2>
+    <Parte enSeccion={enSeccion} titulo="Notas de crédito y de débito">
       {puedeEscribir ? (
         <p className="mb-3 flex flex-wrap gap-3">
-          {AJUSTES.map((ajuste) => (
+          {/* La factura adicional sale de un recargo aprobado (R5), no de un botón suelto. */}
+          {AJUSTES.filter((ajuste) => ajuste !== "adicional").map((ajuste) => (
             <Enlace
               key={ajuste}
               href={`${ruta}?ajuste=${ajuste}`}
@@ -84,7 +88,7 @@ export function Ajustes({
         </p>
       ) : null}
       {ajustes.length === 0 ? (
-        <p>No hay notas ni facturas adicionales.</p>
+        <p>No hay notas ni facturas adicionales cargadas.</p>
       ) : (
         <Tabla
           cabeceras={puedeEscribir ? [...CABECERAS, "Acciones"] : CABECERAS}
@@ -152,26 +156,36 @@ export function Ajustes({
           )}
         </Ventana>
       )}
-    </section>
+    </Parte>
   );
 }
 
 export async function AjustesDelServicio({
+  enSeccion,
   servicioId,
   ruta,
   puedeEscribir,
   parametros,
 }: {
+  readonly enSeccion?: boolean | undefined;
   readonly servicioId: string;
   readonly ruta: string;
   readonly puedeEscribir: boolean;
   readonly parametros: Readonly<Record<string, string | string[] | undefined>>;
 }) {
+  // Sin factura no hay notas de crédito ni de débito (R8).
+  const { interno } = await armado().ajustesDeFacturacion.listar(servicioId);
+  if (interno) {
+    return null;
+  }
   const ajustes = await armado().ajustes.listar(servicioId);
-  const pedido = AJUSTES.find((ajuste) => ajuste === parametros.ajuste);
+  const pedido = AJUSTES.find(
+    (ajuste) => ajuste !== "adicional" && ajuste === parametros.ajuste,
+  );
   const aAnular = parametros.anularAjuste;
   return (
     <Ajustes
+      enSeccion={enSeccion}
       ruta={ruta}
       puedeEscribir={puedeEscribir}
       ajustes={ajustes}

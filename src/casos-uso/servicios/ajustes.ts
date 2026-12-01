@@ -23,7 +23,11 @@ import {
 import { catalogo } from "../../dominio/compartido/errores/catalogo.ts";
 import { nuevoError } from "../../dominio/compartido/errores/error-sistema.ts";
 import { identificadorDesde } from "../../dominio/compartido/identificador.ts";
-import { formatearImporte, MONEDAS } from "../../dominio/compartido/importe.ts";
+import {
+  formatearImporte,
+  formatearMonto,
+  MONEDAS,
+} from "../../dominio/compartido/importe.ts";
 import { formatearISO } from "../../dominio/compartido/reloj.ts";
 import {
   admiteNotaDeCredito,
@@ -31,6 +35,7 @@ import {
   importeConSigno,
   type TipoDeComprobante,
 } from "../../dominio/servicios/comprobante.ts";
+import { letraSugerida } from "../../dominio/servicios/comprobante-fiscal.ts";
 import {
   ALICUOTA_POR_DEFECTO,
   type AlicuotaIva,
@@ -68,14 +73,34 @@ import {
   validarAdjuntoOpcional,
 } from "./comprobantes.ts";
 import {
+  ajusteVigente,
+  cuentasDeAjustes,
+  desligarAjuste,
+  importeAFacturar,
+  ligarAjuste,
+} from "./cuentas-de-ajustes.ts";
+import {
   alicuotaElegida,
+  CAMPO_NUMERO_LEGADO,
+  CAMPOS_DE_COMPROBANTE,
+  CAMPOS_DEL_CAE,
+  condicionDelCliente,
+  conNumeroArmado,
+  conSinDatosFiscales,
+  esEscritoLegado,
   exigirSinCobrosNiCreditos,
+  FORMA_FISCAL,
+  FORMA_LEGADA,
+  NOMBRES_FISCALES,
+  numeroInterno,
   tipoVisible,
+  VALIDACION_INTERNA,
   vencimientoNoAnterior,
 } from "./facturas.ts";
 import { OPCIONES_DE_ALICUOTA } from "./iva-de-factura.ts";
 import {
   ROLES_QUE_ESCRIBEN_SERVICIOS,
+  servicioVigente,
   servicioVigenteBloqueado,
 } from "./servicios.ts";
 import { CAMPOS_DE_ANULACION } from "./sucesos.ts";
@@ -113,6 +138,7 @@ export type CasosUsoAjustes = {
   formulario(
     servicioId: string,
     ajuste: Ajuste,
+    desdeAjusteId?: string,
   ): Promise<{ readonly campos: CamposAbm; readonly escrito: Escrito }>;
   /** `archivo` es `null` si no se eligió ninguno: el documento es opcional. */
   crear(
@@ -121,6 +147,7 @@ export type CasosUsoAjustes = {
     ajuste: Ajuste,
     escrito: Escrito,
     archivo: ArchivoSubido | null,
+    desdeAjusteId?: string,
   ): Promise<ResultadoDeAjuste>;
   /** La anula con el motivo de `escrito.motivo`. `DOM-0009` si no es un ajuste vigente. */
   marcarAnulado(
@@ -142,12 +169,31 @@ const esquemaId = z.uuid();
 
 /** Si la fila es una nota o una factura adicional. */
 const esAjuste = ({ valor }: Factura) =>
-  valor.tipo !== "factura" || valor.adicional;
+  (valor.tipo !== "factura" && valor.tipo !== "interno") || valor.adicional;
 
-function camposDe(ajuste: Ajuste, asociables: CampoAbm): CamposAbm {
+function camposDe(
+  ajuste: Ajuste,
+  asociables: CampoAbm,
+  interno = false,
+  legado = false,
+): CamposAbm {
+  return camposCompletos(ajuste, asociables, legado).filter(
+    ([nombre]) =>
+      !(
+        interno &&
+        (nombre === "alicuota" || NOMBRES_FISCALES.includes(nombre))
+      ),
+  );
+}
+
+function camposCompletos(
+  ajuste: Ajuste,
+  asociables: CampoAbm,
+  legado: boolean,
+): CamposAbm {
   return [
     ...(ajuste === "adicional" ? [] : [[CAMPO_ASOCIADO, asociables] as const]),
-    ["numero", { tipo: "texto", etiqueta: "Número" }],
+    ...(legado ? CAMPO_NUMERO_LEGADO : CAMPOS_DE_COMPROBANTE),
     ["fecha", { tipo: "fecha", etiqueta: "Fecha" }],
     ...(ajuste === "nota_credito"
       ? []
@@ -163,19 +209,30 @@ function camposDe(ajuste: Ajuste, asociables: CampoAbm): CamposAbm {
             { tipo: "opcion", etiqueta: "IVA", opciones: OPCIONES_DE_ALICUOTA },
           ] as const,
         ]),
+    ...CAMPOS_DEL_CAE,
   ];
 }
 
-const BASE = {
-  numero: obligatorio("el número", 40),
+const BASE_COMUN = {
   fecha: z.string(),
   importe: importeMayorQueCero,
   cambio: cambioDeDocumento,
 };
 
+const BASE = { ...FORMA_FISCAL, ...BASE_COMUN };
+
 type DatosDeAjuste = Pick<
   DatosFactura,
-  "numero" | "fecha" | "vencimiento" | "importe" | "cambio"
+  | "numero"
+  | "fecha"
+  | "vencimiento"
+  | "importe"
+  | "cambio"
+  | "letra"
+  | "puntoVenta"
+  | "numeroComprobante"
+  | "cae"
+  | "caeVencimiento"
 > & {
   /** `null` en la nota de crédito: lleva la de su comprobante. */
   readonly alicuota: AlicuotaIva | null;
@@ -183,13 +240,33 @@ type DatosDeAjuste = Pick<
 
 const VALIDACION_CON_VENCIMIENTO: z.ZodType<DatosDeAjuste> = z
   .object({ ...BASE, vencimiento: z.string(), alicuota: alicuotaElegida })
-  .superRefine(vencimientoNoAnterior);
+  .superRefine(vencimientoNoAnterior)
+  .transform(conNumeroArmado);
 
 // La nota de crédito no vence: no se cobra.
 const VALIDACION_DE_CREDITO: z.ZodType<DatosDeAjuste> = z
   .object(BASE)
   .transform((datos) => ({
-    ...datos,
+    ...conNumeroArmado(datos),
+    vencimiento: datos.fecha,
+    alicuota: null,
+  }));
+
+const BASE_LEGADA = { ...FORMA_LEGADA, ...BASE_COMUN };
+
+const VALIDACION_LEGADA_CON_VENCIMIENTO: z.ZodType<DatosDeAjuste> = z
+  .object({
+    ...BASE_LEGADA,
+    vencimiento: z.string(),
+    alicuota: alicuotaElegida,
+  })
+  .superRefine(vencimientoNoAnterior)
+  .transform(conSinDatosFiscales);
+
+const VALIDACION_LEGADA_DE_CREDITO: z.ZodType<DatosDeAjuste> = z
+  .object(BASE_LEGADA)
+  .transform((datos) => ({
+    ...conSinDatosFiscales(datos),
     vencimiento: datos.fecha,
     alicuota: null,
   }));
@@ -239,7 +316,7 @@ export function crearCasosUsoAjustes({
     actor: Actor,
     repos: RepositoriosEnTransaccion,
     servicioId: string,
-  ): Promise<void> {
+  ) {
     await exigirRol(
       repos.usuarios,
       actor,
@@ -247,8 +324,9 @@ export function crearCasosUsoAjustes({
       catalogo.AUT_0009,
     );
     // Con la fila del servicio tomada, el saldo del asociado no cambia mientras se decide.
-    await servicioVigenteBloqueado(repos, servicioId);
+    const servicio = await servicioVigenteBloqueado(repos, servicioId);
     await exigirEtapa(repos, servicioId, "ajuste");
+    return servicio.valor;
   }
 
   return {
@@ -271,28 +349,82 @@ export function crearCasosUsoAjustes({
       });
     },
 
-    formulario(servicioId, ajuste) {
+    formulario(servicioId, ajuste, desdeAjusteId) {
       return transaccional.ejecutar(async (repos) => {
+        const servicioDelAjuste = (await servicioVigente(repos, servicioId))
+          .valor;
+        const interno = !servicioDelAjuste.llevaFactura;
+        const ultimoPuntoDeVenta = interno
+          ? null
+          : await repos.facturas.ultimoPuntoDeVenta();
+        const condicion = interno
+          ? null
+          : await condicionDelCliente(repos, servicioDelAjuste.clienteId);
         const asociables = await asociablesDe(repos, servicioId);
         const [primero] = asociables;
+        // Desde un ajuste aprobado, el importe viene de él (recargo) o es el exceso a acreditar (descuento).
+        const deAjuste =
+          desdeAjusteId === undefined
+            ? null
+            : importeAFacturar(
+                await cuentasDeAjustes(repos, servicioId),
+                await ajusteVigente(repos, desdeAjusteId),
+              );
         return {
-          campos: camposDe(ajuste, campoAsociado(ajuste, asociables)),
+          campos: camposDe(ajuste, campoAsociado(ajuste, asociables), interno),
           escrito: {
             fecha: formatearISO(reloj.ahora()).slice(0, 10),
             alicuota: String(ALICUOTA_POR_DEFECTO),
-            [nombreDeMoneda("importe")]:
-              primero?.saldo.total.moneda ?? MONEDAS[0],
+            ...(interno
+              ? {}
+              : {
+                  letra: letraSugerida(condicion),
+                  ...(ultimoPuntoDeVenta === null
+                    ? {}
+                    : { puntoVenta: String(ultimoPuntoDeVenta) }),
+                }),
+            ...(deAjuste === null
+              ? {
+                  [nombreDeMoneda("importe")]:
+                    primero?.saldo.total.moneda ?? MONEDAS[0],
+                }
+              : {
+                  importe: formatearMonto(deAjuste),
+                  [nombreDeMoneda("importe")]: deAjuste.moneda,
+                }),
           },
         };
       });
     },
 
-    crear(actor, servicioId, ajuste, escrito, archivo) {
+    crear(actor, servicioId, ajuste, escrito, archivo, desdeAjusteId) {
       return transaccional.ejecutar(async (repos) => {
-        await exigirParaEscribir(actor, repos, servicioId);
+        const { llevaFactura, clienteId: clienteDelServicio } =
+          await exigirParaEscribir(actor, repos, servicioId);
+        const interno = !llevaFactura;
+        // Sin factura no hay notas de crédito ni de débito (R8).
+        if (interno && ajuste !== "adicional") {
+          throw nuevoError(catalogo.DOM_0018, {
+            id: servicioId,
+            carga: "ajuste",
+          });
+        }
+        // La adicional sale solo de un recargo aprobado (R5).
+        if (ajuste === "adicional" && desdeAjusteId === undefined) {
+          throw nuevoError(catalogo.DOM_0009, {
+            entidad: "Ajuste propuesto",
+            id: "",
+          });
+        }
         const asociables = await asociablesDe(repos, servicioId);
-        const campos = camposDe(ajuste, campoAsociado(ajuste, asociables));
-        const tipo = TIPO_DE_AJUSTE[ajuste];
+        const legado = !interno && esEscritoLegado(escrito);
+        const campos = camposDe(
+          ajuste,
+          campoAsociado(ajuste, asociables),
+          interno,
+          legado,
+        );
+        const tipo = interno ? "interno" : TIPO_DE_AJUSTE[ajuste];
         const escritoAsociado = (escrito[CAMPO_ASOCIADO] ?? "").trim();
         const asociadoId =
           ajuste === "adicional" || escritoAsociado === ""
@@ -304,9 +436,15 @@ export function crearCasosUsoAjustes({
 
         const validado = validarEscrito(
           campos,
-          ajuste === "nota_credito"
-            ? VALIDACION_DE_CREDITO
-            : VALIDACION_CON_VENCIMIENTO,
+          interno
+            ? VALIDACION_INTERNA
+            : ajuste === "nota_credito"
+              ? legado
+                ? VALIDACION_LEGADA_DE_CREDITO
+                : VALIDACION_DE_CREDITO
+              : legado
+                ? VALIDACION_LEGADA_CON_VENCIMIENTO
+                : VALIDACION_CON_VENCIMIENTO,
           escrito,
         );
         const adjunto = validarAdjuntoOpcional(archivo);
@@ -344,9 +482,20 @@ export function crearCasosUsoAjustes({
         }
         if (
           validado.ok &&
-          (await repos.facturas.existeNumero(validado.datos.numero, tipo))
+          !interno &&
+          ((await repos.facturas.existeNumero(validado.datos.numero, tipo)) ||
+            (validado.datos.letra !== null &&
+              validado.datos.puntoVenta !== null &&
+              validado.datos.numeroComprobante !== null &&
+              (await repos.facturas.existeComprobante(
+                tipo,
+                validado.datos.letra,
+                validado.datos.puntoVenta,
+                validado.datos.numeroComprobante,
+              ))))
         ) {
-          errores.numero = `Ya hay una ${tipoVisible({ tipo, adicional: false }).toLowerCase()} vigente con ese número.`;
+          errores[legado ? "numero" : "numeroComprobante"] =
+            `Ya hay una ${tipoVisible({ tipo, adicional: false }).toLowerCase()} vigente con ese número.`;
         }
         if (!validado.ok || !adjunto.ok || Object.keys(errores).length > 0) {
           return { ok: false, errores };
@@ -359,14 +508,17 @@ export function crearCasosUsoAjustes({
           adjuntos,
           adjunto.archivo,
         );
+        const facturaId = identificadorDesde<string>(generadorId.generar());
         await repos.facturas.crear(
           actor,
           crearAuditable(
             {
-              id: identificadorDesde<string>(generadorId.generar()),
+              id: facturaId,
               servicioId,
               ordenCompraId: asociado?.valor.ordenCompraId ?? null,
-              numero: datos.numero,
+              numero: interno
+                ? await numeroInterno(repos, reloj)
+                : datos.numero,
               fecha: datos.fecha,
               vencimiento: datos.vencimiento,
               importe: datos.importe,
@@ -376,16 +528,36 @@ export function crearCasosUsoAjustes({
                 asociado?.valor.alicuota ??
                 ALICUOTA_POR_DEFECTO,
               periodo: null,
+              anticipo: false,
               documentoId,
               tipo,
               adicional: ajuste === "adicional",
               comprobanteAsociadoId: asociadoId,
               motivoAnulacion: null,
+              letra: datos.letra,
+              puntoVenta: datos.puntoVenta,
+              numeroComprobante: datos.numeroComprobante,
+              cae: datos.cae,
+              caeVencimiento: datos.caeVencimiento,
+              condicionIvaCliente: interno
+                ? null
+                : await condicionDelCliente(repos, clienteDelServicio),
             },
             actor,
             reloj,
           ),
         );
+        if (desdeAjusteId !== undefined) {
+          await ligarAjuste(
+            actor,
+            repos,
+            reloj,
+            servicioId,
+            desdeAjusteId,
+            facturaId,
+            ajuste === "adicional" ? "recargo" : "descuento",
+          );
+        }
         await cerrarSiEstaCobrado(actor, repos, reloj, servicioId);
         return { ok: true };
       });
@@ -426,6 +598,7 @@ export function crearCasosUsoAjustes({
           throw nuevoError(catalogo.DOM_0009, { entidad: "Ajuste", id });
         }
         await repos.facturas.actualizar(actor, anulado.valor, "eliminar");
+        await desligarAjuste(actor, repos, reloj, servicioId, id);
         await bajaDeAdjuntoOpcional(
           actor,
           repos,

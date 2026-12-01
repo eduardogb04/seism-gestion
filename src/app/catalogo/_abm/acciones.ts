@@ -27,6 +27,7 @@ import type { Actor } from "../../../dominio/compartido/actor.ts";
 import { armado } from "../../../infraestructura/arranque/armado.ts";
 import type { EntidadAbm } from "../../../puertos/repositorios/abm.ts";
 import type { EstadoFormulario } from "../../_ui/formulario-abm.tsx";
+import { volverEnElLugar } from "../../_ui/volver-en-el-lugar.ts";
 import { conActorDeSesion } from "../../(auth)/sesion-actual.ts";
 import { archivoSubidoEn, escritoEn } from "./escrito.ts";
 
@@ -44,6 +45,8 @@ async function escribir(
     escrito: Escrito,
     archivo: ArchivoSubido | null,
   ) => Promise<Escritura>,
+  // La baja vuelve siempre al listado: la ventana `?baja=` es de un registro que ya no está.
+  { navegar = false }: { readonly navegar?: boolean } = {},
 ): Promise<EstadoFormulario> {
   const escrito = escritoEn(formulario);
   const archivo = await archivoSubidoEn(formulario);
@@ -61,7 +64,11 @@ async function escribir(
   if ("errores" in resultado.valor) {
     return { escrito, errores: resultado.valor.errores };
   }
-  redirect(resultado.valor.ruta);
+  if (navegar) {
+    redirect(resultado.valor.ruta);
+  }
+  await volverEnElLugar(resultado.valor.ruta, { conParametros: true });
+  return { escrito, errores: {}, hecho: true };
 }
 
 export async function crearRegistro(
@@ -103,8 +110,14 @@ export async function darDeBajaRegistro(
   _previo: EstadoFormulario,
   formulario: FormData,
 ): Promise<EstadoFormulario> {
-  return escribir(entidad, vuelta, formulario, async (actor, definicion) => {
-    await armado().abm.marcarEliminado(actor, definicion, id);
-    return { ok: true };
-  });
+  return escribir(
+    entidad,
+    vuelta,
+    formulario,
+    async (actor, definicion) => {
+      await armado().abm.marcarEliminado(actor, definicion, id);
+      return { ok: true };
+    },
+    { navegar: true },
+  );
 }

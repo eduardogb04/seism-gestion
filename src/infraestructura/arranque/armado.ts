@@ -30,9 +30,21 @@ import {
   crearCasosUsoCalendario,
 } from "../../casos-uso/calendario/calendario.ts";
 import {
+  type CasosUsoRecordatorios,
+  crearCasosUsoRecordatorios,
+} from "../../casos-uso/calendario/recordatorios.ts";
+import {
+  type CasosUsoInspecciones,
+  crearCasosUsoInspecciones,
+} from "../../casos-uso/camiones/inspecciones.ts";
+import {
   type CasosUsoDocumentos,
   crearCasosUsoDocumentos,
 } from "../../casos-uso/documentos/documentos.ts";
+import {
+  type CasosUsoDetalleFiscal,
+  crearCasosUsoDetalleFiscal,
+} from "../../casos-uso/egresos/detalle-fiscal.ts";
 import {
   type CasosUsoPagos,
   crearCasosUsoPagos,
@@ -42,6 +54,14 @@ import {
   type CasosUsoAjustes,
   crearCasosUsoAjustes,
 } from "../../casos-uso/servicios/ajustes.ts";
+import {
+  type CasosUsoAjustesDeFacturacion,
+  crearCasosUsoAjustesDeFacturacion,
+} from "../../casos-uso/servicios/ajustes-facturacion.ts";
+import {
+  type CasosUsoCamionesDelServicio,
+  crearCasosUsoCamionesDelServicio,
+} from "../../casos-uso/servicios/camiones-del-servicio.ts";
 import {
   type CasosUsoCobros,
   crearCasosUsoCobros,
@@ -100,9 +120,11 @@ import {
 } from "../../casos-uso/usuarios/usuarios.ts";
 import { catalogo } from "../../dominio/compartido/errores/catalogo.ts";
 import { nuevoError } from "../../dominio/compartido/errores/error-sistema.ts";
+import type { AlmacenDocumentos } from "../../puertos/almacen-documentos.ts";
 import type { EstadoLogin, Identidad } from "../../puertos/identidad.ts";
 import { type Entorno, validarEntorno } from "../entorno.ts";
 import { crearAlmacenDocumentos, nuevaClaveDocumento } from "./almacen.ts";
+import { type ArmadoIa, armarIa } from "./ia.ts";
 import {
   elegirIdentidad,
   generarEstadoLogin,
@@ -111,6 +133,10 @@ import {
 import { armarSalud } from "./salud.ts";
 
 export type Armado = {
+  /** Prisma directo, para los módulos del rediseño (`src/server/`). */
+  readonly prisma: ReturnType<typeof crearClientePrisma>;
+  /** El almacén de archivos (capturas de los reportes, R16). */
+  readonly almacen: AlmacenDocumentos;
   readonly appEntorno: Entorno["APP_ENTORNO"];
   readonly identidad: Identidad;
   /** La identidad falsa (su lista de emails); `null` con Google. */
@@ -123,6 +149,8 @@ export type Armado = {
   readonly clientesDeGrupo: CasosUsoClientesDeGrupo;
   /** Los pagos de egresos y *Por pagar* (F2-09). */
   readonly pagos: CasosUsoPagos;
+  /** El detalle fiscal de los egresos: tipo de comprobante y desglose (B1). */
+  readonly detalleFiscal: CasosUsoDetalleFiscal;
   readonly servicios: CasosUsoServicios;
   readonly egresosDeServicio: CasosUsoEgresosDeServicio;
   readonly cotizaciones: CasosUsoCotizaciones;
@@ -132,6 +160,8 @@ export type Armado = {
   readonly facturas: CasosUsoFacturas;
   /** Las notas de crédito y de débito y la factura adicional (F6-03). */
   readonly ajustes: CasosUsoAjustes;
+  /** Los recargos y descuentos propuestos y su validación (R5). */
+  readonly ajustesDeFacturacion: CasosUsoAjustesDeFacturacion;
   /** Los cobros de las facturas, el avance y *Por cobrar* (F2-07). */
   readonly cobros: CasosUsoCobros;
   /** El registro de sucesos de un servicio (F3-01). */
@@ -140,14 +170,22 @@ export type Armado = {
   readonly facturacion: CasosUsoFacturacion;
   /** El responsable, la fecha estimada, los hitos y los recursos de un servicio (F3-02). */
   readonly planificacion: CasosUsoPlanificacion;
+  /** Los camiones del cliente de un servicio y qué inspecciones se les hacen (R11). */
+  readonly camionesDelServicio: CasosUsoCamionesDelServicio;
+  /** Las inspecciones de un camión y sus relojes (R11). */
+  readonly inspecciones: CasosUsoInspecciones;
   /** Los vencimientos de un servicio terminado (F4-02). */
   readonly vencimientos: CasosUsoVencimientos;
   /** Lo que vence o empieza en un mes (F4-04). */
   readonly calendario: CasosUsoCalendario;
+  /** Los recordatorios y reuniones propios del calendario (R15). */
+  readonly recordatorios: CasosUsoRecordatorios;
   /** El tablero de inicio y los listados a los que lleva (F2-10). */
   readonly tablero: CasosUsoTablero;
   /** Bajar un documento adjunto, de cualquier registro (F2-05). */
   readonly documentos: CasosUsoDocumentos;
+  /** La puerta única a la IA (A1): `interpretar` con tope, registro y validación. */
+  readonly ia: ArmadoIa;
   /** El panel de salud (`/salud`): `listarSalud` con sus puertos armados. */
   readonly salud: () => Promise<Salud>;
   generarEstadoLogin(): EstadoLogin;
@@ -173,6 +211,7 @@ function armar(): Armado {
   const generadorId = crearGeneradorIdCrypto();
   const almacen = crearAlmacenDocumentos(entorno);
   return {
+    prisma,
     appEntorno: entorno.APP_ENTORNO,
     identidad,
     pruebas,
@@ -191,6 +230,11 @@ function armar(): Armado {
     }),
     clientesDeGrupo: crearCasosUsoClientesDeGrupo({ transaccional, reloj }),
     pagos: crearCasosUsoPagos({ transaccional, reloj, generadorId }),
+    detalleFiscal: crearCasosUsoDetalleFiscal({
+      transaccional,
+      reloj,
+      generadorId,
+    }),
     servicios: crearCasosUsoServicios({ transaccional, reloj, generadorId }),
     egresosDeServicio: crearCasosUsoEgresosDeServicio({ transaccional }),
     cotizaciones: crearCasosUsoCotizaciones({
@@ -215,6 +259,13 @@ function armar(): Armado {
       nuevaClave: nuevaClaveDocumento,
     }),
     facturas: crearCasosUsoFacturas({
+      transaccional,
+      reloj,
+      generadorId,
+      almacen,
+      nuevaClave: nuevaClaveDocumento,
+    }),
+    ajustesDeFacturacion: crearCasosUsoAjustesDeFacturacion({
       transaccional,
       reloj,
       generadorId,
@@ -246,6 +297,17 @@ function armar(): Armado {
       reloj,
       generadorId,
     }),
+    camionesDelServicio: crearCasosUsoCamionesDelServicio({
+      transaccional,
+      reloj,
+      generadorId,
+    }),
+    inspecciones: crearCasosUsoInspecciones({
+      transaccional,
+      reloj,
+      generadorId,
+      configuracion: crearLectorConfiguracion(prisma),
+    }),
     vencimientos: crearCasosUsoVencimientos({
       transaccional,
       reloj,
@@ -256,9 +318,16 @@ function armar(): Armado {
       reloj,
       configuracion: crearLectorConfiguracion(prisma),
     }),
+    recordatorios: crearCasosUsoRecordatorios({
+      transaccional,
+      reloj,
+      generadorId,
+    }),
     tablero: crearCasosUsoTablero({ transaccional, reloj }),
     documentos: crearCasosUsoDocumentos({ transaccional, almacen }),
+    ia: armarIa(entorno, prisma, reloj),
     salud: armarSalud(prisma, reloj),
+    almacen,
     generarEstadoLogin,
   };
 }

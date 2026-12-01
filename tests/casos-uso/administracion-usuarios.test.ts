@@ -166,7 +166,11 @@ describe("casos de uso de usuarios de la pantalla de administración", () => {
       const lista = await usuarios.listar(persona(admin));
 
       expect(
-        lista.map(({ valor }) => [valor.email, valor.rol, valor.estado]),
+        lista.map(({ usuario: { valor } }) => [
+          valor.email,
+          valor.rol,
+          valor.estado,
+        ]),
       ).toEqual([
         ["b-revocada@ejemplo.test", "operador", "revocado"],
         ["m-admin@ejemplo.test", "administrador", "activo"],

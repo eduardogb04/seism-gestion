@@ -301,6 +301,14 @@ export const catalogo = definirCatalogo({
     queHacer:
       "Abrí los ajustes del servicio en la etapa «Finalizado» y anulalo desde ahí, escribiendo el motivo.",
   },
+  DOM_0047: {
+    codigo: "DOM-0047",
+    tipo: "persona",
+    descripcion:
+      "La fecha de inicio real no sirve: tiene que ser un día que exista y no puede ser posterior a hoy. No se guardó nada.",
+    queHacer:
+      "Elegí el día en que empezó la ejecución, de hoy hacia atrás, y volvé a iniciarla.",
+  },
   DOM_0046: {
     codigo: "DOM-0046",
     tipo: "persona",
@@ -377,6 +385,14 @@ export const catalogo = definirCatalogo({
     queHacer:
       "Pedile a alguien con un rol que sí pueda que lo haga por vos. Si tendrías que poder, avisale a un administrador para que revise tu rol.",
   },
+  AUT_0010: {
+    codigo: "AUT-0010",
+    tipo: "persona",
+    descripcion:
+      "Este recordatorio no lo podés cambiar: solo lo cambia su responsable o un administrador. No se guardó nada.",
+    queHacer:
+      "Pedile a su responsable que lo cambie, o a un administrador. Si no lo ves, puede que sea de uso personal.",
+  },
   INF_0001: {
     codigo: "INF-0001",
     tipo: "sistema",
@@ -408,6 +424,22 @@ export const catalogo = definirCatalogo({
       "La IA respondió algo que no tiene la forma esperada: su propuesta se descartó y no se usó para nada.",
     queHacer:
       "Seguí cargando a mano. Si se repite, avisá con este código: en el log está qué parte de la respuesta no cerró y en el registro de uso de IA, la respuesta tal cual llegó.",
+  },
+  IA_0003: {
+    codigo: "IA-0003",
+    tipo: "externo",
+    descripcion:
+      "No se pudo consultar a la IA (sin conexión, demora o rechazo del proveedor): esta vez no hubo lectura.",
+    queHacer:
+      "Cargá los datos a mano o probá de nuevo en unos minutos. Si se repite, avisá con este código: en el log está qué respondió el proveedor.",
+  },
+  IA_0004: {
+    codigo: "IA-0004",
+    tipo: "sistema",
+    descripcion:
+      "Llegaste al límite de lecturas con IA por hora: esta vez no se leyó el documento.",
+    queHacer:
+      "Cargá los datos a mano o esperá a la hora siguiente. El límite protege el gasto de IA.",
   },
   ALM_0001: {
     codigo: "ALM-0001",

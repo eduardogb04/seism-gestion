@@ -6,6 +6,11 @@
  */
 
 import type { ReactNode } from "react";
+import {
+  JURISDICCIONES,
+  llevaJurisdiccion,
+  TIPOS_DE_RETENCION,
+} from "../../casos-uso/compartido/para-pantallas.ts";
 import { ACEPTA } from "../../casos-uso/documentos/documentos.ts";
 import {
   codigoDeError,
@@ -14,6 +19,7 @@ import {
 import { armado } from "../../infraestructura/arranque/armado.ts";
 import { registrarPagoDeEgreso } from "../egresos/acciones.ts";
 import { cobrarFactura } from "../servicios/acciones.ts";
+import { CampoFilas } from "./campo-filas.tsx";
 import { ErrorEnPantalla } from "./error-en-pantalla.tsx";
 import { FormularioAbm } from "./formulario-abm.tsx";
 import { Ventana } from "./ventana.tsx";
@@ -101,6 +107,24 @@ export function VentanaDeCobro({
           campos={campos}
           elegibles={elegibles}
           inicial={{ escrito, errores: {} }}
+          despuesDe={{
+            importe: (
+              <CampoFilas
+                prefijo="retencion"
+                titulo="Retenciones (opcional)"
+                campoSelector="tipo"
+                etiquetaSelector="Tipo de retención"
+                opciones={TIPOS_DE_RETENCION}
+                conJurisdiccion={TIPOS_DE_RETENCION.map(
+                  ({ valor }) => valor,
+                ).filter(llevaJurisdiccion)}
+                jurisdicciones={JURISDICCIONES}
+                conCertificado
+                agregar="Agregar retención"
+                lector={{ facturaId }}
+              />
+            ),
+          }}
           archivo={{
             nombre: "archivo",
             etiqueta: "Documento de la orden de pago (opcional)",

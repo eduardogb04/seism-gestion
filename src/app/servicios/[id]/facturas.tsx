@@ -17,37 +17,66 @@ import { clasesDeBoton } from "../../_ui/boton.tsx";
 import { Enlace } from "../../_ui/enlace-next.ts";
 import { ErrorEnPantalla } from "../../_ui/error-en-pantalla.tsx";
 import { FormularioAbm } from "../../_ui/formulario-abm.tsx";
-import { Tabla } from "../../_ui/tabla.tsx";
 import { Ventana } from "../../_ui/ventana.tsx";
 import {
   anularFactura,
+  cargarAnticipo,
   cargarFactura,
   guardarCambioDeFactura,
 } from "../acciones.ts";
+import { Parte } from "./_molde/parte.tsx";
+import { VentanaDelCambio } from "./cambio-del-comprobante.tsx";
 import {
-  textoDelEnlaceDeCambio,
-  VentanaDelCambio,
-} from "./cambio-del-comprobante.tsx";
-import { Cobros } from "./cobros.tsx";
+  CambioAutomatico,
+  VencimientoALosTreintaDias,
+} from "./campos-de-factura.tsx";
+import { VentanasDeCobro } from "./cobros.tsx";
+import { FacturasYCobros } from "./facturas-y-cobros.tsx";
 import { IvaEnVivo } from "./iva-en-vivo.tsx";
-
-const CABECERAS = ["Número", "Vencimiento", "Total con IVA", "Saldo"];
 
 async function VentanaDeCarga({
   servicioId,
   rutaAlCerrar,
+  anticipo,
 }: {
   readonly servicioId: string;
   readonly rutaAlCerrar: string;
+  readonly anticipo: boolean;
 }) {
-  const { campos, escrito } = await armado().facturas.formulario(servicioId);
+  const { campos, escrito, interno } = await armado().facturas.formulario(
+    servicioId,
+    anticipo,
+  );
   return (
-    <Ventana titulo="Nueva factura" rutaAlCerrar={rutaAlCerrar}>
+    <Ventana
+      titulo={
+        anticipo
+          ? interno
+            ? "Anticipo (comprobante interno)"
+            : "Facturar anticipo"
+          : interno
+            ? "Nuevo comprobante interno"
+            : "Nueva factura"
+      }
+      rutaAlCerrar={rutaAlCerrar}
+    >
       <FormularioAbm
-        accion={cargarFactura.bind(null, servicioId)}
-        campos={campos}
+        accion={(anticipo ? cargarAnticipo : cargarFactura).bind(
+          null,
+          servicioId,
+        )}
+        campos={campos.filter(([n]) => n !== "alicuota" && n !== "cambio")}
         elegibles={{}}
         inicial={{ escrito, errores: {} }}
+        despuesDe={{
+          fecha: <VencimientoALosTreintaDias />,
+          importe: (
+            <>
+              {interno ? null : <IvaEnVivo />}
+              <CambioAutomatico />
+            </>
+          ),
+        }}
         archivo={{
           nombre: "archivo",
           etiqueta: "Documento (opcional)",
@@ -55,9 +84,7 @@ async function VentanaDeCarga({
         }}
         enviar={{ texto: "Cargar", variante: "primario" }}
         rutaAlCancelar={rutaAlCerrar}
-      >
-        <IvaEnVivo />
-      </FormularioAbm>
+      />
     </Ventana>
   );
 }
@@ -72,14 +99,24 @@ function VentanaDeAnulacion({
   readonly rutaAlCerrar: string;
 }) {
   return (
-    <Ventana titulo="Anular factura" rutaAlCerrar={rutaAlCerrar}>
+    <Ventana
+      titulo={
+        factura === undefined
+          ? "Anular factura"
+          : factura.interno
+            ? `¿Anular el comprobante ${factura.numero}?`
+            : `¿Anular la factura ${factura.numero}?`
+      }
+      rutaAlCerrar={rutaAlCerrar}
+    >
       {factura === undefined ? (
         <ErrorEnPantalla error={pantallaDeCodigo("DOM-0009")} />
       ) : (
         <>
           <p className="mb-4">
-            Confirmá que anulás la factura {factura.numero}. Su número queda
-            libre.
+            Confirmá que anulás{" "}
+            {factura.interno ? "el comprobante" : "la factura"} {factura.numero}
+            . Su número queda libre.
           </p>
           <FormularioAbm
             accion={anularFactura.bind(null, servicioId, factura.id)}
@@ -96,13 +133,17 @@ function VentanaDeAnulacion({
 }
 
 export async function Facturas({
+  enSeccion,
   servicioId,
   ruta,
   puedeFacturar,
   puedeCobrar,
   parametros,
   sinFilasNoSeDibuja,
+  ofrecerAnticipo = false,
 }: {
+  /** Dentro de una `Seccion` del molde: sin título propio. */
+  readonly enSeccion?: boolean;
   readonly servicioId: string;
   readonly ruta: string;
   /** Anular o cambiar una factura y abrir la ventana de la nueva: la etapa admite la carga `factura`. */
@@ -112,9 +153,11 @@ export async function Facturas({
   readonly parametros: Readonly<Record<string, string | string[] | undefined>>;
   /** La etapa no ofrece cargar facturas: sin ninguna, la sección no se dibuja. */
   readonly sinFilasNoSeDibuja: boolean;
+  /** Adjudicado o en ejecución: se ofrece cargar un anticipo, sin importar la modalidad. */
+  readonly ofrecerAnticipo?: boolean;
 }) {
   const facturas = await armado().facturas.listar(servicioId);
-  if (sinFilasNoSeDibuja && facturas.length === 0) {
+  if (sinFilasNoSeDibuja && facturas.length === 0 && !ofrecerAnticipo) {
     return null;
   }
   const cobranza = await armado().cobros.cobranza(servicioId);
@@ -122,82 +165,54 @@ export async function Facturas({
   const aCambiar = parametros.cambioFactura;
   const facturaACambiar = facturas.find(({ id }) => id === aCambiar);
   return (
-    <section className="mt-6">
-      <h2 className="mb-2 text-xl font-semibold">Facturas</h2>
+    <Parte enSeccion={enSeccion} titulo="Facturas">
+      {ofrecerAnticipo ? (
+        <div className="mb-2">
+          <Enlace
+            href={`${ruta}?anticipo=1`}
+            scroll={false}
+            className={clasesDeBoton("secundario", "h-8 px-2.5 text-[13px]")}
+            data-carga="anticipo"
+          >
+            Anticipo
+          </Enlace>
+        </div>
+      ) : null}
       {facturas.length === 0 ? (
-        <p>Todavía no hay facturas cargadas.</p>
+        enSeccion ? (
+          <p className="m-0 text-[13px] text-texto-3">
+            {puedeFacturar
+              ? "Todavía no hay facturas. Emití la primera cuando tengas el remito conformado."
+              : "No se emitieron facturas."}
+          </p>
+        ) : (
+          <p>Todavía no hay facturas cargadas.</p>
+        )
       ) : (
-        <Tabla
-          cabeceras={
-            puedeFacturar || puedeCobrar
-              ? [...CABECERAS, "Acciones"]
-              : CABECERAS
-          }
-        >
-          {facturas.map((factura) => {
-            const cobro = cobranza.find(
-              ({ facturaId }) => facturaId === factura.id,
-            );
-            return (
-              <tr key={factura.id}>
-                <td>
-                  <Enlace href={`/servicios/facturas/${factura.id}`}>
-                    {factura.numero}
-                  </Enlace>
-                </td>
-                <td>{factura.vencimiento}</td>
-                <td>{factura.total}</td>
-                <td>{cobro?.saldo}</td>
-                {puedeFacturar || puedeCobrar ? (
-                  <td>
-                    <div className="flex flex-wrap items-center gap-3">
-                      {puedeCobrar && !cobro?.cobrada ? (
-                        <Enlace
-                          href={`${ruta}?cobrar=${factura.id}`}
-                          scroll={false}
-                          className={clasesDeBoton("primario")}
-                          data-carga="cobro"
-                        >
-                          Registrar cobro
-                        </Enlace>
-                      ) : null}
-                      {puedeFacturar &&
-                      textoDelEnlaceDeCambio(factura.cambio) !== null ? (
-                        <Enlace
-                          href={`${ruta}?cambioFactura=${factura.id}`}
-                          scroll={false}
-                          data-carga="factura"
-                        >
-                          {textoDelEnlaceDeCambio(factura.cambio)}
-                        </Enlace>
-                      ) : null}
-                      {puedeFacturar ? (
-                        <Enlace
-                          href={`${ruta}?anularFactura=${factura.id}`}
-                          scroll={false}
-                          data-carga="factura"
-                        >
-                          Anular
-                        </Enlace>
-                      ) : null}
-                    </div>
-                  </td>
-                ) : null}
-              </tr>
-            );
-          })}
-        </Tabla>
+        <FacturasYCobros
+          facturas={facturas}
+          cobranza={cobranza}
+          ruta={ruta}
+          puedeFacturar={puedeFacturar}
+          puedeCobrar={puedeCobrar}
+        />
       )}
-      <Cobros
+      <VentanasDeCobro
         servicioId={servicioId}
         ruta={ruta}
         puedeEscribir={puedeCobrar}
         parametros={parametros}
-        facturas={facturas}
         cobranza={cobranza}
       />
       {puedeFacturar && typeof parametros.factura === "string" ? (
-        <VentanaDeCarga servicioId={servicioId} rutaAlCerrar={ruta} />
+        <VentanaDeCarga
+          servicioId={servicioId}
+          rutaAlCerrar={ruta}
+          anticipo={false}
+        />
+      ) : null}
+      {ofrecerAnticipo && typeof parametros.anticipo === "string" ? (
+        <VentanaDeCarga servicioId={servicioId} rutaAlCerrar={ruta} anticipo />
       ) : null}
       {puedeFacturar && typeof aCambiar === "string" ? (
         <VentanaDelCambio
@@ -218,6 +233,6 @@ export async function Facturas({
           rutaAlCerrar={ruta}
         />
       ) : null}
-    </section>
+    </Parte>
   );
 }

@@ -154,41 +154,23 @@ describe("tipos de campo del molde, con Clientes", () => {
 
   describe("sí/no", () => {
     test("guarda y lee true y false", async () => {
-      const id = await altaDeCliente({ esProveedor: "si" });
+      const id = await altaDeCliente({});
       const guardado = await cliente().cliente.findUniqueOrThrow({
         where: { id },
       });
-      expect(guardado).toMatchObject({ esCliente: true, esProveedor: true });
+      expect(guardado).toMatchObject({ esCliente: true });
 
       const resultado = await casos().guardar(
         admin,
         CLIENTES,
         id,
-        escritoDeCliente({ esCliente: "", esProveedor: "si" }),
+        escritoDeCliente({ esCliente: "" }),
       );
 
       expect(resultado.ok).toBe(true);
       expect(
         await cliente().cliente.findUniqueOrThrow({ where: { id } }),
-      ).toMatchObject({ esCliente: false, esProveedor: true });
-    });
-
-    test("ninguna de las dos casillas vuelve con el mensaje al lado de esCliente y no escribe nada", async () => {
-      const antes = await filas();
-
-      const resultado = await casos().crear(
-        admin,
-        CLIENTES,
-        escritoDeCliente({ esCliente: "" }),
-      );
-
-      expect(resultado).toEqual({
-        ok: false,
-        errores: {
-          esCliente: "Marcá si es cliente, proveedor o las dos cosas.",
-        },
-      });
-      expect(await filas()).toEqual(antes);
+      ).toMatchObject({ esCliente: false });
     });
   });
 
@@ -259,7 +241,6 @@ describe("tipos de campo del molde, con Clientes", () => {
         cuit: "30000000058",
         condicionIva: "monotributo",
         esCliente: "",
-        esProveedor: "si",
       });
 
       const listado = await casos().listar(CLIENTES, {});
@@ -269,7 +250,6 @@ describe("tipos de campo del molde, con Clientes", () => {
         "CUIT",
         "Condición frente al IVA",
         "Grupo",
-        "Tipo",
       ]);
       expect(
         listado.registros.map(({ valor }) => listado.celdas[valor.id]),
@@ -279,15 +259,8 @@ describe("tipos de campo del molde, con Clientes", () => {
           "30-00000001-5",
           "Responsable Inscripto",
           "Grupo Norte",
-          "Cliente",
         ],
-        [
-          "Proveedora Ejemplo Cinco S.A.",
-          "30-00000005-8",
-          "Monotributo",
-          "",
-          "Proveedor",
-        ],
+        ["Proveedora Ejemplo Cinco S.A.", "30-00000005-8", "Monotributo", ""],
       ]);
     });
   });

@@ -30,18 +30,31 @@ import {
 } from "../../dominio/compartido/auditable.ts";
 import { catalogo } from "../../dominio/compartido/errores/catalogo.ts";
 import { nuevoError } from "../../dominio/compartido/errores/error-sistema.ts";
+import { esNumeroFiscal } from "../../dominio/compartido/fiscal.ts";
 import { identificadorDesde } from "../../dominio/compartido/identificador.ts";
 import {
+  crearImporte,
   formatearImporte,
   formatearMonto,
   MONEDA_CON_CAMBIO,
   MONEDAS,
 } from "../../dominio/compartido/importe.ts";
-import { esDiaValido, formatearISO } from "../../dominio/compartido/reloj.ts";
+import {
+  esDiaValido,
+  formatearISO,
+  type Reloj,
+  sumarDias,
+} from "../../dominio/compartido/reloj.ts";
 import {
   admiteAnulacion,
   tieneSaldo,
 } from "../../dominio/servicios/comprobante.ts";
+import {
+  LETRAS,
+  type Letra,
+  letraSugerida,
+  numeroDeComprobante,
+} from "../../dominio/servicios/comprobante-fiscal.ts";
 import {
   ALICUOTA_POR_DEFECTO,
   ALICUOTAS_IVA,
@@ -96,6 +109,7 @@ import {
   type ResultadoDeCambio,
   validarAdjuntoOpcional,
 } from "./comprobantes.ts";
+import { cuentasDeAjustes } from "./cuentas-de-ajustes.ts";
 import { facturaDelMes, nombreDelPeriodo } from "./facturacion.ts";
 import { etiquetaDeAlicuota, OPCIONES_DE_ALICUOTA } from "./iva-de-factura.ts";
 import {
@@ -106,7 +120,117 @@ import {
 
 const esquemaId = z.uuid();
 
+/** Los días entre la fecha de la factura y su vencimiento, si no se elige otro. */
+export const DIAS_AL_VENCIMIENTO = 30;
+
 const MENSAJE_NUMERO_REPETIDO = "Ya hay una factura vigente con ese número.";
+
+/** Las letras que se ofrecen al emitir (B1). */
+export const OPCIONES_DE_LETRA: readonly OpcionAbm[] = LETRAS.map((letra) => ({
+  valor: letra,
+  etiqueta: letra,
+}));
+
+/** Letra, punto de venta y número del comprobante que se emite (B1): reemplazan al «Número» libre. */
+export const CAMPOS_DE_COMPROBANTE: CamposAbm = [
+  ["letra", { tipo: "opcion", etiqueta: "Letra", opciones: OPCIONES_DE_LETRA }],
+  ["puntoVenta", { tipo: "numero", etiqueta: "Punto de venta", decimales: 0 }],
+  ["numeroComprobante", { tipo: "numero", etiqueta: "Número", decimales: 0 }],
+];
+
+/** CAE y su vencimiento: opcionales, van plegados en «Más datos». */
+export const CAMPOS_DEL_CAE: CamposAbm = [
+  ["cae", { tipo: "texto", etiqueta: "CAE", opcional: true, plegado: true }],
+  [
+    "caeVencimiento",
+    {
+      tipo: "fecha",
+      etiqueta: "Vencimiento del CAE",
+      opcional: true,
+      plegado: true,
+    },
+  ],
+];
+
+/** Los nombres de lo fiscal que el comprobante interno (R8) no lleva. */
+export const NOMBRES_FISCALES = [
+  ...CAMPOS_DE_COMPROBANTE,
+  ...CAMPOS_DEL_CAE,
+].map(([nombre]) => nombre);
+
+/** Cómo se valida lo fiscal de un comprobante emitido. */
+export const FORMA_FISCAL = {
+  letra: z.enum(LETRAS, "Elegí la letra."),
+  puntoVenta: z
+    .number()
+    .refine((n) => esNumeroFiscal(n, 5), "Son hasta 5 dígitos."),
+  numeroComprobante: z
+    .number()
+    .refine((n) => esNumeroFiscal(n, 8), "Son hasta 8 dígitos."),
+  cae: z
+    .string()
+    .trim()
+    .regex(/^\d{14}$/, "El CAE tiene 14 dígitos.")
+    .nullable(),
+  caeVencimiento: z.string().nullable(),
+};
+
+/** Arma `numero` (`A 0003-00001234`) con letra, punto de venta y número, para no romper listados ni búsquedas. */
+export function conNumeroArmado<
+  T extends {
+    readonly letra: Letra;
+    readonly puntoVenta: number;
+    readonly numeroComprobante: number;
+  },
+>(datos: T): T & { readonly numero: string } {
+  return {
+    ...datos,
+    numero: numeroDeComprobante(
+      datos.letra,
+      datos.puntoVenta,
+      datos.numeroComprobante,
+    ),
+  };
+}
+
+/** Lo fiscal que lleva un comprobante interno: nada. */
+export const SIN_DATOS_FISCALES = {
+  letra: null,
+  puntoVenta: null,
+  numeroComprobante: null,
+  cae: null,
+  caeVencimiento: null,
+} as const;
+
+/**
+ * Un escrito de antes de B1: trae el «Número» libre y no la letra. La pantalla
+ * ya no lo manda; se sigue aceptando para quien llama al caso de uso así (las
+ * notas se cargaban con `numero`), y el comprobante queda «sin detalle fiscal».
+ */
+export function esEscritoLegado(escrito: Escrito): boolean {
+  return escrito.letra === undefined && escrito.numero !== undefined;
+}
+
+export const CAMPO_NUMERO_LEGADO: CamposAbm = [
+  ["numero", { tipo: "texto", etiqueta: "Número" }],
+];
+
+export const FORMA_LEGADA = { numero: obligatorio("el número", 40) };
+
+/** Lo fiscal de un comprobante interno o de un escrito anterior a B1: nada. */
+export const conSinDatosFiscales = <T extends object>(datos: T) => ({
+  ...datos,
+  ...SIN_DATOS_FISCALES,
+});
+
+/** Cada letra, con la condición de IVA de un cliente (para proponerla al emitir). */
+export async function condicionDelCliente(
+  repos: RepositoriosEnTransaccion,
+  clienteId: string,
+): Promise<string | null> {
+  const [cliente] = await repos.abm("Cliente").buscarPorIds([clienteId]);
+  return cliente?.valor.condicionIva ?? null;
+}
 
 type Dependencias = DependenciasDeAdjuntos & {
   readonly transaccional: Transaccional;
@@ -141,6 +265,10 @@ export type FacturaListada = {
   /** Calculado, no guardado: lo que se cobra. */
   readonly total: string;
   readonly documento: DocumentoListado | null;
+  /** Un anticipo: va con una etiqueta en la lista. */
+  readonly anticipo: boolean;
+  /** Un comprobante interno de un servicio sin factura (R8): sin IVA, se descarga aparte. */
+  readonly interno: boolean;
   /** El email de quien la cargó. */
   readonly quien: string;
 };
@@ -154,15 +282,46 @@ export type DetalleDeFactura = FacturaListada & {
   readonly cambios: readonly CambioAbm[];
 };
 
+/** Lo que muestra el comprobante interno imprimible (R8), todo ya escrito. */
+export type ComprobanteInterno = {
+  readonly numero: string;
+  readonly fecha: string;
+  readonly vencimiento: string;
+  readonly cliente: string;
+  readonly servicioCodigo: string;
+  readonly servicioTitulo: string;
+  /** Lo cotizado (cotización vigente); vacío si no hay. */
+  readonly cotizado: string;
+  readonly ajustes: readonly {
+    readonly concepto: string;
+    /** `+ ARS 1.000,00` o `− ARS 1.000,00`. */
+    readonly importe: string;
+  }[];
+  /** Cotizado más recargos menos descuentos aprobados; vacío si no hay cotización. */
+  readonly totalDelServicio: string;
+  /** Lo que se cobra con este comprobante. */
+  readonly total: string;
+};
+
 export type CasosUsoFacturas = {
+  /** El comprobante interno vigente para imprimirlo. `DOM-0009` si no existe, está anulado o no es interno. */
+  comprobanteInterno(
+    servicioId: string,
+    id: string,
+  ): Promise<ComprobanteInterno>;
   /** Las no anuladas, la más nueva primero. */
   listar(servicioId: string): Promise<readonly FacturaListada[]>;
   /** Una factura vigente con su servicio y sus cambios. `DOM-0009` si no existe o está anulada. */
   ver(id: string): Promise<DetalleDeFactura>;
   /** El formulario de la próxima: las órdenes de compra del servicio, el 21 % y la fecha de hoy; en mensual, el período y su cuota. */
-  formulario(servicioId: string): Promise<{
+  formulario(
+    servicioId: string,
+    anticipo?: boolean,
+  ): Promise<{
     readonly campos: CamposAbm;
     readonly escrito: Escrito;
+    /** El servicio no lleva factura: se emite un comprobante interno (R8). */
+    readonly interno: boolean;
   }>;
   /** `archivo` es `null` si no se eligió ninguno: el documento es opcional. */
   crear(
@@ -195,8 +354,10 @@ type DatosEscritos = Omit<
   | "periodo"
   | "tipo"
   | "adicional"
+  | "anticipo"
   | "comprobanteAsociadoId"
   | "motivoAnulacion"
+  | "condicionIvaCliente"
 >;
 
 /** Cómo se nombra cada comprobante en las listas. */
@@ -211,6 +372,10 @@ export function tipoVisible({
       return "Nota de débito";
     case "nota_credito":
       return "Nota de crédito";
+    case "interno":
+      return adicional
+        ? "Comprobante interno adicional"
+        : "Comprobante interno";
   }
 }
 
@@ -242,12 +407,33 @@ export function vencimientoNoAnterior(
   }
 }
 
+/** Los campos de un comprobante interno (R8): sin número (lo da la secuencia), sin IVA y sin orden de compra. */
+const SOLO_DE_FACTURA = ["alicuota", "ordenCompraId", ...NOMBRES_FISCALES];
+
 function camposDeFactura(
   ordenes: readonly OpcionAbm[],
   mensual: boolean,
+  anticipo = false,
+  interno = false,
+  legado = false,
+): CamposAbm {
+  return camposCompletos(ordenes, mensual, anticipo, legado)
+    .filter(([nombre]) => !(interno && SOLO_DE_FACTURA.includes(nombre)))
+    .map(([nombre, campo]) =>
+      interno && nombre === "importe"
+        ? ([nombre, { tipo: "importe", etiqueta: "Importe" }] as const)
+        : ([nombre, campo] as const),
+    );
+}
+
+function camposCompletos(
+  ordenes: readonly OpcionAbm[],
+  mensual: boolean,
+  anticipo: boolean,
+  legado: boolean,
 ): CamposAbm {
   return [
-    ...(mensual
+    ...(mensual && !anticipo
       ? [
           [
             "periodo",
@@ -258,7 +444,7 @@ function camposDeFactura(
           ] as const,
         ]
       : []),
-    ["numero", { tipo: "texto", etiqueta: "Número" }],
+    ...(legado ? CAMPO_NUMERO_LEGADO : CAMPOS_DE_COMPROBANTE),
     ["fecha", { tipo: "fecha", etiqueta: "Fecha" }],
     ["vencimiento", { tipo: "fecha", etiqueta: "Vencimiento" }],
     ["importe", { tipo: "importe", etiqueta: "Importe sin IVA" }],
@@ -276,12 +462,13 @@ function camposDeFactura(
         opcional: true,
       },
     ],
+    ...CAMPOS_DEL_CAE,
   ];
 }
 
 const VALIDACION: z.ZodType<DatosEscritos> = z
   .object({
-    numero: obligatorio("el número", 40),
+    ...FORMA_FISCAL,
     fecha: z.string(),
     vencimiento: z.string(),
     importe: importeMayorQueCero,
@@ -289,14 +476,61 @@ const VALIDACION: z.ZodType<DatosEscritos> = z
     alicuota: alicuotaElegida,
     ordenCompraId: z.string().nullable(),
   })
-  .superRefine(vencimientoNoAnterior);
+  .superRefine(vencimientoNoAnterior)
+  .transform(conNumeroArmado);
 
-/** Las órdenes de compra vigentes del servicio, para elegir a cuál corresponde la factura. */
+const VALIDACION_LEGADA: z.ZodType<DatosEscritos> = z
+  .object({
+    ...FORMA_LEGADA,
+    fecha: z.string(),
+    vencimiento: z.string(),
+    importe: importeMayorQueCero,
+    cambio: cambioDeDocumento,
+    alicuota: alicuotaElegida,
+    ordenCompraId: z.string().nullable(),
+  })
+  .superRefine(vencimientoNoAnterior)
+  .transform(conSinDatosFiscales);
+
+/** La validación de un comprobante interno: lo de la factura menos lo que pone el sistema (R8). */
+export const VALIDACION_INTERNA: z.ZodType<DatosEscritos> = z
+  .object({
+    fecha: z.string(),
+    vencimiento: z.string(),
+    importe: importeMayorQueCero,
+    cambio: cambioDeDocumento,
+  })
+  .superRefine(vencimientoNoAnterior)
+  .transform((datos) => ({
+    ...datos,
+    numero: "",
+    alicuota: 0,
+    ordenCompraId: null,
+    ...SIN_DATOS_FISCALES,
+  }));
+
+/** El prefijo de la numeración propia del comprobante interno. */
+export const PREFIJO_DE_INTERNO = "CI";
+
+/** El próximo número del comprobante interno del año: `CI-2026-0001`. */
+export async function numeroInterno(
+  repos: RepositoriosEnTransaccion,
+  reloj: Reloj,
+): Promise<string> {
+  const { anio } = reloj.ahora();
+  const siguiente = await repos.secuencias.siguiente(PREFIJO_DE_INTERNO, anio);
+  return `${PREFIJO_DE_INTERNO}-${anio}-${String(siguiente).padStart(4, "0")}`;
+}
+
+/** Las órdenes de compra no reemplazadas del servicio, para elegir a cuál corresponde la factura. */
 async function ordenesParaElegir(
   repos: RepositoriosEnTransaccion,
   servicioId: string,
 ) {
-  return (await repos.ordenesCompra.listarDe(servicioId)).map(({ valor }) => ({
+  const sinReemplazar = (await repos.ordenesCompra.listarDe(servicioId)).filter(
+    ({ valor }) => valor.reemplazadaEn === null,
+  );
+  return sinReemplazar.map(({ valor }) => ({
     valor: valor.id,
     etiqueta: `${valor.numero} · ${formatearImporte(valor.importe)}`,
     moneda: valor.importe.moneda,
@@ -350,6 +584,8 @@ function filaDeFactura(
     iva: formatearImporte(ivaDe(valor.importe, valor.alicuota)),
     total: formatearImporte(totalConIva(valor.importe, valor.alicuota)),
     documento,
+    anticipo: valor.anticipo,
+    interno: valor.tipo === "interno",
     quien,
   };
 }
@@ -435,6 +671,59 @@ export function crearCasosUsoFacturas({
       });
     },
 
+    comprobanteInterno(servicioId, id) {
+      return transaccional.ejecutar(async (repos) => {
+        const factura = await facturaVigente(repos, id);
+        const { valor } = factura;
+        if (valor.tipo !== "interno" || valor.servicioId !== servicioId) {
+          throw nuevoError(catalogo.DOM_0009, { entidad: "Factura", id });
+        }
+        const servicio = await servicioVigente(repos, servicioId);
+        const [cliente] = await repos
+          .abm("Cliente")
+          .buscarPorIds([servicio.valor.clienteId]);
+        const cotizacion = (await repos.cotizaciones.listarDe(servicioId))[0];
+        const aprobados = (
+          await repos.ajustesFacturacion.listarDe(servicioId)
+        ).filter(
+          ({ valor: ajuste }) =>
+            ajuste.estado === "aprobado" &&
+            ajuste.importe.moneda === cotizacion?.valor.importe.moneda,
+        );
+        const neto = aprobados.reduce(
+          (suma, { valor: ajuste }) =>
+            suma +
+            (ajuste.clase === "recargo"
+              ? ajuste.importe.centavos
+              : -ajuste.importe.centavos),
+          cotizacion?.valor.importe.centavos ?? 0n,
+        );
+        return {
+          numero: valor.numero,
+          fecha: diaConBarras(valor.fecha),
+          vencimiento: diaConBarras(valor.vencimiento),
+          cliente: cliente?.valor.razonSocial ?? "",
+          servicioCodigo: servicio.valor.codigo,
+          servicioTitulo: servicio.valor.titulo,
+          cotizado:
+            cotizacion === undefined
+              ? ""
+              : formatearImporte(cotizacion.valor.importe),
+          ajustes: aprobados.map(({ valor: ajuste }) => ({
+            concepto: ajuste.concepto,
+            importe: `${ajuste.clase === "recargo" ? "+" : "−"} ${formatearImporte(ajuste.importe)}`,
+          })),
+          totalDelServicio:
+            cotizacion === undefined
+              ? ""
+              : formatearImporte(
+                  crearImporte(neto, cotizacion.valor.importe.moneda),
+                ),
+          total: formatearImporte(valor.importe),
+        };
+      });
+    },
+
     ver(id) {
       return transaccional.ejecutar(async (repos) => {
         const factura = await facturaVigente(repos, id);
@@ -463,23 +752,60 @@ export function crearCasosUsoFacturas({
       });
     },
 
-    formulario(servicioId) {
+    formulario(servicioId, anticipo = false) {
       return transaccional.ejecutar(async (repos) => {
         const { valor } = await servicioVigente(repos, servicioId);
+        const interno = !valor.llevaFactura;
         const ordenes = await ordenesParaElegir(repos, servicioId);
         const [masNueva] = ordenes;
+        // Sin factura, el importe viene de lo que queda por emitir y la moneda es la de la cotización.
+        const cuentas = interno
+          ? await cuentasDeAjustes(repos, servicioId)
+          : null;
+        const aEmitir =
+          cuentas?.saldo != null && cuentas.saldo.centavos > 0n && !anticipo
+            ? cuentas.saldo
+            : null;
         const hoy = reloj.ahora();
-        const mensual = valor.modalidadFacturacion === "mensual";
+        const ultimoPuntoDeVenta = interno
+          ? null
+          : await repos.facturas.ultimoPuntoDeVenta();
+        const condicion = interno
+          ? null
+          : await condicionDelCliente(repos, valor.clienteId);
+        const mensual = valor.modalidadFacturacion === "mensual" && !anticipo;
         const delMes = mensual
           ? await facturaDelMes(repos, servicioId, hoy)
           : null;
         return {
-          campos: camposDeFactura(ordenes, mensual),
+          interno,
+          campos: camposDeFactura(ordenes, mensual, anticipo, interno).filter(
+            ([nombre]) => !(anticipo && nombre === "ordenCompraId"),
+          ),
           escrito: {
             fecha: formatearISO(hoy).slice(0, 10),
+            vencimiento: formatearISO(
+              sumarDias(hoy, DIAS_AL_VENCIMIENTO),
+            ).slice(0, 10),
             alicuota: String(ALICUOTA_POR_DEFECTO),
+            // La letra sale de la condición de IVA del cliente y el punto de venta es el último usado (B1).
+            ...(interno
+              ? {}
+              : {
+                  letra: letraSugerida(condicion),
+                  ...(ultimoPuntoDeVenta === null
+                    ? {}
+                    : { puntoVenta: String(ultimoPuntoDeVenta) }),
+                }),
             // La factura no hereda la moneda de su orden: se propone la de la última.
-            [nombreDeMoneda("importe")]: masNueva?.moneda ?? MONEDAS[0],
+            [nombreDeMoneda("importe")]:
+              cuentas?.total?.moneda ?? masNueva?.moneda ?? MONEDAS[0],
+            ...(aEmitir === null
+              ? {}
+              : {
+                  importe: formatearMonto(aEmitir),
+                  [nombreDeMoneda("importe")]: aEmitir.moneda,
+                }),
             ...(delMes === null ? {} : { periodo: delMes.periodo }),
             ...(delMes === null || delMes.cuota === null
               ? {}
@@ -505,27 +831,61 @@ export function crearCasosUsoFacturas({
           repos,
           servicioId,
         );
-        await exigirEtapaDeFactura(
-          repos,
-          servicioId,
-          servicio.modalidadFacturacion,
-        );
-        const mensual = servicio.modalidadFacturacion === "mensual";
+        const anticipo = escrito.anticipo === "1";
+        if (anticipo) {
+          await exigirEtapa(repos, servicioId, "anticipo");
+        } else {
+          await exigirEtapaDeFactura(
+            repos,
+            servicioId,
+            servicio.modalidadFacturacion,
+          );
+        }
+        const mensual =
+          servicio.modalidadFacturacion === "mensual" && !anticipo;
+        const interno = !servicio.llevaFactura;
+        const ordenes = await ordenesParaElegir(repos, servicioId);
+        const legado = !interno && esEscritoLegado(escrito);
         const validado = validarEscrito(
-          camposDeFactura(await ordenesParaElegir(repos, servicioId), mensual),
-          VALIDACION,
-          escrito,
+          camposDeFactura(ordenes, mensual, anticipo, interno, legado),
+          interno
+            ? VALIDACION_INTERNA
+            : legado
+              ? VALIDACION_LEGADA
+              : VALIDACION,
+          // Un anticipo va siempre contra la orden vigente, si hay.
+          anticipo
+            ? { ...escrito, ordenCompraId: ordenes[0]?.valor ?? "" }
+            : escrito,
         );
         const adjunto = validarAdjuntoOpcional(archivo);
         const repetido =
           validado.ok &&
-          (await repos.facturas.existeNumero(validado.datos.numero, "factura"));
+          !interno &&
+          ((await repos.facturas.existeNumero(
+            validado.datos.numero,
+            "factura",
+          )) ||
+            (validado.datos.letra !== null &&
+              validado.datos.puntoVenta !== null &&
+              validado.datos.numeroComprobante !== null &&
+              (await repos.facturas.existeComprobante(
+                "factura",
+                validado.datos.letra,
+                validado.datos.puntoVenta,
+                validado.datos.numeroComprobante,
+              ))));
         if (!validado.ok || !adjunto.ok || repetido) {
           return {
             ok: false,
             errores: {
               ...(validado.ok ? {} : validado.errores),
-              ...(repetido ? { numero: MENSAJE_NUMERO_REPETIDO } : {}),
+              ...(repetido
+                ? {
+                    [legado ? "numero" : "numeroComprobante"]:
+                      MENSAJE_NUMERO_REPETIDO,
+                  }
+                : {}),
               ...(adjunto.ok ? {} : { archivo: adjunto.mensaje }),
             },
           };
@@ -542,16 +902,22 @@ export function crearCasosUsoFacturas({
           crearAuditable(
             {
               ...validado.datos,
+              ...(interno ? { numero: await numeroInterno(repos, reloj) } : {}),
               // Ya validado como día por el campo `fecha`: se guarda su mes.
               periodo: mensual
                 ? `${(escrito.periodo ?? "").slice(0, 7)}-01`
                 : null,
               servicioId,
               documentoId,
-              tipo: "factura",
+              tipo: interno ? "interno" : "factura",
               adicional: false,
+              anticipo,
               comprobanteAsociadoId: null,
               motivoAnulacion: null,
+              // La condición de IVA del cliente al emitir (B1); el interno no lleva datos fiscales.
+              condicionIvaCliente: interno
+                ? null
+                : await condicionDelCliente(repos, servicio.clienteId),
               id,
             },
             actor,
@@ -608,7 +974,11 @@ export function crearCasosUsoFacturas({
           throw nuevoError(catalogo.DOM_0009, { entidad: "Factura", id });
         }
         const { servicioId } = actual.valor;
-        if (actual.valor.tipo !== "factura" || actual.valor.adicional) {
+        if (
+          (actual.valor.tipo !== "factura" &&
+            actual.valor.tipo !== "interno") ||
+          actual.valor.adicional
+        ) {
           throw nuevoError(catalogo.DOM_0045, { id });
         }
         // Con la fila del servicio tomada, un cobro o una nota de crédito de esta factura no se carga a la vez.

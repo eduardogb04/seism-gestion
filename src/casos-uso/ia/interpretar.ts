@@ -25,7 +25,12 @@ import {
   type MicroUsd,
 } from "../../dominio/compartido/micro-usd.ts";
 import type { Reloj } from "../../dominio/compartido/reloj.ts";
-import type { AdaptadorIa, AvisosIa } from "../../puertos/ia.ts";
+import type {
+  AdaptadorIa,
+  AdjuntoIa,
+  AvisosIa,
+  ValorJson,
+} from "../../puertos/ia.ts";
 import type { LectorConfiguracion } from "../../puertos/repositorios/configuracion.ts";
 import type { RepositorioUsoIa } from "../../puertos/repositorios/uso-ia.ts";
 import { leerCostoEstimado, leerTope, mesDe } from "./tope.ts";
@@ -43,6 +48,13 @@ export type PeticionIa<T> = {
   readonly perfil: string;
   readonly entrada: string;
   readonly esquemaSalida: ZodType<T>;
+  /** Instrucciones fijas del perfil, aparte de la entrada. */
+  readonly instrucciones?: string;
+  readonly adjuntos?: readonly AdjuntoIa[];
+  readonly versionPrompt?: string;
+  readonly esquemaJson?: ValorJson;
+  /** Quién lo pidió (queda en `uso_ia.pedido_por`). */
+  readonly pedidoPor?: string;
 };
 
 /** La propuesta ya validada y lo que costó obtenerla. */
@@ -61,7 +73,7 @@ export function crearInterpretar(dependencias: DependenciasInterpretar) {
   return async function interpretar<T>(
     peticion: PeticionIa<T>,
   ): Promise<InterpretacionIa<T>> {
-    const { perfil, entrada, esquemaSalida } = peticion;
+    const { perfil, entrada, esquemaSalida, pedidoPor } = peticion;
     const ahora = reloj.ahora();
     const mes = mesDe(ahora);
     const tope = await leerTope(configuracion);
@@ -80,7 +92,22 @@ export function crearInterpretar(dependencias: DependenciasInterpretar) {
       throw error;
     }
 
-    const respuesta = await adaptador.responder({ perfil, entrada });
+    const respuesta = await adaptador.responder({
+      perfil,
+      entrada,
+      ...(peticion.instrucciones === undefined
+        ? {}
+        : { instrucciones: peticion.instrucciones }),
+      ...(peticion.adjuntos === undefined
+        ? {}
+        : { adjuntos: peticion.adjuntos }),
+      ...(peticion.versionPrompt === undefined
+        ? {}
+        : { versionPrompt: peticion.versionPrompt }),
+      ...(peticion.esquemaJson === undefined
+        ? {}
+        : { esquemaJson: peticion.esquemaJson }),
+    });
     const validada = esquemaSalida.safeParse(respuesta.salida);
 
     try {
@@ -93,6 +120,7 @@ export function crearInterpretar(dependencias: DependenciasInterpretar) {
         tokens: respuesta.tokens,
         propuesta: respuesta.salida,
         propuestaValida: validada.success,
+        ...(pedidoPor === undefined ? {} : { pedidoPor }),
       });
     } catch (causa) {
       throw nuevoError(

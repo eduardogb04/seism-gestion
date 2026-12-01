@@ -341,6 +341,11 @@ describe("casos de uso de sesión", () => {
         null,
       );
 
+      // R14: sin uso por 2 h la sesión muere; con uso cada hora llega al tope de 12 h.
+      for (const hora of [11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]) {
+        reloj.en(fecha(hora));
+        await casos.validarSesion(sesion.id);
+      }
       reloj.en(fecha(21, 59, 50));
       await casos.validarSesion(sesion.id);
 

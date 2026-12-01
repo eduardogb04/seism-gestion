@@ -8,6 +8,7 @@
  */
 
 import type { z } from "zod";
+import type { Actor } from "../../dominio/compartido/actor.ts";
 import {
   type CambioDeDocumento,
   formatearImporte,
@@ -18,8 +19,9 @@ import {
   type Moneda,
   parsearImporte,
 } from "../../dominio/compartido/importe.ts";
-import type { FechaHora } from "../../dominio/compartido/reloj.ts";
+import type { FechaHora, Reloj } from "../../dominio/compartido/reloj.ts";
 import { esDiaValido } from "../../dominio/compartido/reloj.ts";
+import type { GeneradorId } from "../../puertos/generador-id.ts";
 import type {
   ColumnaDeOrden,
   ColumnaDeSiNo,
@@ -40,6 +42,8 @@ export type CampoAbm =
       readonly tipo: "texto";
       readonly etiqueta: string;
       readonly opcional?: true;
+      /** Va plegado en «Más datos», al final del formulario (el CAE de una factura). */
+      readonly plegado?: true;
     }
   /** Varias líneas, opcional: vacío se guarda como `null`. */
   | { readonly tipo: "textoLargo"; readonly etiqueta: string }
@@ -106,6 +110,8 @@ export type CampoAbm =
       readonly tipo: "fecha";
       readonly etiqueta: string;
       readonly opcional?: true;
+      /** Va plegado en «Más datos», al final del formulario. */
+      readonly plegado?: true;
     }
   /**
    * Un monto con su moneda, juntos: el dato es un `Importe` (centavos enteros y
@@ -135,6 +141,8 @@ export type CampoAbm =
       readonly tipo: "lista";
       readonly etiqueta: string;
       readonly elemento: string;
+      /** `recursos`: cada línea `tipo | descripción | cantidad` se edita en campos separados (R7). */
+      readonly editor?: "recursos";
     };
 
 /** Los datos de un registro como los lee un recorrido por campos. */
@@ -157,6 +165,15 @@ export type ColumnaDeOrdenAbm<E extends EntidadAbm> = ColumnaDeOrden<
   DatosAbm<E>
 >;
 export type ColumnaSiNoAbm<E extends EntidadAbm> = ColumnaDeSiNo<DatosAbm<E>>;
+
+/** Lo que recibe `despuesDeCrear`. */
+export type DespuesDeCrear<E extends EntidadAbm> = {
+  readonly repos: RepositoriosEnTransaccion;
+  readonly actor: Actor;
+  readonly registro: RegistroAbm<E>;
+  readonly reloj: Reloj;
+  readonly generadorId: GeneradorId;
+};
 
 export type DefinicionAbm<E extends EntidadAbm> = {
   readonly entidad: E;
@@ -210,6 +227,13 @@ export type DefinicionAbm<E extends EntidadAbm> = {
   };
   /** Los campos cuyos cambios se muestran en la edición, leídos de `auditoria`. */
   readonly historial?: readonly NombreDeCampo<E>[];
+  /** Campos que el alta no muestra (se completan solos) y la edición sí. */
+  readonly soloEnEdicion?: readonly NombreDeCampo<E>[];
+  /**
+   * Lo que se hace con el registro recién creado, en la misma transacción (el
+   * desglose fiscal de un egreso con factura A, B1). Lanza si falla: nada queda escrito.
+   */
+  readonly despuesDeCrear?: (contexto: DespuesDeCrear<E>) => Promise<void>;
   /** A dónde lleva cada fila del listado (por su id); sin esto, el listado no enlaza las filas. */
   readonly rutaDeFila?: (id: string) => string;
   /**

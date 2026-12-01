@@ -26,5 +26,21 @@ export const latido: Job = {
   ejecutar: () => Promise.resolve(),
 };
 
+/**
+ * Una vez por día (4:15) borra los reportes descartados hace más de 45 días y
+ * sus capturas (R16). Arma sus piezas al correr: el panel de salud importa
+ * esta lista y no tiene que arrastrar la base ni el almacén.
+ */
+export const borrarReportesDescartados: Job = {
+  nombre: "borrar-reportes-descartados",
+  cron: "15 4 * * *",
+  ejecutar: async () => {
+    const { borrarReportesDescartadosAhora } = await import(
+      "../infraestructura/arranque/borrar-reportes.ts"
+    );
+    await borrarReportesDescartadosAhora();
+  },
+};
+
 /** Los jobs que levanta `src/worker/index.ts`. */
-export const JOBS: readonly Job[] = [latido];
+export const JOBS: readonly Job[] = [latido, borrarReportesDescartados];

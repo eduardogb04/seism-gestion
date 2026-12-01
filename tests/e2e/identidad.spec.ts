@@ -58,8 +58,10 @@ test("un usuario activo sembrado entra con la identidad falsa y queda con sesió
 
   await expect(page).toHaveURL(/\/ingresar/);
   expect(await cookieDeSesion(context)).toBeUndefined();
+  // El candado global (R14): sin cookie, todo lleva a /ingresar.
   await page.goto("/sesion");
-  await expect(page.getByRole("heading", { name: "Sin sesión" })).toBeVisible();
+  await expect(page).toHaveURL(/ingresar/);
+  await expect(page.locator("[data-email-sesion]")).toHaveCount(0);
 });
 
 test("un email sin usuario ve AUT-0001 en pantalla y no le queda sesión", async ({
@@ -71,8 +73,8 @@ test("un email sin usuario ve AUT-0001 en pantalla y no le queda sesión", async
   await page.getByRole("link", { name: SIN_USUARIO }).click();
 
   await expect(page).toHaveURL(/\/ingresar\/error\?codigo=AUT-0001$/);
-  await expect(page.locator("[data-codigo-error]")).toHaveText("AUT-0001");
-  await expect(page.getByText("No tenés acceso al sistema")).toBeVisible();
+  await expect(page.getByText("Código AUT-0001")).toBeVisible();
+  await expect(page.getByText("no está habilitada")).toBeVisible();
   expect(await cookieDeSesion(context)).toBeUndefined();
 });
 
@@ -90,6 +92,6 @@ test("un state que no es el del login ve AUT-0002 y no le queda sesión", async 
 
   await page.goto(`${alterado.pathname}${alterado.search}`);
 
-  await expect(page.locator("[data-codigo-error]")).toHaveText("AUT-0002");
+  await expect(page.getByText("Código AUT-0002")).toBeVisible();
   expect(await cookieDeSesion(context)).toBeUndefined();
 });

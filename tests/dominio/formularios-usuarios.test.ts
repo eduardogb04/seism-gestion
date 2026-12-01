@@ -15,6 +15,7 @@ import { describe, expect, test } from "vitest";
 import {
   datosDeAlta,
   datosDeCambioDeRol,
+  datosDeEdicion,
   datosDeUsuario,
 } from "../../src/casos-uso/usuarios/formularios.ts";
 import { ETIQUETAS_ROL, ROLES } from "../../src/casos-uso/usuarios/roles.ts";
@@ -40,8 +41,16 @@ describe("los roles", () => {
 describe("datosDeAlta", () => {
   test("email y rol válidos pasan, el email tal como llegó", () => {
     expect(
-      datosDeAlta({ email: " Operadora@Ejemplo.TEST ", rol: "operador" }),
-    ).toEqual({ email: " Operadora@Ejemplo.TEST ", rol: "operador" });
+      datosDeAlta({
+        nombre: "Ana Pérez",
+        email: " Operadora@Ejemplo.TEST ",
+        rol: "operador",
+      }),
+    ).toEqual({
+      nombre: "Ana Pérez",
+      email: " Operadora@Ejemplo.TEST ",
+      rol: "operador",
+    });
   });
 
   test.each([
@@ -53,7 +62,9 @@ describe("datosDeAlta", () => {
     ["una propiedad heredada", "constructor"],
   ])("%s es AUT-0008", (_caso, rol) => {
     expect(
-      codigoAlFallar(() => datosDeAlta({ email: "a@ejemplo.test", rol })),
+      codigoAlFallar(() =>
+        datosDeAlta({ nombre: "Ana Pérez", email: "a@ejemplo.test", rol }),
+      ),
     ).toBe("AUT-0008");
   });
 
@@ -61,9 +72,39 @@ describe("datosDeAlta", () => {
     ["sin email", null],
     ["un email que no es texto", new Blob(["x"])],
   ])("%s es AUT-0008", (_caso, email) => {
-    expect(codigoAlFallar(() => datosDeAlta({ email, rol: "operador" }))).toBe(
-      "AUT-0008",
-    );
+    expect(
+      codigoAlFallar(() =>
+        datosDeAlta({ nombre: "Ana Pérez", email, rol: "operador" }),
+      ),
+    ).toBe("AUT-0008");
+  });
+});
+
+describe("el nombre del alta y de la edición", () => {
+  test.each([
+    ["vacío", ""],
+    ["de una letra", "A"],
+    ["solo espacios", "   "],
+    ["de más de 80", "x".repeat(81)],
+    ["ausente", null],
+  ])("un nombre %s es AUT-0008", (_caso, nombre) => {
+    expect(
+      codigoAlFallar(() =>
+        datosDeAlta({ nombre, email: "a@ejemplo.test", rol: "operador" }),
+      ),
+    ).toBe("AUT-0008");
+    expect(
+      codigoAlFallar(() =>
+        datosDeEdicion({ usuarioId: ID, nombre, rol: "operador" }),
+      ),
+    ).toBe("AUT-0008");
+  });
+
+  test("se recortan los espacios de los costados", () => {
+    expect(
+      datosDeEdicion({ usuarioId: ID, nombre: "  Ana  ", rol: "operador" })
+        .nombre,
+    ).toBe("Ana");
   });
 });
 

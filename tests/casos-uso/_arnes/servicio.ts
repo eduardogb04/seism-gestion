@@ -41,6 +41,7 @@ export async function altaDeServicio(
     tipoServicioId: tipo.id,
     titulo,
     modalidad: "puntual",
+    llevaFactura: "si",
     responsableId,
     fechaPedido: "2031-07-01",
     vigenciaDesde: "",
@@ -70,12 +71,12 @@ export async function sembrarServicio(
     provincia: "cordoba",
     codigoPostal: "X5000",
     esCliente: "si",
-    esProveedor: "",
   });
   const tipo = await abm.crear(actor, TIPOS_DE_SERVICIO, {
     nombre: "Auditoría de ejemplo",
     descripcion: "",
     modalidad: "puntual",
+    llevaFactura: "si",
     activo: "si",
   });
   if (!cliente.ok || !tipo.ok) {

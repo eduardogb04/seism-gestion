@@ -107,7 +107,10 @@ describe("semilla", () => {
     expect(primeraVez.map((fila) => [fila.clave, fila.valor])).toEqual([
       ["calendario.dias_de_aviso", "30"],
       ["ia.costo_estimado_usd.defecto", "0.01"],
-      ["ia.tope_mensual_usd", "10.00"],
+      ["ia.costo_estimado_usd.lectura-comprobante", "0.005"],
+      ["ia.costo_estimado_usd.lectura-retencion", "0.005"],
+      ["ia.modelo.lectura", "google/gemini-2.5-flash-lite"],
+      ["ia.tope_mensual_usd", "2.00"],
     ]);
 
     await sembrar(db, opciones());

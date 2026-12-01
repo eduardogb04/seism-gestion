@@ -109,6 +109,7 @@ export function crearRepositorioServiciosPrisma(
           vigenciaDesde,
           vigenciaHasta,
           fechaInicioEstimada,
+          fechaInicioReal,
           facturacion,
           ...resto
         }) => ({
@@ -118,12 +119,14 @@ export function crearRepositorioServiciosPrisma(
           vigenciaDesde: diaONada(vigenciaDesde),
           vigenciaHasta: diaONada(vigenciaHasta),
           fechaInicioEstimada: diaONada(fechaInicioEstimada),
+          fechaInicioReal: diaONada(fechaInicioReal),
         }),
         aFila: ({
           fechaPedido,
           vigenciaDesde,
           vigenciaHasta,
           fechaInicioEstimada,
+          fechaInicioReal,
           modalidadFacturacion,
           ...resto
         }) => ({
@@ -133,6 +136,7 @@ export function crearRepositorioServiciosPrisma(
           vigenciaDesde: fechaONada(vigenciaDesde),
           vigenciaHasta: fechaONada(vigenciaHasta),
           fechaInicioEstimada: fechaONada(fechaInicioEstimada),
+          fechaInicioReal: fechaONada(fechaInicioReal),
         }),
       },
     ),
@@ -210,6 +214,7 @@ export function crearRepositorioServiciosPrisma(
           id: true,
           codigo: true,
           titulo: true,
+          responsableId: true,
           fechaInicioEstimada: true,
         },
       });
@@ -217,6 +222,67 @@ export function crearRepositorioServiciosPrisma(
         fechaInicioEstimada === null
           ? []
           : [{ ...resto, fecha: aDia(fechaInicioEstimada) }],
+      );
+    },
+
+    async mensualesEnEjecucion() {
+      const filas = await cliente.servicio.findMany({
+        where: {
+          eliminadoEn: null,
+          facturacion: "mensual",
+          id: { in: await idsEnEstado(cliente, "en_ejecucion") },
+        },
+        orderBy: { codigo: "asc" },
+        select: {
+          id: true,
+          codigo: true,
+          titulo: true,
+          responsableId: true,
+          fechaInicioReal: true,
+        },
+      });
+      return filas.map(({ fechaInicioReal, ...resto }) => ({
+        ...resto,
+        fechaInicioReal:
+          fechaInicioReal === null ? null : aDia(fechaInicioReal),
+      }));
+    },
+
+    async cotizacionesPorVencer() {
+      const filas = await cliente.servicio.findMany({
+        where: {
+          eliminadoEn: null,
+          id: { in: await idsEnEstado(cliente, "cotizado") },
+        },
+        select: {
+          id: true,
+          codigo: true,
+          responsableId: true,
+          cliente: { select: { razonSocial: true } },
+          cotizaciones: {
+            where: { eliminadoEn: null },
+            orderBy: { version: "desc" },
+            take: 1,
+            select: { fecha: true, vigenciaDias: true },
+          },
+        },
+      });
+      return filas.flatMap(
+        ({ id, codigo, responsableId, cliente: c, cotizaciones }) => {
+          const vigente = cotizaciones[0];
+          return vigente === undefined || vigente.vigenciaDias === null
+            ? []
+            : [
+                {
+                  id,
+                  codigo,
+                  cliente: c.razonSocial,
+                  responsableId,
+                  fecha: aDia(vigente.fecha),
+                  vigenciaDias: vigente.vigenciaDias,
+                },
+              ];
+        },
       );
     },
 

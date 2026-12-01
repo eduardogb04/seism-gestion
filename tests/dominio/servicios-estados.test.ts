@@ -74,15 +74,21 @@ const ETAPAS: Readonly<Record<Carga, readonly EstadoServicio[]>> = {
   cotizacion: ["creado", "cotizado"],
   ordenDeCompra: ["cotizado"],
   anulacionDeOrdenDeCompra: ["adjudicado"],
+  ampliacionDeOrden: ["adjudicado", "en_ejecucion"],
+  reemplazoDeOrden: ["adjudicado", "en_ejecucion"],
+  anticipo: ["adjudicado", "en_ejecucion"],
+  ajusteDeFacturacion: ["en_ejecucion", "finalizado"],
   factura: ["adjudicado", "en_ejecucion", "finalizado"],
   cobro: MENOS_CERRADO,
   suceso: ["creado", "cotizado", "adjudicado", "en_ejecucion", "finalizado"],
   planificacion: ["adjudicado", "en_ejecucion"],
+  camiones: ["cotizado", "adjudicado", "en_ejecucion"],
   tildarHito: ["en_ejecucion"],
   modalidad: ["adjudicado"],
   cuota: ["adjudicado", "en_ejecucion"],
   vencimiento: ["finalizado"],
   ajuste: ["finalizado"],
+  llevaFactura: ["creado", "cotizado"],
 };
 
 const CARGAS: readonly Carga[] = [
@@ -90,10 +96,14 @@ const CARGAS: readonly Carga[] = [
   "cotizacion",
   "ordenDeCompra",
   "anulacionDeOrdenDeCompra",
+  "ampliacionDeOrden",
+  "reemplazoDeOrden",
+  "anticipo",
   "factura",
   "cobro",
   "suceso",
   "planificacion",
+  "camiones",
   "tildarHito",
   "modalidad",
   "cuota",
@@ -441,6 +451,18 @@ describe("propiedad del recorrido (1000 corridas como mínimo)", () => {
         );
       }),
       { ...base, numRuns: Math.max(1000, base.numRuns ?? 0) },
+    );
+  });
+});
+
+describe("servicio sin factura (R8)", () => {
+  test("«El cliente aceptó» pasa a mano de Cotizado a Adjudicado solo sin factura", () => {
+    expect(transicionesManualesDesde("cotizado", false)).toContain(
+      "adjudicado",
+    );
+    expect(transicionesManualesDesde("cotizado")).not.toContain("adjudicado");
+    expect(transicionesManualesDesde("creado", false)).toEqual(
+      transicionesManualesDesde("creado"),
     );
   });
 });

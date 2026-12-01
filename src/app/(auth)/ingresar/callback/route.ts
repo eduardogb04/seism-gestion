@@ -19,8 +19,8 @@ import { codigoDeError } from "../../../../casos-uso/sesion/errores.ts";
 import { armado } from "../../../../infraestructura/arranque/armado.ts";
 import {
   COOKIE_LOGIN,
-  COOKIE_SESION,
   leerEstadoLogin,
+  nombreCookieSesion,
   opcionesCookieLogin,
   opcionesCookieSesion,
 } from "../../cookies.ts";
@@ -54,7 +54,7 @@ async function completar(request: NextRequest): Promise<NextResponse> {
     );
     const respuesta = irA("/sesion");
     respuesta.cookies.set(
-      COOKIE_SESION,
+      nombreCookieSesion(appEntorno),
       abierta.id,
       opcionesCookieSesion(appEntorno),
     );

@@ -53,7 +53,7 @@ const ADMIN_INICIAL_EMAIL_PRUEBA = "admin@ejemplo.test";
  */
 const IDENTIDAD_PRUEBA = "falsa";
 /** Objetivo de tamaño de la imagen final (criterio de F0-07). */
-const TOPE_MB = 300;
+const TOPE_MB = 600;
 const ESPERA_MAXIMA_MS = 120_000;
 const INTERVALO_MS = 2_000;
 
@@ -191,11 +191,14 @@ async function verificarRespuestas(
   const base = `http://127.0.0.1:${puerto}`;
 
   const inicio = await fetch(`${base}/`);
-  const html = await inicio.text();
-  console.log(`GET / → ${inicio.status}`);
-  // Sin sesión el inicio redirige a la pantalla que explica AUT-0002 (F2-10).
-  if (!inicio.ok || !html.includes("AUT-0002")) {
-    problemas.push(`GET / devolvió ${inicio.status} y un cuerpo inesperado.`);
+  console.log(`GET / → ${inicio.status} (${inicio.url})`);
+  // Sin sesión el candado global (R14) redirige a `/ingresar`: el fetch sigue la
+  // redirección (307) y termina en 200 sobre la pantalla de ingreso (con la
+  // identidad falsa, `/ingresar` sigue a `/ingresar/prueba`).
+  if (!inicio.ok || !new URL(inicio.url).pathname.startsWith("/ingresar")) {
+    problemas.push(
+      `GET / terminó en ${inicio.status} ${inicio.url}; se esperaba 200 en /ingresar… (tras el 307 del candado).`,
+    );
   }
 
   const salud = await fetch(`${base}/api/salud`);

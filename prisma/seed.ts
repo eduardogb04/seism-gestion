@@ -99,12 +99,29 @@ const CONFIGURACION_POR_DEFECTO: ReadonlyArray<{
   // Valores inventados de arranque.
   // El tope de gasto del mes: si el gasto del mes más el costo estimado de
   // la llamada lo supera, `interpretar` no llama y lanza IA-0001.
-  { clave: "ia.tope_mensual_usd", valor: "10.00" },
   // Costo estimado de una llamada, para el perfil que no tenga su propia
   // clave `ia.costo_estimado_usd.<perfil>`.
   { clave: "ia.costo_estimado_usd.defecto", valor: "0.01" },
   // Los días que cuenta «Vence en los próximos N días» en el inicio.
   { clave: "calendario.dias_de_aviso", valor: "30" },
+];
+
+/**
+ * Claves que se siembran **solo si faltan**: un administrador las cambia desde
+ * Configuración y el seed no pisa lo que ya cargó (A1).
+ */
+const CONFIGURACION_SOLO_SI_FALTA: ReadonlyArray<{
+  readonly clave: string;
+  readonly valor: string;
+}> = [
+  // El tope de gasto del mes en IA (USD): si el gasto del mes más el costo
+  // estimado de la llamada lo supera, `interpretar` no llama y lanza IA-0001.
+  { clave: "ia.tope_mensual_usd", valor: "2.00" },
+  // El modelo con visión que lee comprobantes y certificados (OpenRouter).
+  { clave: "ia.modelo.lectura", valor: "google/gemini-2.5-flash-lite" },
+  // Lo que se estima que cuesta una lectura de comprobante o de certificado.
+  { clave: "ia.costo_estimado_usd.lectura-comprobante", valor: "0.005" },
+  { clave: "ia.costo_estimado_usd.lectura-retencion", valor: "0.005" },
 ];
 
 /**
@@ -126,6 +143,14 @@ export async function sembrar(
       await prisma.configuracion.create({ data: { clave, valor } });
     } else if (existente.valor !== valor) {
       await prisma.configuracion.update({ where: { clave }, data: { valor } });
+    }
+  }
+  for (const { clave, valor } of CONFIGURACION_SOLO_SI_FALTA) {
+    const existente = await prisma.configuracion.findUnique({
+      where: { clave },
+    });
+    if (existente === null) {
+      await prisma.configuracion.create({ data: { clave, valor } });
     }
   }
   await sembrarAdministradorInicial(prisma, opciones);
@@ -207,7 +232,6 @@ const CLIENTE_BASE: DatosCliente = {
   provincia: "cordoba",
   codigoPostal: "X5000",
   esCliente: true,
-  esProveedor: false,
   nombreCorto: null,
   grupoId: null,
   contactoNombre: null,
@@ -248,7 +272,6 @@ const CLIENTES_DE_DEMOSTRACION: readonly {
     datos: {
       razonSocial: "Servicios Ejemplo Tres S.A.",
       cuit: "30000000031",
-      esProveedor: true,
     },
     grupo: "Grupo Centro",
   },
@@ -257,7 +280,6 @@ const CLIENTES_DE_DEMOSTRACION: readonly {
       razonSocial: "Proveedora Ejemplo Cinco S.A.",
       cuit: "30000000058",
       esCliente: false,
-      esProveedor: true,
       provincia: "mendoza",
       codigoPostal: "M5500",
     },
@@ -901,17 +923,52 @@ async function sembrarEgresos(
   const actor = actorSemilla();
   await prisma.$transaction(async (tx) => {
     const egresos = repositorioAbmPrisma(tx, "Egreso");
+    const proveedores = repositorioAbmPrisma(tx, "Proveedor");
     const documentos = crearRepositorioDocumentosPrisma(tx);
     for (const demo of EGRESOS_DE_DEMOSTRACION) {
       const centro = await tx.centroCosto.findFirst({
         where: { nombre: demo.centro, eliminadoEn: null },
       });
-      const proveedor =
+      const cliente =
         demo.cuitProveedor === null
           ? null
           : await tx.cliente.findFirst({
               where: { cuit: demo.cuitProveedor, eliminadoEn: null },
             });
+      // R9: el egreso apunta a un proveedor (tabla aparte), no a un cliente.
+      let proveedor =
+        cliente === null
+          ? null
+          : await tx.proveedor.findFirst({
+              where: { cuit: cliente.cuit, eliminadoEn: null },
+            });
+      if (cliente !== null && proveedor === null) {
+        await proveedores.crear(
+          actor,
+          crearAuditable(
+            {
+              razonSocial: cliente.razonSocial,
+              nombreCorto: null,
+              cuit: cliente.cuit,
+              rubro: null,
+              contacto: null,
+              email: null,
+              telefono: null,
+              clienteId: cliente.id,
+              condicionIva: null,
+              observaciones: null,
+              id: identificadorDesde<string>(
+                crearGeneradorIdCrypto().generar(),
+              ),
+            },
+            actor,
+            reloj,
+          ),
+        );
+        proveedor = await tx.proveedor.findFirst({
+          where: { cuit: cliente.cuit, eliminadoEn: null },
+        });
+      }
       if (
         centro === null ||
         (await tx.egreso.findFirst({
@@ -976,6 +1033,10 @@ async function sembrarEgresos(
             servicioId: servicio?.id ?? null,
             comprobanteId,
             observaciones: null,
+            tipoComprobante: null,
+            puntoVenta: null,
+            numeroComprobanteFiscal: null,
+            periodoFiscal: null,
             id: identificadorDesde<string>(crearGeneradorIdCrypto().generar()),
           },
           actor,
@@ -1203,6 +1264,8 @@ async function sembrarServicios(
             observaciones: null,
             modalidadFacturacion: demo.facturacion,
             fechaInicioEstimada: null,
+            fechaInicioReal: null,
+            llevaFactura: true,
           },
           actor,
           RelojFijo(ahora),

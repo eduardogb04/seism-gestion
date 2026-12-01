@@ -40,6 +40,8 @@ const NO_ESCRIBEN: Readonly<Record<string, string>> = {
     "fábrica (F1-03): arma los casos de uso del molde de ABM con sus dependencias, no escribe nada",
   crearCasosUsoClientesDeGrupo:
     "fábrica (F3-09): arma los casos de uso de los clientes de un grupo con sus dependencias, no escribe nada",
+  crearCasosUsoDetalleFiscal:
+    "fábrica (B1): arma los casos de uso del detalle fiscal de los egresos con sus dependencias, no escribe nada",
   crearCasosUsoPagos:
     "fábrica (F2-09): arma los casos de uso de pagos de egresos con sus dependencias, no escribe nada",
   crearCasosUsoServicios:
@@ -54,6 +56,14 @@ const NO_ESCRIBEN: Readonly<Record<string, string>> = {
     "fábrica (F2-06): arma los casos de uso de facturas con sus dependencias, no escribe nada",
   crearCasosUsoAjustes:
     "fábrica (F6-03): arma los casos de uso de las notas de crédito y de débito y la factura adicional, no escribe nada",
+  crearCasosUsoAjustesDeFacturacion:
+    "fábrica (R5): arma los casos de uso de los ajustes de facturación propuestos con sus dependencias, no escribe nada",
+  crearCasosUsoCamionesDelServicio:
+    "fábrica (R11): arma los casos de uso de los camiones del cliente de un servicio con sus dependencias, no escribe nada",
+  crearCasosUsoInspecciones:
+    "fábrica (R11): arma los casos de uso de las inspecciones de camiones con sus dependencias, no escribe nada",
+  crearCasosUsoRecordatorios:
+    "fábrica (R15): arma los casos de uso de los recordatorios y reuniones con sus dependencias, no escribe nada",
   crearCasosUsoCobros:
     "fábrica (F2-07): arma los casos de uso de cobros con sus dependencias, no escribe nada",
   crearCasosUsoSucesos:

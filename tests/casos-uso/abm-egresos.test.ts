@@ -28,6 +28,7 @@ import type {
   Escrito,
 } from "../../src/casos-uso/abm/definicion.ts";
 import { EGRESOS } from "../../src/casos-uso/abm/egresos.ts";
+import { PROVEEDORES } from "../../src/casos-uso/abm/proveedores.ts";
 import type { Actor } from "../../src/dominio/compartido/actor.ts";
 import { catalogo } from "../../src/dominio/compartido/errores/catalogo.ts";
 import {
@@ -96,19 +97,30 @@ function altaDeCentro(nombre: string, activo = true): Promise<string> {
   });
 }
 
-function altaDeCliente(esProveedor: boolean): Promise<string> {
+function altaDeCliente(): Promise<string> {
   return alta(CLIENTES, {
-    razonSocial: esProveedor
-      ? "Proveedora Ejemplo S.A."
-      : "Cliente Ejemplo S.A.",
-    cuit: esProveedor ? "30-00000002-3" : "30-00000001-5",
+    razonSocial: "Cliente Ejemplo S.A.",
+    cuit: "30-00000001-5",
     condicionIva: "responsable_inscripto",
     domicilio: "Calle Falsa 123",
     localidad: "Ciudad Ejemplo",
     provincia: "cordoba",
     codigoPostal: "X5000",
-    esCliente: esProveedor ? "" : "si",
-    esProveedor: esProveedor ? "si" : "",
+    esCliente: "si",
+  });
+}
+
+function altaDeProveedor(): Promise<string> {
+  return alta(PROVEEDORES, {
+    razonSocial: "Proveedora Ejemplo S.A.",
+    nombreCorto: "",
+    cuit: "30-00000002-3",
+    rubro: "Combustible",
+    contacto: "",
+    email: "",
+    telefono: "",
+    clienteId: "",
+    observaciones: "",
   });
 }
 
@@ -595,11 +607,11 @@ describe("egresos y los tipos de campo que trajeron", () => {
   });
 
   describe("relación que solo ofrece los registros con una casilla marcada", () => {
-    test("el alta ofrece solo los centros activos y los proveedores", async () => {
+    test("el alta ofrece solo los centros activos y los proveedores del padrón (no los clientes)", async () => {
       await altaDeCentro("Activo");
       await altaDeCentro("Inactivo", false);
-      await altaDeCliente(true);
-      await altaDeCliente(false);
+      await altaDeProveedor();
+      await altaDeCliente();
 
       const opciones = await casos().opciones(EGRESOS);
 
@@ -642,7 +654,7 @@ describe("egresos y los tipos de campo que trajeron", () => {
     test("el servidor rechaza un centro inactivo o un cliente que no es proveedor aunque se lo fuerce", async () => {
       const inactivo = await altaDeCentro("Inactivo", false);
       const activo = await altaDeCentro("Activo");
-      const soloCliente = await altaDeCliente(false);
+      const soloCliente = await altaDeCliente();
       const id = await altaDeEgreso(activo);
 
       const alAlta = await casos().crear(
@@ -676,7 +688,7 @@ describe("egresos y los tipos de campo que trajeron", () => {
 
     test("un proveedor se acepta, y un centro obligatorio vacío se rechaza", async () => {
       const centro = await altaDeCentro("Activo");
-      const proveedor = await altaDeCliente(true);
+      const proveedor = await altaDeProveedor();
 
       const conProveedor = await altaDeEgreso(centro, {
         proveedorId: proveedor,
@@ -700,19 +712,19 @@ describe("egresos y los tipos de campo que trajeron", () => {
   describe("baja de lo que tiene egresos", () => {
     test("un centro de costo o un proveedor con egresos no se puede dar de baja, hasta que no los tengan", async () => {
       const centro = await altaDeCentro("Con egresos");
-      const proveedor = await altaDeCliente(true);
+      const proveedor = await altaDeProveedor();
       const egreso = await altaDeEgreso(centro, { proveedorId: proveedor });
 
       await expect(
         casos().marcarEliminado(admin, CENTROS_DE_COSTO, centro),
       ).rejects.toMatchObject({ codigo: catalogo.DOM_0010.codigo });
       await expect(
-        casos().marcarEliminado(admin, CLIENTES, proveedor),
+        casos().marcarEliminado(admin, PROVEEDORES, proveedor),
       ).rejects.toMatchObject({ codigo: catalogo.DOM_0010.codigo });
 
       await casos().marcarEliminado(admin, EGRESOS, egreso);
       await casos().marcarEliminado(admin, CENTROS_DE_COSTO, centro);
-      await casos().marcarEliminado(admin, CLIENTES, proveedor);
+      await casos().marcarEliminado(admin, PROVEEDORES, proveedor);
 
       expect((await casos().listar(CENTROS_DE_COSTO, {})).total).toBe(0);
     });

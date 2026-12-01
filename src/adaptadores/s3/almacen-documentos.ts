@@ -15,6 +15,7 @@
  */
 
 import {
+  DeleteObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
   NoSuchKey,
@@ -112,6 +113,15 @@ export function crearAlmacenS3(opciones: OpcionesAlmacenS3): AlmacenDocumentos {
           throw nuevoError(catalogo.ALM_0001, { clave: Key }, error);
         }
         throw errorDeS3("leer", Key, error);
+      }
+    },
+
+    async retirar(referencia) {
+      const Key = referenciaDesde(referencia);
+      try {
+        await cliente.send(new DeleteObjectCommand({ Bucket, Key }));
+      } catch (error) {
+        throw errorDeS3("retirar", Key, error);
       }
     },
 

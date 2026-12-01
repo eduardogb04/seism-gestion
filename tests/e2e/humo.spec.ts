@@ -58,7 +58,7 @@ test("la app levantada pide entrar en la página de inicio, responde el latido y
   request,
 }) => {
   await page.goto("/");
-  await expect(page).toHaveURL(/\/ingresar\/error\?codigo=AUT-0002/);
+  await expect(page).toHaveURL(/ingresar/);
 
   const latido = await request.get("/api/salud");
   expect(latido.ok()).toBe(true);
@@ -68,14 +68,14 @@ test("la app levantada pide entrar en la página de inicio, responde el latido y
 
   await entrarComo(page, ADMIN);
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Inicio" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await verElPanel(page);
 });
 
 test("sin sesión, /salud no muestra el panel", async ({ page }) => {
   await page.goto("/salud");
 
-  await expect(page).toHaveURL(/\/ingresar\/error\?codigo=AUT-0002/);
+  await expect(page).toHaveURL(/ingresar/);
   await expect(page.getByRole("heading", { name: "Jobs" })).toHaveCount(0);
   await expect(page.locator("[data-job]")).toHaveCount(0);
 });

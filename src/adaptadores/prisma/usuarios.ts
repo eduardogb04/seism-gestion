@@ -115,6 +115,20 @@ export function crearRepositorioUsuariosPrisma(
       return filas.map(desdeFila);
     },
 
+    async ultimosIngresos() {
+      const filas = await cliente.usuario.findMany({
+        where: { ultimoIngreso: { not: null } },
+        select: { id: true, ultimoIngreso: true },
+      });
+      return new Map(
+        filas.flatMap(({ id, ultimoIngreso }) =>
+          ultimoIngreso === null
+            ? []
+            : [[identificadorDesde<"Usuario">(id), aFechaHora(ultimoIngreso)]],
+        ),
+      );
+    },
+
     async crear(actor, usuario) {
       try {
         await cliente.usuario.create({

@@ -18,7 +18,11 @@ import {
   type Resultado,
   type Transiciones,
 } from "../compartido/historial.ts";
-import { diferenciaEnDias, type FechaHora } from "../compartido/reloj.ts";
+import {
+  diferenciaEnDias,
+  type FechaHora,
+  formatearISO,
+} from "../compartido/reloj.ts";
 
 /** El prefijo del código legible de un servicio: `SRV-2026-014`. */
 export const PREFIJO_DE_CODIGO = "SRV";
@@ -83,15 +87,21 @@ const CARGAS = [
   "cotizacion",
   "ordenDeCompra",
   "anulacionDeOrdenDeCompra",
+  "ampliacionDeOrden",
+  "reemplazoDeOrden",
+  "anticipo",
   "factura",
   "cobro",
   "suceso",
   "planificacion",
+  "camiones",
   "tildarHito",
   "modalidad",
   "cuota",
   "vencimiento",
   "ajuste",
+  "ajusteDeFacturacion",
+  "llevaFactura",
 ] as const;
 
 /**
@@ -112,11 +122,17 @@ export const ETAPAS_DE_CARGA: Readonly<
   ordenDeCompra: ["cotizado"],
   // Cargarla pasa el servicio a «Adjudicado»: si se anulara solo en «Cotizado», no se anularía nunca.
   anulacionDeOrdenDeCompra: ["adjudicado"],
+  // Ampliar y reemplazar la orden vigente (R1): el servicio no cambia de etapa.
+  ampliacionDeOrden: ["adjudicado", "en_ejecucion"],
+  reemplazoDeOrden: ["adjudicado", "en_ejecucion"],
+  anticipo: ["adjudicado", "en_ejecucion"],
   factura: ["adjudicado", "en_ejecucion", "finalizado"],
   cobro: MENOS_CERRADO,
   // Las salidas del recorrido (perdido, sin respuesta, cancelado) y «Cerrado» se miran (F5-01).
   suceso: ["creado", "cotizado", "adjudicado", "en_ejecucion", "finalizado"],
   planificacion: ["adjudicado", "en_ejecucion"],
+  // Los camiones del cliente y qué inspecciones se les hacen (R11): hasta finalizar el servicio.
+  camiones: ["cotizado", "adjudicado", "en_ejecucion"],
   tildarHito: ["en_ejecucion"],
   // La modalidad de facturación se elige y se cambia solo en «Adjudicado» (F6-02): en «En ejecución» ya está fija.
   modalidad: ["adjudicado"],
@@ -126,6 +142,10 @@ export const ETAPAS_DE_CARGA: Readonly<
   vencimiento: ["finalizado"],
   // Las notas de crédito y de débito y la factura adicional (F6-03): alta y anulación.
   ajuste: ["finalizado"],
+  // Proponer, validar y anular un recargo o un descuento (R5).
+  ajusteDeFacturacion: ["en_ejecucion", "finalizado"],
+  // Cambiar «lleva factura» (R8): solo antes de adjudicar.
+  llevaFactura: ["creado", "cotizado"],
 };
 
 /** Cómo se le factura a un servicio (F3-03, ADR 0041); no es la modalidad del contrato (`Servicio.modalidad`). */
@@ -180,8 +200,14 @@ function esAutomatica(de: EstadoServicio, a: EstadoServicio): boolean {
 /** A qué estados puede pasarlo la persona desde `estado`. */
 export function transicionesManualesDesde(
   estado: EstadoServicio,
+  llevaFactura = true,
 ): readonly EstadoServicio[] {
-  return TRANSICIONES[estado].filter((a) => !esAutomatica(estado, a));
+  return TRANSICIONES[estado].filter(
+    (a) =>
+      !esAutomatica(estado, a) ||
+      // Sin factura no hay orden de compra que adjudique: «El cliente aceptó» lo pasa a mano (R8).
+      (!llevaFactura && estado === "cotizado" && a === "adjudicado"),
+  );
 }
 
 /** Un cambio que la persona no puede pedir: no es manual desde ahí (`DOM-0011`) o le falta el motivo (`DOM-0017`). */
@@ -198,9 +224,10 @@ export function pedirCambio(
   historial: HistorialServicio,
   a: EstadoServicio,
   marca: MarcaServicio,
+  llevaFactura = true,
 ): Resultado<HistorialServicio, CambioRechazado> {
   const de = cicloServicio.estadoActual(historial);
-  if (!transicionesManualesDesde(de).includes(a)) {
+  if (!transicionesManualesDesde(de, llevaFactura).includes(a)) {
     return { ok: false, error: { codigo: catalogo.DOM_0011.codigo, de, a } };
   }
   if (PIDEN_MOTIVO.includes(a) && (marca.origen ?? "").trim() === "") {
@@ -239,6 +266,11 @@ export function admiteFactura(
   return ETAPAS_DE_FACTURA[modalidad].includes(estado);
 }
 
+/** Si en `estado` se carga un anticipo (R1): cualquiera sea la modalidad, y sin período. */
+export function admiteAnticipo(estado: EstadoServicio): boolean {
+  return estado === "adjudicado" || estado === "en_ejecucion";
+}
+
 /** Los días que pasó en cada etapa, en el orden del historial: el último tramo llega hasta `ahora`. */
 export function diasPorEtapa(
   historial: HistorialServicio,
@@ -248,6 +280,22 @@ export function diasPorEtapa(
   return eventos.map(({ en }, posicion) =>
     diferenciaEnDias(eventos[posicion + 1]?.en ?? ahora, en),
   );
+}
+
+/**
+ * El día (`aaaa-mm-dd`) en que empezó la ejecución (R6): el que se cargó al
+ * iniciarla o, en los servicios que ya estaban en ejecución sin fecha, el del
+ * último paso a «En ejecución» del historial. `null` si nunca estuvo.
+ */
+export function inicioRealDe(
+  guardado: string | null,
+  historial: HistorialServicio,
+): string | null {
+  if (guardado !== null) {
+    return guardado;
+  }
+  const paso = historial.eventos.findLast(({ a }) => a === "en_ejecucion");
+  return paso === undefined ? null : formatearISO(paso.en).slice(0, 10);
 }
 
 /** Un servicio que ya avanzó no se da de baja: se cancela o se cierra. */

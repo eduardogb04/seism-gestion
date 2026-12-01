@@ -19,6 +19,8 @@ export type RegistroUsoIa = {
   readonly propuesta: ValorJson;
   /** Si la salida pasó el esquema del que preguntó. */
   readonly propuestaValida: boolean;
+  /** Quién pidió la lectura, si fue una persona (A1). */
+  readonly pedidoPor?: string;
 };
 
 export type RepositorioUsoIa = {

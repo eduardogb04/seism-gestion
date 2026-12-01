@@ -17,7 +17,11 @@ import type { Identificador } from "../../dominio/compartido/identificador.ts";
 import type { FechaHora } from "../../dominio/compartido/reloj.ts";
 
 export type Sesion = {
-  /** El token: 256 bits aleatorios en base64url. */
+  /**
+   * El token: 256 bits aleatorios en base64url. Es lo que lleva la cookie; la
+   * base guarda solo su hash (R14), así que un volcado de `sesiones` no sirve
+   * para entrar.
+   */
   readonly id: string;
   readonly usuarioId: Identificador<"Usuario">;
   readonly creadaEn: FechaHora;
@@ -31,9 +35,14 @@ export type Sesion = {
 export type DatosSesionNueva = Omit<Sesion, "id" | "ultimoUso">;
 
 export type RepositorioSesiones = {
-  /** Abre una sesión nueva con un token recién generado. `ultimoUso` arranca en `creadaEn`. */
+  /**
+   * Abre una sesión nueva con un token recién generado. `ultimoUso` arranca en
+   * `creadaEn`, y esa fecha queda también como último ingreso del usuario (R14).
+   */
   abrir(datos: DatosSesionNueva): Promise<Sesion>;
   buscarPorId(id: string): Promise<Sesion | null>;
+  /** Anota `ultimoUso` (R14: el vencimiento por inactividad). Si no existe, no hace nada. */
+  registrarUso(id: string, ultimoUso: FechaHora): Promise<void>;
   /** Cierra una sesión (cerrar sesión, F0-31). Si no existe, no hace nada. */
   cerrar(id: string): Promise<void>;
   /** Cierra todas las sesiones del usuario y dice cuántas cerró. */

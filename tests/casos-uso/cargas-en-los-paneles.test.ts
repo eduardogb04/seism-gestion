@@ -46,6 +46,14 @@ const PANEL_DE: Readonly<Record<EstadoServicio, string>> = {
 const SIN_BOTON: ReadonlyArray<readonly [EstadoServicio, Carga]> = [
   ["creado", "cobro"],
   ["cotizado", "cobro"],
+  // Se cargan sin un botón marcado: «lleva factura» es la casilla de la edición (R8), los camiones del cliente
+  // tienen su propia sección (R11) y el hito se tilda en la lista del plan.
+  ["creado", "llevaFactura"],
+  ["cotizado", "llevaFactura"],
+  ["cotizado", "camiones"],
+  ["adjudicado", "camiones"],
+  ["en_ejecucion", "camiones"],
+  ["en_ejecucion", "tildarHito"],
 ];
 
 const CARGAS = Object.keys(ETAPAS_DE_CARGA) as Carga[];

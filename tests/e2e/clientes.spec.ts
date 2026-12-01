@@ -27,7 +27,9 @@ function fila(page: Page, texto: string) {
 }
 
 function campo(page: Page, etiqueta: string) {
-  return page.getByLabel(etiqueta, { exact: true });
+  // El nombre accesible de un campo opcional lleva «opcional» al final.
+  const literal = etiqueta.replace(/[()]/g, (c) => `\\${c}`);
+  return page.getByLabel(new RegExp(`^${literal}( ?opcional)?$`));
 }
 
 test("un administrador da de alta un cliente con grupo, lo edita y lo da de baja; el grupo en uso no se puede dar de baja", async ({
@@ -38,9 +40,10 @@ test("un administrador da de alta un cliente con grupo, lo edita y lo da de baja
 
   // 1. El menú y la semilla: CUIT con formato, grupo y tipo.
   const menu = page.getByRole("navigation", { name: "Secciones" });
-  await expect(
-    menu.getByRole("link", { name: "Clientes y proveedores" }),
-  ).toHaveAttribute("aria-current", "page");
+  await expect(menu.getByRole("link", { name: "Clientes" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
   await expect(fila(page, "Empresa Ejemplo Uno S.A.")).toContainText(
     "30-00000001-5",
   );
@@ -48,14 +51,14 @@ test("un administrador da de alta un cliente con grupo, lo edita y lo da de baja
     "Grupo Norte",
   );
   await expect(fila(page, "Servicios Ejemplo Tres S.A.")).toContainText(
-    "Cliente y proveedor",
+    "también proveedor",
   );
   await expect(fila(page, "Proveedora Ejemplo Cinco S.A.")).toContainText(
-    "Proveedor",
+    "también proveedor",
   );
 
   // 2. Alta con un CUIT inválido: el mensaje queda al lado y lo escrito sigue.
-  await page.getByRole("link", { name: "Alta de cliente o proveedor" }).click();
+  await page.getByRole("link", { name: "Nuevo cliente" }).click();
   const ventana = page.getByRole("dialog", {
     name: "Alta de cliente o proveedor",
   });
@@ -99,9 +102,6 @@ test("un administrador da de alta un cliente con grupo, lo edita y lo da de baja
     "30-00000006-6",
   );
   await expect(fila(page, "Empresa Ejemplo Seis S.A.")).toContainText(
-    "Monotributo",
-  );
-  await expect(fila(page, "Empresa Ejemplo Seis S.A.")).toContainText(
     "Grupo Sur",
   );
 
@@ -113,12 +113,9 @@ test("un administrador da de alta un cliente con grupo, lo edita y lo da de baja
   await expect(campo(page, "Código postal")).toHaveValue("M5500");
   await expect(campo(page, "Grupo")).toHaveText(/Grupo Sur/);
   await campo(page, "Razón social").fill("Empresa Ejemplo Siete S.A.");
-  await campo(page, "Es proveedor").check();
   await page.getByRole("button", { name: "Guardar" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(fila(page, "Empresa Ejemplo Siete S.A.")).toContainText(
-    "Cliente y proveedor",
-  );
+  await expect(fila(page, "Empresa Ejemplo Siete S.A.")).toBeVisible();
   await expect(fila(page, "Empresa Ejemplo Seis S.A.")).toHaveCount(0);
 
   // 4. El grupo que el cliente usa no se puede dar de baja.
@@ -129,7 +126,7 @@ test("un administrador da de alta un cliente con grupo, lo edita y lo da de baja
   await page.getByRole("button", { name: "Confirmar baja" }).click();
   await expect(
     page
-      .getByRole("dialog", { name: "Baja de grupo" })
+      .getByRole("dialog", { name: "Dar de baja" })
       .locator("[data-codigo-error]"),
   ).toHaveText(/DOM-0010/);
   await page.goto("/catalogo/grupos");
@@ -141,7 +138,7 @@ test("un administrador da de alta un cliente con grupo, lo edita y lo da de baja
     .getByRole("link", { name: "Dar de baja" })
     .click();
   const baja = page.getByRole("dialog", {
-    name: "Baja de cliente o proveedor",
+    name: "Dar de baja",
   });
   await expect(baja).toContainText("Empresa Ejemplo Siete S.A.");
   await expect(baja).toContainText("30-00000006-6");

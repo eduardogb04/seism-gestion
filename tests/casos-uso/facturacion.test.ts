@@ -238,6 +238,11 @@ async function mensualEnEjecucion(): Promise<void> {
   await cargarOrden();
   exigirOk(await mensualDesdeMayo());
   await llevarA("en_ejecucion");
+  // R6: la cuota se devenga cada mes cumplido desde el inicio real: con el 1/4, el 1/5, el 1/6 y el 1/7 son tres.
+  await cliente().servicio.update({
+    where: { id: servicioId },
+    data: { fechaInicioReal: new Date("2031-04-01T00:00:00.000Z") },
+  });
 }
 
 beforeAll(() => {

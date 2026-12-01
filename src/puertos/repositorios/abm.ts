@@ -38,13 +38,26 @@ type EntidadesAbm = {
     readonly provincia: string;
     readonly codigoPostal: string;
     readonly esCliente: boolean;
-    readonly esProveedor: boolean;
     readonly nombreCorto: string | null;
     readonly grupoId: string | null;
     readonly contactoNombre: string | null;
     readonly contactoTelefono: string | null;
     readonly contactoEmail: string | null;
     readonly emailFacturacion: string | null;
+    readonly observaciones: string | null;
+  };
+  readonly Proveedor: {
+    readonly razonSocial: string;
+    readonly nombreCorto: string | null;
+    readonly cuit: string | null;
+    readonly rubro: string | null;
+    readonly contacto: string | null;
+    readonly email: string | null;
+    readonly telefono: string | null;
+    /** «También es cliente»: el cliente con el que comparte ficha. */
+    readonly clienteId: string | null;
+    /** La misma lista que la de los clientes (B1). */
+    readonly condicionIva: string | null;
     readonly observaciones: string | null;
   };
   readonly Sitio: {
@@ -109,6 +122,41 @@ type EntidadesAbm = {
     /** El documento del comprobante adjunto (F2-08). */
     readonly comprobanteId: string | null;
     readonly observaciones: string | null;
+    /** Detalle fiscal (B1): un tipo de `src/dominio/egresos/desglose.ts`; nulo en los ya cargados. */
+    readonly tipoComprobante: string | null;
+    readonly puntoVenta: number | null;
+    readonly numeroComprobanteFiscal: number | null;
+    /** El mes al que se imputa el crédito fiscal, `aaaa-mm`. */
+    readonly periodoFiscal: string | null;
+  };
+  readonly GastoRecurrente: {
+    readonly concepto: string;
+    readonly categoria: string;
+    readonly proveedorId: string | null;
+    readonly centroCostoId: string;
+    /** El servicio al que se imputan sus egresos: obligatorio si el centro es de proyecto. */
+    readonly servicioId: string | null;
+    readonly importe: Importe<Moneda>;
+    /** El importe varía cada período: el egreso nace con este valor y se corrige con la factura. */
+    readonly importeEstimado: boolean;
+    readonly frecuencia: string;
+    /** 1 a 31; si el mes no lo tiene, vence el último día. */
+    readonly diaDeVencimiento: number;
+    /** Un día, aaaa-mm-dd. */
+    readonly desde: string;
+    readonly hasta: string | null;
+    readonly activo: boolean;
+    readonly observaciones: string | null;
+  };
+  readonly Personal: {
+    readonly nombre: string;
+    readonly cuil: string | null;
+    readonly puesto: string | null;
+    /** Un día, aaaa-mm-dd. */
+    readonly fechaIngreso: string | null;
+    readonly modalidad: string;
+    readonly activo: boolean;
+    readonly observaciones: string | null;
   };
   readonly PlantillaHitos: {
     readonly nombre: string;
@@ -116,6 +164,13 @@ type EntidadesAbm = {
     readonly tipoServicioId: string | null;
     /** Los hitos, en orden. */
     readonly hitos: readonly string[];
+  };
+  readonly PlantillaRecursos: {
+    readonly nombre: string;
+    /** `null`: genérica, sirve para cualquier tipo de servicio. */
+    readonly tipoServicioId: string | null;
+    /** Los recursos, en orden: una línea `tipo | descripción | cantidad` cada uno. */
+    readonly recursos: readonly string[];
   };
 };
 

@@ -7,10 +7,17 @@
 
 import type { Transaccional } from "../../puertos/repositorios/transaccion.ts";
 import { repositorioAbmPrisma } from "./abm/tablas.ts";
+import { crearRepositorioAjustesFacturacionPrisma } from "./ajustes-facturacion.ts";
+import { crearRepositorioAmpliacionesOrdenCompraPrisma } from "./ampliaciones-de-oc.ts";
 import { crearAuditoriaPrisma } from "./auditoria.ts";
+import {
+  crearRepositorioInspeccionesPrisma,
+  crearRepositorioServiciosCamionesPrisma,
+} from "./camiones-del-cliente.ts";
 import { crearRepositorioCobrosPrisma } from "./cobros.ts";
 import { crearRepositorioCotizacionesPrisma } from "./cotizaciones.ts";
 import { crearRepositorioCuotasPrisma } from "./cuotas.ts";
+import { crearRepositorioDesgloseDeEgresosPrisma } from "./desglose-de-egresos.ts";
 import { crearRepositorioDocumentosPrisma } from "./documentos.ts";
 import { crearRepositorioDocumentosDeAlcancePrisma } from "./documentos-de-alcance.ts";
 import { crearRepositorioFacturasPrisma } from "./facturas.ts";
@@ -21,6 +28,8 @@ import {
   crearRepositorioHitosPrisma,
   crearRepositorioRecursosPrisma,
 } from "./planificacion.ts";
+import { crearRepositorioRecordatoriosPrisma } from "./recordatorios.ts";
+import { crearRepositorioRetencionesPrisma } from "./retenciones.ts";
 import { crearSecuenciasPrisma } from "./secuencias.ts";
 import { crearRepositorioServiciosPrisma } from "./servicios.ts";
 import { crearRepositorioSesionesPrisma } from "./sesiones.ts";
@@ -46,13 +55,20 @@ export function crearTransaccionalPrisma(prisma: PrismaClient): Transaccional {
           cotizaciones: crearRepositorioCotizacionesPrisma(tx),
           documentosDeAlcance: crearRepositorioDocumentosDeAlcancePrisma(tx),
           ordenesCompra: crearRepositorioOrdenesCompraPrisma(tx),
+          ampliaciones: crearRepositorioAmpliacionesOrdenCompraPrisma(tx),
+          ajustesFacturacion: crearRepositorioAjustesFacturacionPrisma(tx),
           facturas: crearRepositorioFacturasPrisma(tx),
           cobros: crearRepositorioCobrosPrisma(tx),
+          retenciones: crearRepositorioRetencionesPrisma(tx),
+          desgloseDeEgresos: crearRepositorioDesgloseDeEgresosPrisma(tx),
           sucesos: crearRepositorioSucesosPrisma(tx),
           cuotas: crearRepositorioCuotasPrisma(tx),
           hitos: crearRepositorioHitosPrisma(tx),
           recursos: crearRepositorioRecursosPrisma(tx),
           vencimientos: crearRepositorioVencimientosPrisma(tx),
+          serviciosCamiones: crearRepositorioServiciosCamionesPrisma(tx),
+          inspecciones: crearRepositorioInspeccionesPrisma(tx),
+          recordatorios: crearRepositorioRecordatoriosPrisma(tx),
           tablero: crearRepositorioTableroPrisma(tx),
         }),
       );

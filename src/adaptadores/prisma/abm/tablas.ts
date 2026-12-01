@@ -11,10 +11,16 @@ import type {
 } from "../../../puertos/repositorios/abm.ts";
 import type { Prisma } from "../generado/client.ts";
 import { CONVERSION_EGRESO } from "./egresos.ts";
+import { CONVERSION_GASTO_RECURRENTE } from "./gastos-recurrentes.ts";
+import { CONVERSION_PERSONAL } from "./personal.ts";
 import {
   CONVERSION_PLANTILLA,
   tablaDePlantillas,
 } from "./plantillas-de-hitos.ts";
+import {
+  CONVERSION_PLANTILLA_DE_RECURSOS,
+  tablaDePlantillasDeRecursos,
+} from "./plantillas-de-recursos.ts";
 import {
   crearRepositorioAbmPrisma,
   crearRepositorioConConversion,
@@ -29,6 +35,8 @@ const REPOSITORIOS: {
     crearRepositorioAbmPrisma(cliente, "Grupo", cliente.grupo),
   Cliente: (cliente) =>
     crearRepositorioAbmPrisma(cliente, "Cliente", cliente.cliente),
+  Proveedor: (cliente) =>
+    crearRepositorioAbmPrisma(cliente, "Proveedor", cliente.proveedor),
   Sitio: (cliente) =>
     crearRepositorioAbmPrisma(cliente, "Sitio", cliente.sitio),
   Camion: (cliente) =>
@@ -46,12 +54,33 @@ const REPOSITORIOS: {
       cliente.egreso,
       CONVERSION_EGRESO,
     ),
+  GastoRecurrente: (cliente) =>
+    crearRepositorioConConversion(
+      cliente,
+      "GastoRecurrente",
+      cliente.gastoRecurrente,
+      CONVERSION_GASTO_RECURRENTE,
+    ),
+  Personal: (cliente) =>
+    crearRepositorioConConversion(
+      cliente,
+      "Personal",
+      cliente.personal,
+      CONVERSION_PERSONAL,
+    ),
   PlantillaHitos: (cliente) =>
     crearRepositorioConConversion(
       cliente,
       "PlantillaHitos",
       tablaDePlantillas(cliente.plantillaHitos),
       CONVERSION_PLANTILLA,
+    ),
+  PlantillaRecursos: (cliente) =>
+    crearRepositorioConConversion(
+      cliente,
+      "PlantillaRecursos",
+      tablaDePlantillasDeRecursos(cliente.plantillaRecursos),
+      CONVERSION_PLANTILLA_DE_RECURSOS,
     ),
 };
 

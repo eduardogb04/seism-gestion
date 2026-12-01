@@ -81,12 +81,16 @@ import {
 } from "./cuentas-de-ajustes.ts";
 import {
   alicuotaElegida,
+  CAMPO_NUMERO_LEGADO,
   CAMPOS_DE_COMPROBANTE,
   CAMPOS_DEL_CAE,
   condicionDelCliente,
   conNumeroArmado,
+  conSinDatosFiscales,
+  esEscritoLegado,
   exigirSinCobrosNiCreditos,
   FORMA_FISCAL,
+  FORMA_LEGADA,
   NOMBRES_FISCALES,
   numeroInterno,
   tipoVisible,
@@ -171,8 +175,9 @@ function camposDe(
   ajuste: Ajuste,
   asociables: CampoAbm,
   interno = false,
+  legado = false,
 ): CamposAbm {
-  return camposCompletos(ajuste, asociables).filter(
+  return camposCompletos(ajuste, asociables, legado).filter(
     ([nombre]) =>
       !(
         interno &&
@@ -181,10 +186,14 @@ function camposDe(
   );
 }
 
-function camposCompletos(ajuste: Ajuste, asociables: CampoAbm): CamposAbm {
+function camposCompletos(
+  ajuste: Ajuste,
+  asociables: CampoAbm,
+  legado: boolean,
+): CamposAbm {
   return [
     ...(ajuste === "adicional" ? [] : [[CAMPO_ASOCIADO, asociables] as const]),
-    ...CAMPOS_DE_COMPROBANTE,
+    ...(legado ? CAMPO_NUMERO_LEGADO : CAMPOS_DE_COMPROBANTE),
     ["fecha", { tipo: "fecha", etiqueta: "Fecha" }],
     ...(ajuste === "nota_credito"
       ? []
@@ -204,12 +213,13 @@ function camposCompletos(ajuste: Ajuste, asociables: CampoAbm): CamposAbm {
   ];
 }
 
-const BASE = {
-  ...FORMA_FISCAL,
+const BASE_COMUN = {
   fecha: z.string(),
   importe: importeMayorQueCero,
   cambio: cambioDeDocumento,
 };
+
+const BASE = { ...FORMA_FISCAL, ...BASE_COMUN };
 
 type DatosDeAjuste = Pick<
   DatosFactura,
@@ -238,6 +248,25 @@ const VALIDACION_DE_CREDITO: z.ZodType<DatosDeAjuste> = z
   .object(BASE)
   .transform((datos) => ({
     ...conNumeroArmado(datos),
+    vencimiento: datos.fecha,
+    alicuota: null,
+  }));
+
+const BASE_LEGADA = { ...FORMA_LEGADA, ...BASE_COMUN };
+
+const VALIDACION_LEGADA_CON_VENCIMIENTO: z.ZodType<DatosDeAjuste> = z
+  .object({
+    ...BASE_LEGADA,
+    vencimiento: z.string(),
+    alicuota: alicuotaElegida,
+  })
+  .superRefine(vencimientoNoAnterior)
+  .transform(conSinDatosFiscales);
+
+const VALIDACION_LEGADA_DE_CREDITO: z.ZodType<DatosDeAjuste> = z
+  .object(BASE_LEGADA)
+  .transform((datos) => ({
+    ...conSinDatosFiscales(datos),
     vencimiento: datos.fecha,
     alicuota: null,
   }));
@@ -388,10 +417,12 @@ export function crearCasosUsoAjustes({
           });
         }
         const asociables = await asociablesDe(repos, servicioId);
+        const legado = !interno && esEscritoLegado(escrito);
         const campos = camposDe(
           ajuste,
           campoAsociado(ajuste, asociables),
           interno,
+          legado,
         );
         const tipo = interno ? "interno" : TIPO_DE_AJUSTE[ajuste];
         const escritoAsociado = (escrito[CAMPO_ASOCIADO] ?? "").trim();
@@ -408,8 +439,12 @@ export function crearCasosUsoAjustes({
           interno
             ? VALIDACION_INTERNA
             : ajuste === "nota_credito"
-              ? VALIDACION_DE_CREDITO
-              : VALIDACION_CON_VENCIMIENTO,
+              ? legado
+                ? VALIDACION_LEGADA_DE_CREDITO
+                : VALIDACION_DE_CREDITO
+              : legado
+                ? VALIDACION_LEGADA_CON_VENCIMIENTO
+                : VALIDACION_CON_VENCIMIENTO,
           escrito,
         );
         const adjunto = validarAdjuntoOpcional(archivo);
@@ -459,7 +494,8 @@ export function crearCasosUsoAjustes({
                 validado.datos.numeroComprobante,
               ))))
         ) {
-          errores.numeroComprobante = `Ya hay una ${tipoVisible({ tipo, adicional: false }).toLowerCase()} vigente con ese número.`;
+          errores[legado ? "numero" : "numeroComprobante"] =
+            `Ya hay una ${tipoVisible({ tipo, adicional: false }).toLowerCase()} vigente con ese número.`;
         }
         if (!validado.ok || !adjunto.ok || Object.keys(errores).length > 0) {
           return { ok: false, errores };

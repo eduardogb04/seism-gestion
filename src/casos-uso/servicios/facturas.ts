@@ -84,7 +84,7 @@ import {
   nombreDeMoneda,
   type OpcionAbm,
 } from "../abm/definicion.ts";
-import { cambioDeDocumento } from "../abm/validaciones.ts";
+import { cambioDeDocumento, obligatorio } from "../abm/validaciones.ts";
 import type {
   ArchivoSubido,
   DependenciasDeAdjuntos,
@@ -201,6 +201,27 @@ export const SIN_DATOS_FISCALES = {
   cae: null,
   caeVencimiento: null,
 } as const;
+
+/**
+ * Un escrito de antes de B1: trae el «Número» libre y no la letra. La pantalla
+ * ya no lo manda; se sigue aceptando para quien llama al caso de uso así (las
+ * notas se cargaban con `numero`), y el comprobante queda «sin detalle fiscal».
+ */
+export function esEscritoLegado(escrito: Escrito): boolean {
+  return escrito.letra === undefined && escrito.numero !== undefined;
+}
+
+export const CAMPO_NUMERO_LEGADO: CamposAbm = [
+  ["numero", { tipo: "texto", etiqueta: "Número" }],
+];
+
+export const FORMA_LEGADA = { numero: obligatorio("el número", 40) };
+
+/** Lo fiscal de un comprobante interno o de un escrito anterior a B1: nada. */
+export const conSinDatosFiscales = <T extends object>(datos: T) => ({
+  ...datos,
+  ...SIN_DATOS_FISCALES,
+});
 
 /** Cada letra, con la condición de IVA de un cliente (para proponerla al emitir). */
 export async function condicionDelCliente(
@@ -394,8 +415,9 @@ function camposDeFactura(
   mensual: boolean,
   anticipo = false,
   interno = false,
+  legado = false,
 ): CamposAbm {
-  return camposCompletos(ordenes, mensual, anticipo)
+  return camposCompletos(ordenes, mensual, anticipo, legado)
     .filter(([nombre]) => !(interno && SOLO_DE_FACTURA.includes(nombre)))
     .map(([nombre, campo]) =>
       interno && nombre === "importe"
@@ -408,6 +430,7 @@ function camposCompletos(
   ordenes: readonly OpcionAbm[],
   mensual: boolean,
   anticipo: boolean,
+  legado: boolean,
 ): CamposAbm {
   return [
     ...(mensual && !anticipo
@@ -421,7 +444,7 @@ function camposCompletos(
           ] as const,
         ]
       : []),
-    ...CAMPOS_DE_COMPROBANTE,
+    ...(legado ? CAMPO_NUMERO_LEGADO : CAMPOS_DE_COMPROBANTE),
     ["fecha", { tipo: "fecha", etiqueta: "Fecha" }],
     ["vencimiento", { tipo: "fecha", etiqueta: "Vencimiento" }],
     ["importe", { tipo: "importe", etiqueta: "Importe sin IVA" }],
@@ -455,6 +478,19 @@ const VALIDACION: z.ZodType<DatosEscritos> = z
   })
   .superRefine(vencimientoNoAnterior)
   .transform(conNumeroArmado);
+
+const VALIDACION_LEGADA: z.ZodType<DatosEscritos> = z
+  .object({
+    ...FORMA_LEGADA,
+    fecha: z.string(),
+    vencimiento: z.string(),
+    importe: importeMayorQueCero,
+    cambio: cambioDeDocumento,
+    alicuota: alicuotaElegida,
+    ordenCompraId: z.string().nullable(),
+  })
+  .superRefine(vencimientoNoAnterior)
+  .transform(conSinDatosFiscales);
 
 /** La validación de un comprobante interno: lo de la factura menos lo que pone el sistema (R8). */
 export const VALIDACION_INTERNA: z.ZodType<DatosEscritos> = z
@@ -809,9 +845,14 @@ export function crearCasosUsoFacturas({
           servicio.modalidadFacturacion === "mensual" && !anticipo;
         const interno = !servicio.llevaFactura;
         const ordenes = await ordenesParaElegir(repos, servicioId);
+        const legado = !interno && esEscritoLegado(escrito);
         const validado = validarEscrito(
-          camposDeFactura(ordenes, mensual, anticipo, interno),
-          interno ? VALIDACION_INTERNA : VALIDACION,
+          camposDeFactura(ordenes, mensual, anticipo, interno, legado),
+          interno
+            ? VALIDACION_INTERNA
+            : legado
+              ? VALIDACION_LEGADA
+              : VALIDACION,
           // Un anticipo va siempre contra la orden vigente, si hay.
           anticipo
             ? { ...escrito, ordenCompraId: ordenes[0]?.valor ?? "" }
@@ -840,7 +881,10 @@ export function crearCasosUsoFacturas({
             errores: {
               ...(validado.ok ? {} : validado.errores),
               ...(repetido
-                ? { numeroComprobante: MENSAJE_NUMERO_REPETIDO }
+                ? {
+                    [legado ? "numero" : "numeroComprobante"]:
+                      MENSAJE_NUMERO_REPETIDO,
+                  }
                 : {}),
               ...(adjunto.ok ? {} : { archivo: adjunto.mensaje }),
             },

@@ -118,6 +118,7 @@ import { catalogo } from "../../dominio/compartido/errores/catalogo.ts";
 import { nuevoError } from "../../dominio/compartido/errores/error-sistema.ts";
 import type { EstadoLogin, Identidad } from "../../puertos/identidad.ts";
 import { type Entorno, validarEntorno } from "../entorno.ts";
+import type { AlmacenDocumentos } from "../../puertos/almacen-documentos.ts";
 import { crearAlmacenDocumentos, nuevaClaveDocumento } from "./almacen.ts";
 import {
   elegirIdentidad,
@@ -129,6 +130,8 @@ import { armarSalud } from "./salud.ts";
 export type Armado = {
   /** Prisma directo, para los módulos del rediseño (`src/server/`). */
   readonly prisma: ReturnType<typeof crearClientePrisma>;
+  /** El almacén de archivos (capturas de los reportes, R16). */
+  readonly almacen: AlmacenDocumentos;
   readonly appEntorno: Entorno["APP_ENTORNO"];
   readonly identidad: Identidad;
   /** La identidad falsa (su lista de emails); `null` con Google. */
@@ -309,6 +312,7 @@ function armar(): Armado {
     tablero: crearCasosUsoTablero({ transaccional, reloj }),
     documentos: crearCasosUsoDocumentos({ transaccional, almacen }),
     salud: armarSalud(prisma, reloj),
+    almacen,
     generarEstadoLogin,
   };
 }

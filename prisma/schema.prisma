@@ -162,6 +162,7 @@ model Usuario {
   configuracionesTocadas Configuracion[]
   serviciosACargo        Servicio[]
   recordatorios          Recordatorio[]
+  reportes               Reporte[]
 
   @@map("usuarios")
 }
@@ -890,6 +891,7 @@ model Documento {
   deServicios            ServicioDocumento[]
   ampliacionOrdenCompras AmpliacionOrdenCompra[]
   ajustesFacturacion     AjusteFacturacion[]
+  capturasDeReportes     Reporte[]
 
   @@map("documentos")
 }
@@ -1213,4 +1215,35 @@ model Recordatorio {
   @@index([fecha])
   @@index([responsableId])
   @@map("recordatorios")
+}
+
+// Reportar un problema (R16): lo que una persona cuenta desde cualquier pantalla (algo que no anda,
+// una sugerencia o una duda), con el contexto que junta el navegador. `tipo`: problema | sugerencia |
+// duda. `urgencia`: frena | molesta (solo en problemas). `estado`: nuevo | visto | en_curso |
+// resuelto | descartado; `estado_en` es el último cambio (los descartados se borran a los 45 días).
+model Reporte {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tipo           String
+  texto          String
+  urgencia       String?
+  ruta           String
+  tituloPantalla String    @map("titulo_pantalla")
+  contexto       Json      @db.JsonB
+  capturaId      String?   @map("captura_id") @db.Uuid
+  captura        Documento? @relation(fields: [capturaId], references: [id], onDelete: Restrict)
+  estado         String    @default("nuevo")
+  respuesta      String?
+  estadoEn       DateTime  @map("estado_en") @db.Timestamptz(3)
+  usuarioId      String    @map("usuario_id") @db.Uuid
+  usuario        Usuario   @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+  creadoEn       DateTime  @map("creado_en") @db.Timestamptz(3)
+  creadoPor      Json      @map("creado_por") @db.JsonB
+  actualizadoEn  DateTime  @map("actualizado_en") @db.Timestamptz(3)
+  actualizadoPor Json      @map("actualizado_por") @db.JsonB
+  eliminadoEn    DateTime? @map("eliminado_en") @db.Timestamptz(3)
+  eliminadoPor   Json?     @map("eliminado_por") @db.JsonB
+
+  @@index([estado, estadoEn])
+  @@index([usuarioId, creadoEn])
+  @@map("reportes")
 }

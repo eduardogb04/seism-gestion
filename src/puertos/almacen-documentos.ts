@@ -38,6 +38,8 @@ export type AlmacenDocumentos = {
   ): Promise<Referencia>;
   /** Los bytes guardados. Si no existe, la promesa se rechaza con `ALM-0001`. */
   leer(referencia: Referencia): Promise<Uint8Array>;
+  /** Borra lo guardado bajo esa referencia; si no había nada, no hace nada. */
+  borrar(referencia: Referencia): Promise<void>;
   /** Si hay algo guardado bajo esa referencia. */
   existe(referencia: Referencia): Promise<boolean>;
   /**

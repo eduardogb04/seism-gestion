@@ -95,6 +95,13 @@ export const esquemaVariables = z.object({
    * Obligatoria con `IDENTIDAD=google`.
    */
   APP_URL_PUBLICA: opcional(z.url({ protocol: /^https?$/ })),
+  /**
+   * Quién responde a la IA (A1): `doble` (el de pruebas, por defecto) u
+   * `openrouter` (el real). Con `openrouter` hace falta la llave.
+   */
+  IA: opcional(z.enum(["doble", "openrouter"])),
+  /** La llave de OpenRouter: **secreta**, solo en el `.env` del servidor. */
+  OPENROUTER_API_KEY: opcional(z.string()),
 });
 
 /** Dónde se guardan los documentos (F0-27). */
@@ -152,8 +159,19 @@ const esquemaGeneral = esquemaVariables.superRefine((entorno, ctx) => {
   }
 });
 
+/** Lo que exige `IA=openrouter`. */
+const esquemaConIa = esquemaGeneral.superRefine((entorno, ctx) => {
+  if (entorno.IA === "openrouter" && entorno.OPENROUTER_API_KEY === undefined) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["OPENROUTER_API_KEY"],
+      message: "Hace falta con IA=openrouter.",
+    });
+  }
+});
+
 /** Todo el entorno: lo general más el almacén de documentos (F0-27). */
-export const esquemaEntorno = z.intersection(esquemaGeneral, esquemaAlmacen);
+export const esquemaEntorno = z.intersection(esquemaConIa, esquemaAlmacen);
 
 export type Entorno = z.infer<typeof esquemaEntorno>;
 

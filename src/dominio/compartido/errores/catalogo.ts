@@ -425,6 +425,22 @@ export const catalogo = definirCatalogo({
     queHacer:
       "Seguí cargando a mano. Si se repite, avisá con este código: en el log está qué parte de la respuesta no cerró y en el registro de uso de IA, la respuesta tal cual llegó.",
   },
+  IA_0003: {
+    codigo: "IA-0003",
+    tipo: "externo",
+    descripcion:
+      "No se pudo consultar a la IA (sin conexión, demora o rechazo del proveedor): esta vez no hubo lectura.",
+    queHacer:
+      "Cargá los datos a mano o probá de nuevo en unos minutos. Si se repite, avisá con este código: en el log está qué respondió el proveedor.",
+  },
+  IA_0004: {
+    codigo: "IA-0004",
+    tipo: "sistema",
+    descripcion:
+      "Llegaste al límite de lecturas con IA por hora: esta vez no se leyó el documento.",
+    queHacer:
+      "Cargá los datos a mano o esperá a la hora siguiente. El límite protege el gasto de IA.",
+  },
   ALM_0001: {
     codigo: "ALM-0001",
     tipo: "externo",

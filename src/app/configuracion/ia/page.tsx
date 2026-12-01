@@ -44,8 +44,15 @@ export default async function ConfiguracionIa({
   const params = await searchParams;
   const error = typeof params.error === "string" ? params.error : undefined;
   const guardado = params.guardado === "1";
-  const { gasto, modeloDeLectura, cuitPropio, lecturas, disponible } =
-    await datosDelPanel();
+  const {
+    gasto,
+    modeloDeLectura,
+    modeloDelAsistente,
+    conversaciones,
+    cuitPropio,
+    lecturas,
+    disponible,
+  } = await datosDelPanel();
   return (
     <Marco email={email} rol={rol} rutaActual={RUTA}>
       <main className="flex flex-col gap-5">
@@ -68,6 +75,12 @@ export default async function ConfiguracionIa({
                 defaultValue={modeloDeLectura}
                 required
                 error={error}
+              />
+              <CampoTexto
+                etiqueta="Modelo del asistente del chat (OpenRouter)"
+                name="modeloAsistente"
+                defaultValue={modeloDelAsistente}
+                required
               />
               <CampoTexto
                 etiqueta="Tope mensual de gasto (USD)"
@@ -144,6 +157,46 @@ export default async function ConfiguracionIa({
                     }
                   >
                     {lectura.valida ? "Validó" : "No validó"}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+        <section>
+          <h2 className="mb-2 text-lg font-semibold">
+            Últimas conversaciones del asistente
+          </h2>
+          {conversaciones.length === 0 ? (
+            <p className="m-0 rounded-tarjeta border border-borde bg-superficie p-6 text-center text-texto-2 shadow-tarjeta">
+              Todavía nadie usó el asistente.
+            </p>
+          ) : (
+            <ul
+              className="m-0 list-none divide-y divide-borde overflow-hidden rounded-tarjeta border border-borde bg-superficie p-0 shadow-tarjeta"
+              data-conversaciones-del-asistente
+            >
+              {conversaciones.map((c) => (
+                <li
+                  key={c.id}
+                  className="flex flex-wrap items-baseline gap-x-4 gap-y-1 px-4 py-3"
+                >
+                  <span className="cifras text-[13px] text-texto-3">
+                    {fechaYHora(c.en)}
+                  </span>
+                  <span className="font-medium">{c.persona}</span>
+                  <span className="text-[13px] text-texto-2">
+                    {c.mensajes} {c.mensajes === 1 ? "mensaje" : "mensajes"}
+                  </span>
+                  <span className="text-[13px] text-texto-3">
+                    {c.herramientas.length === 0
+                      ? "sin herramientas"
+                      : c.herramientas.join(", ")}
+                  </span>
+                  <span className="ml-auto text-[13px]">
+                    {c.confirmo.length === 0
+                      ? "no confirmó nada"
+                      : `confirmó: ${c.confirmo.join(", ")}`}
                   </span>
                 </li>
               ))}

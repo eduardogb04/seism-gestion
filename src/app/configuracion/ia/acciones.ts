@@ -20,11 +20,13 @@ export async function guardarIa(formulario: FormData): Promise<void> {
     );
   }
   const modelo = formulario.get("modelo");
+  const modeloAsistente = formulario.get("modeloAsistente");
   const tope = formulario.get("tope");
   const cuit = formulario.get("cuit");
   const error = await guardarConfiguracionIa(
     acceso.sesion.usuario.id,
     typeof modelo === "string" ? modelo : "",
+    typeof modeloAsistente === "string" ? modeloAsistente : "",
     typeof tope === "string" ? tope : "",
     typeof cuit === "string" ? cuit : "",
   );

@@ -2,6 +2,7 @@
 
 import { Command } from "cmdk";
 import {
+  Bot,
   Building2,
   CornerDownLeft,
   MessageCircleQuestion,
@@ -13,6 +14,7 @@ import {
 import { useRouter } from "next/navigation.js";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { buscar, type Resultado } from "../../server/busqueda.ts";
+import { abrirAsistente } from "../asistente/panel-del-asistente.tsx";
 import { ALTAS, GRUPOS } from "./navegacion.ts";
 import { reportarProblema } from "./reportar/reportar.ts";
 
@@ -113,9 +115,11 @@ export function Paleta({
     ),
   })).filter((g) => g.secciones.length > 0);
   const ayuda = coincide("Reportar un problema o sugerencia");
+  const conAsistente = coincide("Asistente");
   const nada =
     !buscando &&
     !ayuda &&
+    !conAsistente &&
     resultados.length === 0 &&
     altas.length === 0 &&
     grupos.length === 0;
@@ -190,6 +194,23 @@ export function Paleta({
                 ) : null}
               </Command.Item>
             ))}
+          </Command.Group>
+        ) : null}
+        {conAsistente ? (
+          <Command.Group heading="Asistente">
+            <Command.Item
+              value="Asistente"
+              onSelect={() => {
+                setAbierta(false);
+                setTexto("");
+                setTimeout(abrirAsistente, 100);
+              }}
+              className={item}
+            >
+              <Bot aria-hidden="true" className="size-4" />
+              Asistente
+              <kbd className="ml-auto text-xs text-texto-3">Ctrl J</kbd>
+            </Command.Item>
           </Command.Group>
         ) : null}
         {ayuda ? (

@@ -20,6 +20,10 @@ import {
 import { usePathname } from "next/navigation.js";
 import { DropdownMenu } from "radix-ui";
 import { useEffect, useRef, useState, useTransition } from "react";
+import {
+  BotonDelAsistente,
+  PanelDelAsistente,
+} from "../asistente/panel-del-asistente.tsx";
 import { contraerMenu, elegirTema } from "./acciones-de-preferencias.ts";
 import { type AvisosDeLaBarra, CampanaDeAvisos } from "./campana-de-avisos.tsx";
 import { cn } from "./cn.ts";
@@ -108,6 +112,7 @@ export function BarraLateral({
   return (
     <>
       <Paleta esAdministrador={esAdministrador} />
+      <PanelDelAsistente />
       <form
         ref={formularioDeSalir}
         method="post"
@@ -126,11 +131,12 @@ export function BarraLateral({
           <Menu aria-hidden="true" className="size-5" />
         </button>
         <Marca />
+        <BotonDelAsistente className="presionable ml-auto inline-flex size-10 items-center justify-center rounded-md text-texto-2 hover:bg-superficie-2" />
         <button
           type="button"
           aria-label="Búsqueda global"
           onClick={abrirPaleta}
-          className="presionable ml-auto inline-flex size-10 items-center justify-center rounded-md text-texto-2 hover:bg-superficie-2"
+          className="presionable inline-flex size-10 items-center justify-center rounded-md text-texto-2 hover:bg-superficie-2"
         >
           <Search aria-hidden="true" className="size-5" />
         </button>
@@ -218,6 +224,7 @@ export function BarraLateral({
             >
               <MessageCircleQuestion aria-hidden="true" className="size-4" />
             </button>
+            <BotonDelAsistente className="presionable hidden size-9 shrink-0 items-center justify-center rounded-md border border-borde bg-superficie text-texto-3 shadow-tarjeta hover:border-borde-fuerte hover:text-texto-2 md:inline-flex" />
             {avisos === null ? null : (
               <CampanaDeAvisos
                 avisos={avisos}

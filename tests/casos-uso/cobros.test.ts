@@ -990,7 +990,6 @@ describe("el formulario de cobro", () => {
     expect(formulario.campos.map(([nombre]) => nombre)).toEqual([
       "fecha",
       "importe",
-      "retencion",
       "cuentaId",
       "tipoDeCambio",
       "fuenteDelCambio",

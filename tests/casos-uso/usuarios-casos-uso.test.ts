@@ -586,7 +586,7 @@ describe("casos de uso de usuarios", () => {
       const datos = {
         id: alta.valor.id,
         email: "auditado@ejemplo.test",
-        nombre: null,
+        nombre: "Persona de prueba",
       };
       expect(filas).toHaveLength(3);
       const crear = filas.find((fila) => fila.accion === "crear");

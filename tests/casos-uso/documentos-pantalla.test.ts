@@ -64,7 +64,7 @@ vi.mock("next/headers.js", () => ({
   headers: async () => new Headers(),
   cookies: async () => ({
     get: (nombre: string) =>
-      nombre === "seism_sesion" && cookie.valor !== undefined
+      nombre === "__Host-seism_sesion" && cookie.valor !== undefined
         ? { name: nombre, value: cookie.valor }
         : undefined,
   }),

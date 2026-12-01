@@ -420,7 +420,7 @@ describe("cargar una factura", () => {
     });
     expect(
       Object.keys(fila).filter((clave) => /iva|total/i.test(clave)),
-    ).toEqual(["alicuotaIva"]);
+    ).toEqual(["alicuotaIva", "condicionIvaCliente"]);
     const auditoria = await cliente().auditoria.findMany({
       where: { entidad: "Factura" },
     });
@@ -644,6 +644,7 @@ describe("cargar una factura", () => {
       vencimiento: "2031-08-08",
       alicuota: "210",
       importeMoneda: "USD",
+      letra: "A",
     });
     const orden = campos.find(([nombre]) => nombre === "ordenCompraId")?.[1];
     expect(orden).toMatchObject({ tipo: "opcion", opcional: true });

@@ -1082,7 +1082,7 @@ model Factura {
   motivoAnulacion       String?      @map("motivo_anulacion")
   // Datos fiscales (B1), nulos en lo ya cargado y en los comprobantes internos: letra (A, B o E),
   // punto de venta, número, CAE y su vencimiento, y la condición de IVA del cliente al emitir.
-  // El índice único parcial `facturas_comprobante_unico` (solo en la migración) evita repetirlos.
+  // El índice único parcial `facturas_comprobante_unico` evita repetirlos.
   letra                 String?
   puntoVenta            Int?         @map("punto_venta")
   numeroComprobante     Int?         @map("numero_comprobante")
@@ -1097,6 +1097,7 @@ model Factura {
   eliminadoPor          Json?        @map("eliminado_por") @db.JsonB
   cobros                Cobro[]
 
+  @@unique([tipo, letra, puntoVenta, numeroComprobante], map: "facturas_comprobante_unico", where: raw("eliminado_en IS NULL AND letra IS NOT NULL"))
   @@map("facturas")
 }
 

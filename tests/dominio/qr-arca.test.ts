@@ -171,7 +171,9 @@ describe("cruzarComprobante", () => {
       qrAjeno: true,
       cuitPropio: null,
     });
-    expect(cruzado.avisos.some((a) => a.includes("no es de ARCA"))).toBe(true);
+    expect(cruzado.avisos.some((a) => a.includes("QR válido de ARCA"))).toBe(
+      true,
+    );
     expect(cruzado.dudosos).toContain("proveedor");
   });
 });

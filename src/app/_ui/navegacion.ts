@@ -13,6 +13,7 @@ import {
   type LucideIcon,
   MapPin,
   Receipt,
+  Sparkles,
   Store,
   Tags,
   TrendingUp,
@@ -120,6 +121,12 @@ export const GRUPOS: readonly Grupo[] = [
         texto: "Reportes",
         ruta: "/configuracion/reportes",
         Icono: Inbox,
+        soloAdministrador: true,
+      },
+      {
+        texto: "IA",
+        ruta: "/configuracion/ia",
+        Icono: Sparkles,
         soloAdministrador: true,
       },
       {

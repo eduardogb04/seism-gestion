@@ -14,6 +14,10 @@ import { crearLectorConfiguracion } from "../../adaptadores/prisma/configuracion
 import type { PrismaClient } from "../../adaptadores/prisma/generado/client.ts";
 import { crearRepositorioUsoIa } from "../../adaptadores/prisma/uso-ia.ts";
 import { crearRepositorioUsuariosPrisma } from "../../adaptadores/prisma/usuarios.ts";
+import {
+  type GastoDelMes,
+  gastoDelMes,
+} from "../../casos-uso/ia/gasto-del-mes.ts";
 import { crearInterpretar } from "../../casos-uso/ia/interpretar.ts";
 import type { Reloj } from "../../dominio/compartido/reloj.ts";
 import type { AdaptadorIa } from "../../puertos/ia.ts";
@@ -25,6 +29,8 @@ export type ArmadoIa = {
   readonly interpretar: ReturnType<typeof crearInterpretar>;
   /** `true` si hay un proveedor real: sin él, la lectura de documentos no se ofrece. */
   readonly disponible: boolean;
+  /** El gasto del mes contra el tope (Configuración → IA). */
+  readonly gastoDelMes: () => Promise<GastoDelMes>;
 };
 
 export function armarIa(
@@ -52,5 +58,10 @@ export function armarIa(
       avisos: avisosIa,
     }),
     disponible: real,
+    gastoDelMes: () =>
+      gastoDelMes(reloj, {
+        usos: crearRepositorioUsoIa(prisma),
+        configuracion,
+      }),
   };
 }

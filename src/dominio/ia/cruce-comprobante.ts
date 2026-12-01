@@ -172,7 +172,7 @@ export function cruzarComprobante(entrada: {
 
   if (qrAjeno) {
     avisos.push(
-      "El código QR no es de ARCA (apunta a otra dirección): no se usó. Todo salió de la lectura de la imagen.",
+      "El código QR no es un QR válido de ARCA (apunta a otra dirección o está dañado): no se usó. Todo salió de la lectura de la imagen.",
     );
   }
 

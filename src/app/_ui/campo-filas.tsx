@@ -9,9 +9,13 @@
  * y, si corresponde, el número del certificado y su PDF.
  */
 
-import { Plus, X } from "lucide-react";
-import { useState } from "react";
+import { Plus, ScanText, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { filasEscritas } from "../../casos-uso/compartido/filas-escritas.ts";
+import { leerCertificado } from "../ia/acciones.ts";
+import { EVENTO_DE_FILAS } from "../ia/lector-de-comprobante.tsx";
+import { prepararDocumento } from "../ia/preparar-documento.ts";
+import { adjuntarArchivo } from "../ia/rellenar.ts";
 import { Boton } from "./boton.tsx";
 import { CLASES_DE_CONTROL, ErrorDeCampo } from "./campo-texto.tsx";
 import { cn } from "./cn.ts";
@@ -28,6 +32,14 @@ type Fila = {
   readonly jurisdiccion: string;
   readonly importe: string;
   readonly certificado: string;
+};
+
+/** Lo que dejó «Leer certificado» en una fila: avisos de la lectura, o por qué falló. */
+type Lectura = {
+  readonly leyendo: boolean;
+  readonly avisos: readonly string[];
+  readonly error: string | null;
+  readonly costoUsd: string | null;
 };
 
 /** El error de un campo general del formulario (no de una fila): la suma del desglose que no cierra. */
@@ -54,6 +66,7 @@ export function CampoFilas({
   conCertificado,
   agregar,
   inicial = [],
+  lector,
 }: {
   /** `retencion` o `linea`. */
   readonly prefijo: string;
@@ -74,6 +87,8 @@ export function CampoFilas({
     readonly jurisdiccion: string;
     readonly importe: string;
   }[];
+  /** Con esto, cada fila con certificado ofrece «Leer certificado» (A1): la factura que se cobra. */
+  readonly lector?: { readonly facturaId: string };
 }) {
   const errores = useErroresDelFormulario();
   const escrito = useEscritoEnVivo();
@@ -90,6 +105,99 @@ export function CampoFilas({
         : inicial.map((fila) => ({ ...fila, certificado: "" }));
     return base.map((fila, clave) => ({ clave, ...fila }));
   });
+  const [lecturas, setLecturas] = useState<Readonly<Record<number, Lectura>>>(
+    {},
+  );
+  const conjunto = useRef<HTMLFieldSetElement>(null);
+  const entradas = useRef(new Map<number, HTMLInputElement>());
+
+  // El lector de comprobantes (A1) le pasa el desglose leído por un evento del formulario.
+  useEffect(() => {
+    const formulario = conjunto.current?.closest("form");
+    const alLlegar = (evento: Event) => {
+      const { detail } = evento as CustomEvent<{
+        prefijo: string;
+        filas: readonly {
+          concepto: string;
+          jurisdiccion: string;
+          importe: string;
+        }[];
+      }>;
+      if (detail.prefijo !== prefijo) {
+        return;
+      }
+      setFilas(
+        detail.filas.map((fila, clave) => ({
+          clave,
+          selector: fila.concepto,
+          jurisdiccion: fila.jurisdiccion,
+          importe: fila.importe,
+          certificado: "",
+        })),
+      );
+    };
+    formulario?.addEventListener(EVENTO_DE_FILAS, alLlegar);
+    return () => formulario?.removeEventListener(EVENTO_DE_FILAS, alLlegar);
+  }, [prefijo]);
+
+  const leer = async (clave: number, posicion: number, archivo: File) => {
+    if (lector === undefined) {
+      return;
+    }
+    const ver = (cambio: Partial<Lectura>) =>
+      setLecturas((previas) => ({
+        ...previas,
+        [clave]: {
+          leyendo: false,
+          avisos: [],
+          error: null,
+          costoUsd: null,
+          ...previas[clave],
+          ...cambio,
+        },
+      }));
+    ver({ leyendo: true, avisos: [], error: null, costoUsd: null });
+    try {
+      const { imagenes } = await prepararDocumento(archivo);
+      const datos = new FormData();
+      imagenes.forEach((imagen, i) => {
+        datos.append("imagen", imagen, `pagina-${i + 1}.jpg`);
+      });
+      datos.append("facturaId", lector.facturaId);
+      const lectura = await leerCertificado(datos);
+      if (!lectura.ok) {
+        ver({ leyendo: false, error: lectura.mensaje });
+        return;
+      }
+      const { tipo, jurisdiccion, certificado, importe } = lectura.campos;
+      cambiar(clave, {
+        ...(tipo === undefined ? {} : { selector: tipo }),
+        jurisdiccion: jurisdiccion ?? "",
+        ...(importe === undefined ? {} : { importe }),
+        ...(certificado === undefined ? {} : { certificado }),
+      });
+      const formulario = conjunto.current?.closest("form");
+      if (formulario !== null && formulario !== undefined) {
+        // La fila ya existe en el DOM; el archivo leído queda como su PDF.
+        adjuntarArchivo(formulario, nombre(posicion, "archivo"), archivo);
+      }
+      ver({
+        leyendo: false,
+        avisos: [
+          ...lectura.avisos,
+          ...(lectura.dudosos.length > 0
+            ? ["Revisá lo que no se pudo leer bien antes de cobrar."]
+            : []),
+        ],
+        costoUsd: lectura.costoUsd,
+      });
+    } catch {
+      ver({
+        leyendo: false,
+        error: "No se pudo leer el archivo. Cargá los datos a mano.",
+      });
+    }
+  };
   const cambiar = (clave: number, cambio: Partial<Fila>) =>
     setFilas((previas) =>
       previas.map((fila) =>
@@ -99,7 +207,11 @@ export function CampoFilas({
   const nombre = (posicion: number, campo: string) =>
     `${prefijo}.${posicion}.${campo}`;
   return (
-    <fieldset className="mt-4 flex flex-col gap-2" data-filas={prefijo}>
+    <fieldset
+      ref={conjunto}
+      className="mt-4 flex flex-col gap-2"
+      data-filas={prefijo}
+    >
       <legend className="mb-1 text-[13px] leading-[18px] font-medium text-texto">
         {titulo}
       </legend>
@@ -202,8 +314,54 @@ export function CampoFilas({
                   accept="application/pdf,image/*"
                   className="min-w-0 flex-1 text-[13px] text-texto-2"
                 />
+                {lector === undefined ? null : (
+                  <>
+                    <input
+                      ref={(elemento) => {
+                        if (elemento === null) {
+                          entradas.current.delete(fila.clave);
+                        } else {
+                          entradas.current.set(fila.clave, elemento);
+                        }
+                      }}
+                      type="file"
+                      accept="image/*,application/pdf"
+                      aria-label={`Certificado a leer ${posicion + 1}`}
+                      className="sr-only"
+                      tabIndex={-1}
+                      onChange={(evento) => {
+                        const archivo = evento.target.files?.[0];
+                        if (archivo !== undefined) {
+                          void leer(fila.clave, posicion, archivo);
+                        }
+                        evento.target.value = "";
+                      }}
+                    />
+                    <Boton
+                      variante="secundario"
+                      type="button"
+                      cargando={lecturas[fila.clave]?.leyendo === true}
+                      onClick={() => entradas.current.get(fila.clave)?.click()}
+                    >
+                      <ScanText aria-hidden="true" />
+                      {lecturas[fila.clave]?.leyendo === true
+                        ? "Leyendo…"
+                        : "Leer certificado"}
+                    </Boton>
+                  </>
+                )}
               </div>
             ) : null}
+            {lecturas[fila.clave]?.error == null ? null : (
+              <p role="alert" className="text-[13px] text-peligro">
+                {lecturas[fila.clave]?.error}
+              </p>
+            )}
+            {(lecturas[fila.clave]?.avisos ?? []).map((aviso) => (
+              <p key={aviso} className="text-[13px] text-aviso">
+                {aviso}
+              </p>
+            ))}
             {[
               campoSelector,
               "jurisdiccion",

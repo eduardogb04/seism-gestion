@@ -180,3 +180,115 @@ async function conversacionesRecientes(): Promise<ConversacionReciente[]> {
     };
   });
 }
+
+/** Para qué se usó la IA, en castellano (los perfiles de `uso_ia`). */
+const TAREAS: Readonly<Record<string, string>> = {
+  "lectura-comprobante": "Lectura de facturas",
+  "lectura-retencion": "Lectura de certificados",
+  asistente: "Asistente (chat)",
+};
+
+export type FilaDeGasto = {
+  readonly nombre: string;
+  readonly usd: number;
+  readonly usos: number;
+};
+
+export type ResumenDeGasto = {
+  /** Lo gastado este mes y el tope, en dólares. */
+  readonly gastadoUsd: number;
+  readonly topeUsd: number;
+  /** De 0 a 100 (o más, si se pasó). */
+  readonly porcentaje: number;
+  readonly porTarea: readonly FilaDeGasto[];
+  readonly porPersona: readonly FilaDeGasto[];
+  /** Los últimos 6 meses, del más viejo al actual (`AAAA-MM`). */
+  readonly porMes: readonly FilaDeGasto[];
+};
+
+/**
+ * El gasto de IA para el panel: avance del mes contra el tope, por tarea, por
+ * persona y los últimos 6 meses. Es el costo que informa OpenRouter en cada
+ * llamada (`uso_ia`), no la factura del proveedor (esa se carga como egreso).
+ */
+export async function resumenDeGasto(): Promise<ResumenDeGasto> {
+  const prisma = armado().prisma;
+  const ahora = new Date();
+  // Mes en hora de Argentina.
+  const [anio = 0, mes = 1] = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Argentina/Buenos_Aires",
+    year: "numeric",
+    month: "2-digit",
+  })
+    .format(ahora)
+    .split("-")
+    .map(Number);
+  const inicioDe = (desplazamiento: number) =>
+    new Date(Date.UTC(anio, mes - 1 + desplazamiento, 1, 3));
+  const desde6 = inicioDe(-5);
+  const desdeMes = inicioDe(0);
+  const filas = await prisma.usoIa.findMany({
+    where: { en: { gte: desde6 } },
+    select: { en: true, perfil: true, pedidoPor: true, costoUsd: true },
+  });
+  const tope = await prisma.configuracion.findUnique({
+    where: { clave: "ia.tope_mensual_usd" },
+  });
+  const topeUsd = Number(tope?.valor ?? "0") || 0;
+  const sumar = (
+    mapa: Map<string, { usd: number; usos: number }>,
+    clave: string,
+    usd: number,
+  ) => {
+    const previo = mapa.get(clave) ?? { usd: 0, usos: 0 };
+    mapa.set(clave, { usd: previo.usd + usd, usos: previo.usos + 1 });
+  };
+  const porTarea = new Map<string, { usd: number; usos: number }>();
+  const porPersona = new Map<string, { usd: number; usos: number }>();
+  const porMes = new Map<string, { usd: number; usos: number }>();
+  for (let i = -5; i <= 0; i += 1) {
+    porMes.set(etiquetaDeMes(inicioDe(i)), { usd: 0, usos: 0 });
+  }
+  let gastadoUsd = 0;
+  for (const fila of filas) {
+    const usd = Number(fila.costoUsd);
+    sumar(porMes, etiquetaDeMes(fila.en), usd);
+    if (fila.en >= desdeMes) {
+      gastadoUsd += usd;
+      sumar(porTarea, TAREAS[fila.perfil] ?? fila.perfil, usd);
+      sumar(porPersona, fila.pedidoPor ?? "—", usd);
+    }
+  }
+  const nombres = new Map(
+    (
+      await prisma.usuario.findMany({
+        where: { id: { in: [...porPersona.keys()].filter((k) => k !== "—") } },
+        select: { id: true, nombre: true, email: true },
+      })
+    ).map(({ id, nombre, email }) => [id, nombre ?? email]),
+  );
+  const ordenadas = (mapa: Map<string, { usd: number; usos: number }>) =>
+    [...mapa.entries()]
+      .map(([nombre, v]) => ({ nombre, ...v }))
+      .sort((a, b) => b.usd - a.usd);
+  return {
+    gastadoUsd,
+    topeUsd,
+    porcentaje: topeUsd > 0 ? (gastadoUsd / topeUsd) * 100 : 0,
+    porTarea: ordenadas(porTarea),
+    porPersona: ordenadas(porPersona).map((f) => ({
+      ...f,
+      nombre: f.nombre === "—" ? "Sin persona" : (nombres.get(f.nombre) ?? "—"),
+    })),
+    porMes: [...porMes.entries()].map(([nombre, v]) => ({ nombre, ...v })),
+  };
+}
+
+/** `AAAA-MM` de un instante, en hora de Argentina. */
+function etiquetaDeMes(fecha: Date): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Argentina/Buenos_Aires",
+    year: "numeric",
+    month: "2-digit",
+  }).format(fecha);
+}

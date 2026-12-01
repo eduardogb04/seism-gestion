@@ -5,9 +5,14 @@
  */
 
 import { connection } from "next/server.js";
-import { datosDelPanel } from "../../../server/ia/panel.ts";
+import {
+  datosDelPanel,
+  type FilaDeGasto,
+  resumenDeGasto,
+} from "../../../server/ia/panel.ts";
 import { Boton } from "../../_ui/boton.tsx";
 import { CampoTexto } from "../../_ui/campo-texto.tsx";
+import { cn } from "../../_ui/cn.ts";
 import { ErrorEnPantalla } from "../../_ui/error-en-pantalla.tsx";
 import { Marco } from "../../_ui/marco.tsx";
 import { Tarjeta } from "../../_ui/tarjeta.tsx";
@@ -15,6 +20,67 @@ import { accesoDeAdministrador } from "../../(auth)/sesion-actual.ts";
 import { guardarIa } from "./acciones.ts";
 
 const RUTA = "/configuracion/ia";
+
+/** Dólares con 2 decimales, o 4 si es menos de un dólar (las llamadas cuestan centavos). */
+const usd = (valor: number) =>
+  `USD ${valor.toLocaleString("es-AR", {
+    minimumFractionDigits: valor < 1 ? 4 : 2,
+    maximumFractionDigits: valor < 1 ? 4 : 2,
+  })}`;
+
+const NOMBRE_DE_MES = new Intl.DateTimeFormat("es-AR", {
+  month: "short",
+  year: "2-digit",
+  timeZone: "UTC",
+});
+const mesCorto = (aaaamm: string) =>
+  NOMBRE_DE_MES.format(new Date(`${aaaamm}-15T12:00:00Z`));
+
+function ListaDeGasto({
+  titulo,
+  filas,
+  maximo,
+  etiqueta = (n: string) => n,
+}: {
+  readonly titulo: string;
+  readonly filas: readonly FilaDeGasto[];
+  readonly maximo: number;
+  readonly etiqueta?: (nombre: string) => string;
+}) {
+  return (
+    <div className="flex flex-col gap-2 rounded-tarjeta border border-borde bg-superficie p-5 shadow-tarjeta">
+      <h3 className="m-0 text-[13px] font-medium text-texto-3">{titulo}</h3>
+      {filas.length === 0 ? (
+        <p className="m-0 text-[13px] text-texto-3">Sin uso.</p>
+      ) : (
+        <ul className="m-0 flex list-none flex-col gap-2 p-0">
+          {filas.map((fila) => (
+            <li key={fila.nombre} className="flex flex-col gap-1">
+              <div className="flex items-baseline justify-between gap-3 text-[13px]">
+                <span className="truncate">{etiqueta(fila.nombre)}</span>
+                <span className="cifras whitespace-nowrap text-texto-2">
+                  {usd(fila.usd)}
+                  <span className="text-texto-3">
+                    {" "}
+                    · {fila.usos} {fila.usos === 1 ? "uso" : "usos"}
+                  </span>
+                </span>
+              </div>
+              <div className="h-1.5 overflow-hidden rounded-full bg-superficie-2">
+                <div
+                  className="h-full rounded-full bg-acento"
+                  style={{
+                    width: `${maximo > 0 ? Math.max(2, (fila.usd / maximo) * 100) : 0}%`,
+                  }}
+                />
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 const fechaYHora = (fecha: Date) =>
   fecha.toLocaleString("es-AR", {
@@ -53,6 +119,13 @@ export default async function ConfiguracionIa({
     lecturas,
     disponible,
   } = await datosDelPanel();
+  const resumen = await resumenDeGasto();
+  const nivel =
+    resumen.porcentaje >= 100
+      ? "bg-peligro"
+      : resumen.porcentaje >= 80
+        ? "bg-aviso"
+        : "bg-acento";
   return (
     <Marco email={email} rol={rol} rutaActual={RUTA}>
       <main className="flex flex-col gap-5">
@@ -115,13 +188,55 @@ export default async function ConfiguracionIa({
               Gasto de {gasto.mes}
             </span>
             <span className="cifras text-2xl font-semibold">
-              USD {gasto.gastadoUsd}
+              {usd(resumen.gastadoUsd)}
+            </span>
+            <div
+              role="progressbar"
+              aria-label="Gasto del mes contra el tope"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.min(100, Math.round(resumen.porcentaje))}
+              className="mt-1 h-2.5 overflow-hidden rounded-full bg-superficie-2"
+            >
+              <div
+                className={cn("h-full rounded-full", nivel)}
+                style={{
+                  width: `${Math.min(100, Math.max(resumen.gastadoUsd > 0 ? 1 : 0, resumen.porcentaje))}%`,
+                }}
+              />
+            </div>
+            <span className="text-[13px] text-texto-2">
+              {resumen.porcentaje.toLocaleString("es-AR", {
+                maximumFractionDigits: resumen.porcentaje < 1 ? 2 : 0,
+              })}
+              % de {usd(resumen.topeUsd)} de tope · quedan{" "}
+              {usd(Math.max(0, resumen.topeUsd - resumen.gastadoUsd))}
             </span>
             <span className="text-[13px] text-texto-3">
-              de USD {gasto.topeUsd} de tope. Al llegar al tope la lectura se
-              frena hasta el mes siguiente o hasta que lo subas.
+              Al llegar al tope la IA se frena hasta el mes siguiente o hasta
+              que lo subas (campo «Tope mensual»). Es lo que informa OpenRouter
+              en cada uso; la factura del proveedor se carga aparte, como
+              egreso.
             </span>
           </div>
+        </section>
+        <section className="grid gap-5 md:grid-cols-3">
+          <ListaDeGasto
+            titulo="Este mes, por tarea"
+            filas={resumen.porTarea}
+            maximo={resumen.porTarea[0]?.usd ?? 0}
+          />
+          <ListaDeGasto
+            titulo="Este mes, por persona"
+            filas={resumen.porPersona}
+            maximo={resumen.porPersona[0]?.usd ?? 0}
+          />
+          <ListaDeGasto
+            titulo="Últimos 6 meses"
+            filas={resumen.porMes}
+            maximo={Math.max(0, ...resumen.porMes.map((f) => f.usd))}
+            etiqueta={mesCorto}
+          />
         </section>
         <section>
           <h2 className="mb-2 text-lg font-semibold">Últimas lecturas</h2>

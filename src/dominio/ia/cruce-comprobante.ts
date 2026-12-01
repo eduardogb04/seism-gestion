@@ -192,7 +192,9 @@ export function cruzarComprobante(entrada: {
     };
     const arca = tipoDeArca(qr.tipoCmp);
     const monedaQr = monedaDeArca(qr.moneda);
-    comparar("CUIT", emisorCuit, qr.cuit);
+    if (emisorCuit?.length === 11) {
+      comparar("CUIT", emisorCuit, qr.cuit);
+    }
     comparar("tipo", tipo, arca.tipo ?? "");
     comparar("punto de venta", puntoVenta, qr.puntoVenta);
     comparar("número", numero, qr.numero);

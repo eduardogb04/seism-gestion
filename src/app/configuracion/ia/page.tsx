@@ -6,11 +6,13 @@
 
 import { connection } from "next/server.js";
 import { datosDelPanel } from "../../../server/ia/panel.ts";
+import { Boton } from "../../_ui/boton.tsx";
+import { CampoTexto } from "../../_ui/campo-texto.tsx";
 import { ErrorEnPantalla } from "../../_ui/error-en-pantalla.tsx";
 import { Marco } from "../../_ui/marco.tsx";
 import { Tarjeta } from "../../_ui/tarjeta.tsx";
 import { accesoDeAdministrador } from "../../(auth)/sesion-actual.ts";
-import { FormularioDeIa } from "./formulario.tsx";
+import { guardarIa } from "./acciones.ts";
 
 const RUTA = "/configuracion/ia";
 
@@ -23,7 +25,11 @@ const fechaYHora = (fecha: Date) =>
     minute: "2-digit",
   });
 
-export default async function ConfiguracionIa() {
+export default async function ConfiguracionIa({
+  searchParams,
+}: {
+  readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   await connection();
   const acceso = await accesoDeAdministrador();
   if (acceso.tipo === "prohibido") {
@@ -35,6 +41,9 @@ export default async function ConfiguracionIa() {
     );
   }
   const { email, rol } = acceso.sesion.usuario;
+  const params = await searchParams;
+  const error = typeof params.error === "string" ? params.error : undefined;
+  const guardado = params.guardado === "1";
   const { gasto, modeloDeLectura, lecturas, disponible } =
     await datosDelPanel();
   return (
@@ -52,7 +61,32 @@ export default async function ConfiguracionIa() {
         </header>
         <section className="grid gap-5 md:grid-cols-2">
           <div className="rounded-tarjeta border border-borde bg-superficie p-5 shadow-tarjeta">
-            <FormularioDeIa modelo={modeloDeLectura} tope={gasto.topeUsd} />
+            <form action={guardarIa} className="flex flex-col gap-4">
+              <CampoTexto
+                etiqueta="Modelo para leer comprobantes (OpenRouter)"
+                name="modelo"
+                defaultValue={modeloDeLectura}
+                required
+                error={error}
+              />
+              <CampoTexto
+                etiqueta="Tope mensual de gasto (USD)"
+                name="tope"
+                inputMode="decimal"
+                defaultValue={gasto.topeUsd}
+                required
+              />
+              <div className="flex items-center gap-3">
+                <Boton variante="primario" type="submit">
+                  Guardar
+                </Boton>
+                {guardado ? (
+                  <span role="status" className="text-[13px] text-texto-2">
+                    Listo, quedó guardado.
+                  </span>
+                ) : null}
+              </div>
+            </form>
           </div>
           <div
             className="flex flex-col gap-1 rounded-tarjeta border border-borde bg-superficie p-5 shadow-tarjeta"

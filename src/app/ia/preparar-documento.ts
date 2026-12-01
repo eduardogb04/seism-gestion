@@ -77,7 +77,7 @@ function lienzoDe(ancho: number, alto: number): HTMLCanvasElement {
   const contexto = lienzo.getContext("2d");
   if (contexto !== null) {
     // Fondo blanco: el JPEG no tiene transparencia.
-    contexto.fillStyle = "#fff";
+    contexto.fillStyle = "white";
     contexto.fillRect(0, 0, lienzo.width, lienzo.height);
   }
   return lienzo;

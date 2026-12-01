@@ -1,0 +1,2 @@
+Comprobantes de prueba de A1: todo ficticio. CUIT del emisor y del cliente de ejemplo de ARCA; SeisM Ejemplo = 30711111111; agente = 30712345671.
+Se regeneran con: node scripts/generar-comprobantes-prueba.mjs

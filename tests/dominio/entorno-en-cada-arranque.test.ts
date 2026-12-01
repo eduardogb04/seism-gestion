@@ -85,6 +85,8 @@ const EJEMPLOS: Readonly<Variables> = {
   S3_ACCESS_KEY: "acceso-de-ejemplo",
   S3_SECRET_KEY: "clave-de-ejemplo",
   S3_REGION: "auto",
+  IA: "doble",
+  OPENROUTER_API_KEY: "llave-de-ejemplo",
 };
 
 // --- Piezas comunes de los extractores ---------------------------------------

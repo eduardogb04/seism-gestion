@@ -8,6 +8,7 @@
  * archivo no llega acá ni al modelo.
  */
 
+import { pantallaDeCodigo } from "../../casos-uso/sesion/errores.ts";
 import {
   type ImagenRecibida,
   type LecturaDeEgreso,
@@ -16,12 +17,8 @@ import {
   leerComprobanteDeEgreso,
   type Rechazo,
 } from "../../server/ia/leer-comprobante.ts";
+import { conActorDeSesion } from "../(auth)/sesion-actual.ts";
 import { sesionActual } from "../(auth)/sesion-de-cookie.ts";
-
-const SIN_SESION: Rechazo = {
-  ok: false,
-  mensaje: "Tu sesión venció: volvé a ingresar.",
-};
 
 async function imagenesDe(formulario: FormData): Promise<ImagenRecibida[]> {
   const imagenes: ImagenRecibida[] = [];
@@ -38,35 +35,52 @@ function textoDe(formulario: FormData, campo: string): string | null {
   return typeof valor === "string" && valor !== "" ? valor : null;
 }
 
+/** Corre la lectura con la persona de la sesión (el actor sale solo de ahí) y su rol. */
+async function conPersona<T>(
+  trabajo: (persona: {
+    readonly usuarioId: string;
+    readonly rol: string;
+  }) => Promise<T | Rechazo>,
+): Promise<T | Rechazo> {
+  const resultado = await conActorDeSesion(async (actor) => {
+    const sesion = await sesionActual();
+    if (actor.tipo !== "persona" || sesion === null) {
+      return {
+        ok: false,
+        mensaje: "Tu sesión venció: volvé a ingresar.",
+      } as const;
+    }
+    return trabajo({ usuarioId: actor.usuarioId, rol: sesion.usuario.rol });
+  });
+  if (!resultado.ok) {
+    return { ok: false, mensaje: pantallaDeCodigo(resultado.codigo).mensaje };
+  }
+  return resultado.valor;
+}
+
 export async function leerComprobante(
   formulario: FormData,
 ): Promise<LecturaDeEgreso | Rechazo> {
-  const sesion = await sesionActual();
-  if (sesion === null) {
-    return SIN_SESION;
-  }
-  return leerComprobanteDeEgreso({
-    sesion: { usuarioId: sesion.usuario.id, rol: sesion.usuario.rol },
-    imagenes: await imagenesDe(formulario),
-    textoQr: textoDe(formulario, "qr"),
-    egresoId: textoDe(formulario, "egresoId"),
-  });
+  const imagenes = await imagenesDe(formulario);
+  return conPersona((sesion) =>
+    leerComprobanteDeEgreso({
+      sesion,
+      imagenes,
+      textoQr: textoDe(formulario, "qr"),
+      egresoId: textoDe(formulario, "egresoId"),
+    }),
+  );
 }
 
 export async function leerCertificado(
   formulario: FormData,
 ): Promise<LecturaDeRetencion | Rechazo> {
-  const sesion = await sesionActual();
+  const imagenes = await imagenesDe(formulario);
   const facturaId = textoDe(formulario, "facturaId");
-  if (sesion === null) {
-    return SIN_SESION;
-  }
   if (facturaId === null) {
     return { ok: false, mensaje: "Falta la factura que se cobra." };
   }
-  return leerCertificadoDeRetencion({
-    sesion: { usuarioId: sesion.usuario.id, rol: sesion.usuario.rol },
-    imagenes: await imagenesDe(formulario),
-    facturaId,
-  });
+  return conPersona((sesion) =>
+    leerCertificadoDeRetencion({ sesion, imagenes, facturaId }),
+  );
 }

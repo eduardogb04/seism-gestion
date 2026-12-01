@@ -1,24 +1,23 @@
 "use server";
 
-/** Guardar el modelo y el tope de IA (A1): solo administradores; sale por la sesión, no por el formulario. */
+/**
+ * Guardar el modelo y el tope de IA (A1): solo administradores, y el actor
+ * sale de la sesión, no del formulario. Vuelve a la misma pantalla con el
+ * resultado en la dirección (`?guardado=1` o `?error=`).
+ */
 
-import { refresh } from "next/cache.js";
-import { evaluarAccesoDeAdministrador } from "../../../casos-uso/sesion/acceso.ts";
+import { redirect } from "next/navigation.js";
 import { guardarConfiguracionIa } from "../../../server/ia/panel.ts";
-import { sesionActual } from "../../(auth)/sesion-de-cookie.ts";
+import { accesoDeAdministrador } from "../../(auth)/sesion-actual.ts";
 
-export type EstadoDeConfiguracionIa = {
-  readonly error?: string;
-  readonly guardado?: true;
-};
+const RUTA = "/configuracion/ia";
 
-export async function guardarIa(
-  _previo: EstadoDeConfiguracionIa,
-  formulario: FormData,
-): Promise<EstadoDeConfiguracionIa> {
-  const acceso = evaluarAccesoDeAdministrador(await sesionActual());
+export async function guardarIa(formulario: FormData): Promise<void> {
+  const acceso = await accesoDeAdministrador();
   if (acceso.tipo !== "permitido") {
-    return { error: "Solo un administrador puede cambiar esto." };
+    redirect(
+      `${RUTA}?error=${encodeURIComponent("Solo un administrador puede cambiar esto.")}`,
+    );
   }
   const modelo = formulario.get("modelo");
   const tope = formulario.get("tope");
@@ -27,9 +26,9 @@ export async function guardarIa(
     typeof modelo === "string" ? modelo : "",
     typeof tope === "string" ? tope : "",
   );
-  if (error !== null) {
-    return { error };
-  }
-  await refresh();
-  return { guardado: true };
+  redirect(
+    error === null
+      ? `${RUTA}?guardado=1`
+      : `${RUTA}?error=${encodeURIComponent(error)}`,
+  );
 }

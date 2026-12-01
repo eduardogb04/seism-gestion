@@ -46,7 +46,7 @@ const JURISDICCIONES_VALORES = JURISDICCIONES.map(({ valor }) => valor) as [
 /** Un texto sin caracteres de control, con espacios normalizados y recortado a `largo`. */
 export function limpiarTexto(largo: number) {
   return (texto: string): string =>
-    Array.from(texto)
+    Array.from(texto.replace(/\s+/g, " "))
       .filter((c) => {
         const punto = c.codePointAt(0) ?? 0;
         return punto >= 32 && punto !== 127 && !(punto >= 0x80 && punto < 0xa0);

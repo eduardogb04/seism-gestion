@@ -21,3 +21,7 @@ blob-report/
 /.verificar/
 # Almacén de documentos en disco (F0-27): ALMACEN_DIRECTORIO de .env.example.
 /.almacen/
+
+# Salida de `npm run reportes` (R16)
+/reportes-*.md
+/reportes-*/

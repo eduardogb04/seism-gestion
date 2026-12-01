@@ -12,9 +12,10 @@
  * el botón, o tocando afuera con `closedby="any"`), se navega a `rutaAlCerrar`.
  */
 
-import { X } from "lucide-react";
+import { MessageCircleQuestion, X } from "lucide-react";
 import { useRouter } from "next/navigation.js";
 import { type ReactNode, useEffect, useId, useRef } from "react";
+import { reportarProblema } from "./reportar/reportar.ts";
 
 /** Lo que toma el foco al abrir: lo marcado, si no el primer campo, si no lo que elija el navegador. */
 const MARCADO = "[data-autofocus]";
@@ -110,15 +111,26 @@ export function Ventana({
         >
           {titulo}
         </h1>
-        <button
-          type="button"
-          aria-label="Cerrar"
-          title="Cerrar (Esc)"
-          onClick={() => dialogo.current?.close()}
-          className="presionable -mr-1.5 grid size-8 shrink-0 cursor-pointer place-items-center rounded-control text-texto-2 hover:bg-superficie-2 hover:text-texto pointer-coarse:size-11"
-        >
-          <X aria-hidden="true" className="size-4" />
-        </button>
+        <div className="-mr-1.5 flex shrink-0 items-center gap-0.5">
+          <button
+            type="button"
+            aria-label="Reportar un problema o sugerencia"
+            title="Reportar un problema o sugerencia"
+            onClick={() => void reportarProblema()}
+            className="presionable grid size-8 shrink-0 cursor-pointer place-items-center rounded-control text-texto-3 hover:bg-superficie-2 hover:text-texto pointer-coarse:size-11"
+          >
+            <MessageCircleQuestion aria-hidden="true" className="size-4" />
+          </button>
+          <button
+            type="button"
+            aria-label="Cerrar"
+            title="Cerrar (Esc)"
+            onClick={() => dialogo.current?.close()}
+            className="presionable grid size-8 shrink-0 cursor-pointer place-items-center rounded-control text-texto-2 hover:bg-superficie-2 hover:text-texto pointer-coarse:size-11"
+          >
+            <X aria-hidden="true" className="size-4" />
+          </button>
+        </div>
       </header>
       <div ref={cuerpo} className="px-5 pt-5 pb-6">
         {children}

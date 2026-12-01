@@ -101,7 +101,7 @@ export function limpiarContexto(crudo: unknown): ContextoDelReporte {
     navegador: recortar(dato.navegador, 200),
     sistema: recortar(dato.sistema, 100),
     pantalla: recortar(dato.pantalla, 30),
-    tema: recortar(dato.tema, 20),
+    tema: recortar(dato.tema, 60),
     celular: dato.celular === true,
     version: recortar(dato.version, 60),
     errores: errores.slice(-MAXIMO_DE_ERRORES).map((error) => {

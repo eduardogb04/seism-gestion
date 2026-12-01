@@ -205,25 +205,18 @@ export function BarraLateral({
               onClick={abrirPaleta}
               title="Buscar (Ctrl K)"
               aria-label="Búsqueda global (Ctrl K)"
-              className="presionable flex h-9 items-center gap-2 rounded-md border border-borde bg-superficie px-2.5 text-texto-3 shadow-tarjeta hover:border-borde-fuerte hover:text-texto-2 group-data-[compacta=si]/barra:size-9 group-data-[compacta=si]/barra:justify-center group-data-[compacta=si]/barra:px-0 flex-1"
+              className="presionable flex h-9 items-center gap-2 rounded-md border border-borde bg-superficie px-2.5 text-texto-3 shadow-tarjeta hover:border-borde-fuerte hover:text-texto-2 group-data-[compacta=si]/barra:size-9 group-data-[compacta=si]/barra:justify-center group-data-[compacta=si]/barra:px-0 min-w-0 flex-1"
             >
               <Search aria-hidden="true" className="size-4 shrink-0" />
               <span className="group-data-[compacta=si]/barra:sr-only">
                 Buscar…
               </span>
-              <kbd className="ml-auto rounded border border-borde bg-superficie-2 px-1.5 font-sans text-[11px] text-texto-3 group-data-[compacta=si]/barra:hidden">
+              <kbd className="ml-auto whitespace-nowrap rounded border border-borde bg-superficie-2 px-1.5 font-sans text-[11px] text-texto-3 group-data-[compacta=si]/barra:hidden">
                 Ctrl K
               </kbd>
             </button>
-            <button
-              type="button"
-              onClick={() => void reportarProblema()}
-              title="Reportar un problema o sugerencia"
-              aria-label="Reportar un problema o sugerencia"
-              className="presionable hidden size-9 shrink-0 items-center justify-center rounded-md border border-borde bg-superficie text-texto-3 shadow-tarjeta hover:border-borde-fuerte hover:text-texto-2 md:inline-flex"
-            >
-              <MessageCircleQuestion aria-hidden="true" className="size-4" />
-            </button>
+            {/* «Reportar un problema» no va en esta fila (no entraba con el
+                asistente y la campana): está en el menú de la persona y en Ctrl K. */}
             <BotonDelAsistente className="presionable hidden size-9 shrink-0 items-center justify-center rounded-md border border-borde bg-superficie text-texto-3 shadow-tarjeta hover:border-borde-fuerte hover:text-texto-2 md:inline-flex" />
             {avisos === null ? null : (
               <CampanaDeAvisos

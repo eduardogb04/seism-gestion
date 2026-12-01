@@ -87,6 +87,12 @@ export function FiltroDePeriodo({
       const ancho = Math.min(300, window.innerWidth - 16);
       hoja.style.width = `${ancho}px`;
       hoja.style.top = `${Math.round(caja.bottom + 6)}px`;
+      // Si no entra debajo, se sube lo justo para quedar a la vista.
+      const alto = hoja.getBoundingClientRect().height;
+      const maximo = window.innerHeight - alto - 8;
+      if (caja.bottom + 6 > maximo) {
+        hoja.style.top = `${Math.round(Math.max(8, maximo))}px`;
+      }
       hoja.style.left = `${Math.round(
         Math.max(8, Math.min(caja.left, window.innerWidth - ancho - 8)),
       )}px`;

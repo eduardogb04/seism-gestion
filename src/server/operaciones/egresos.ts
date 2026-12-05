@@ -1,0 +1,251 @@
+/**
+ * Operaciones de Egresos: los pagos de cada egreso, su detalle fiscal y las
+ * lecturas de sus pantallas (listado, por pagar, pagado). El alta, la edición
+ * y la baja del egreso salen del molde ABM (`egresos.crear`, ... en catalogo.ts).
+ * Las reglas las siguen decidiendo los casos de uso.
+ */
+
+import { z } from "zod";
+import { cabecerasDe } from "../../casos-uso/abm/definicion.ts";
+import { EGRESOS } from "../../casos-uso/abm/egresos.ts";
+import { armado } from "../../infraestructura/arranque/armado.ts";
+import { generarPendientes } from "../gastos-recurrentes.ts";
+import {
+  aceptado,
+  jsonPlano,
+  PARAMETROS_DE_PERIODO,
+  sinAusentes,
+} from "./ayudas.ts";
+import { definirOperacion, type Operacion } from "./operacion.ts";
+
+const ID = z.string().max(64);
+const NUMERO = z.union([z.number(), z.string().max(30)]);
+const LINEA = z
+  .object({
+    concepto: z.string().max(60).optional(),
+    jurisdiccion: z.string().max(60).optional(),
+    importe: NUMERO.optional(),
+  })
+  .strict();
+
+export const registrarPagoDeEgreso = definirOperacion({
+  nombre: "egresos.registrar_pago",
+  descripcion:
+    "Registra un pago de un egreso: fecha (aaaa-mm-dd), importe en la moneda del egreso, id de la cuenta desde la que se paga y observaciones opcionales. No puede superar el saldo. Devuelve ok.",
+  tipo: "escritura",
+  usaIa: false,
+  entrada: z
+    .object({
+      egresoId: ID,
+      fecha: z.string().max(10).optional(),
+      importe: NUMERO.optional(),
+      cuentaId: ID.optional(),
+      observaciones: z.string().max(5000).optional(),
+    })
+    .strict(),
+  async ejecutar({ actor }, { egresoId, ...campos }) {
+    aceptado(
+      await armado().pagos.registrarPago(
+        actor,
+        egresoId,
+        Object.fromEntries(
+          Object.entries(campos)
+            .filter(([, valor]) => valor !== undefined)
+            .map(([clave, valor]) => [clave, String(valor)]),
+        ),
+      ),
+    );
+    return { ok: true as const };
+  },
+});
+
+export const anularPagoDeEgreso = definirOperacion({
+  nombre: "egresos.anular_pago",
+  descripcion:
+    "Anula un pago de un egreso por el id del pago: el saldo del egreso vuelve a subir. Pedir confirmación antes.",
+  tipo: "destructiva",
+  usaIa: false,
+  entrada: z.object({ pagoId: ID }).strict(),
+  async ejecutar({ actor }, { pagoId }) {
+    await armado().pagos.marcarPagoAnulado(actor, pagoId);
+    return { ok: true as const };
+  },
+});
+
+export const guardarDetalleFiscal = definirOperacion({
+  nombre: "egresos.guardar_detalle_fiscal",
+  descripcion:
+    "Guarda el detalle fiscal de un egreso: tipo de comprobante, punto de venta, número, período fiscal (aaaa-mm) y el desglose en líneas (concepto, jurisdicción si corresponde e importe). Reemplaza el desglose anterior.",
+  tipo: "escritura",
+  usaIa: false,
+  entrada: z
+    .object({
+      egresoId: ID,
+      tipoComprobante: z.string().max(40).optional(),
+      puntoVenta: NUMERO.optional(),
+      numeroComprobanteFiscal: NUMERO.optional(),
+      periodoFiscal: z.string().max(7).optional(),
+      /** En el orden del formulario; una fila vacía conserva el lugar de las que siguen. */
+      lineas: z.array(LINEA).max(100).optional(),
+    })
+    .strict(),
+  async ejecutar({ actor }, { egresoId, lineas, ...campos }) {
+    const escrito: Record<string, string> = {};
+    for (const [clave, valor] of Object.entries(campos)) {
+      if (valor !== undefined) {
+        escrito[clave] = String(valor);
+      }
+    }
+    (lineas ?? []).forEach((linea, indice) => {
+      for (const [campo, valor] of Object.entries(linea)) {
+        if (valor !== undefined) {
+          escrito[`linea.${indice}.${campo}`] = String(valor);
+        }
+      }
+    });
+    aceptado(await armado().detalleFiscal.guardar(actor, egresoId, escrito));
+    return { ok: true as const };
+  },
+});
+
+export const aplicarAtajoFiscal = definirOperacion({
+  nombre: "egresos.aplicar_atajo_fiscal",
+  descripcion:
+    "Completa el desglose fiscal de un egreso desde su total con un atajo (factura A al 21 %, factura A al 10,5 % o sin crédito fiscal). Reemplaza el desglose que había.",
+  tipo: "escritura",
+  usaIa: false,
+  entrada: z
+    .object({
+      egresoId: ID,
+      atajo: z.enum(["factura_a_21", "factura_a_105", "sin_credito"]),
+    })
+    .strict(),
+  async ejecutar({ actor }, { egresoId, atajo }) {
+    await armado().detalleFiscal.aplicarAtajo(actor, egresoId, atajo);
+    return { ok: true as const };
+  },
+});
+
+export const listarEgresos = definirOperacion({
+  nombre: "egresos.listar",
+  descripcion:
+    "Lista los egresos del período con búsqueda, orden y página, como la pantalla de Egresos. Cada fila trae si tiene saldo por pagar, si le falta el detalle fiscal y el gasto recurrente que lo generó. Genera antes los egresos de los gastos recurrentes que ya tocan.",
+  tipo: "lectura",
+  usaIa: false,
+  entrada: z
+    .object({
+      buscar: z.string().max(100).optional(),
+      orden: z.string().max(40).optional(),
+      direccion: z.enum(["asc", "desc"]).optional(),
+      pagina: z.union([z.number().int().min(1), z.string().max(10)]).optional(),
+      ...PARAMETROS_DE_PERIODO,
+      proveedorId: ID.optional(),
+      centroCostoId: ID.optional(),
+    })
+    .strict(),
+  async ejecutar(_llamador, { proveedorId, centroCostoId, ...entrada }) {
+    await generarPendientes();
+    const listado = await armado().abm.listar(
+      EGRESOS,
+      sinAusentes({ ...entrada, proveedorId, centroCostoId }),
+    );
+    const ids = listado.registros.map(({ valor }) => String(valor.id));
+    const deGasto = new Map(
+      (
+        await armado().prisma.egreso.findMany({
+          where: { id: { in: ids }, gastoRecurrenteId: { not: null } },
+          select: { id: true, gastoRecurrenteId: true },
+        })
+      ).map(({ id, gastoRecurrenteId }) => [id, gastoRecurrenteId ?? null]),
+    );
+    const pendientes = new Set(await armado().pagos.pendientes());
+    const sinDetalle = await armado().detalleFiscal.sinDetalle(ids);
+    return {
+      cabeceras: cabecerasDe(EGRESOS),
+      total: listado.total,
+      pagina: listado.pagina,
+      paginas: listado.paginas,
+      periodo: jsonPlano(listado.periodo),
+      filas: ids.map((id) => ({
+        id,
+        celdas: listado.celdas[id] ?? [],
+        conSaldo: pendientes.has(id),
+        sinDetalleFiscal: sinDetalle.has(id),
+        gastoRecurrenteId: deGasto.get(id) ?? null,
+      })),
+    };
+  },
+});
+
+export const verPagosDeEgreso = definirOperacion({
+  nombre: "egresos.ver_pagos",
+  descripcion:
+    "Muestra un egreso con su saldo, sus pagos y las cuentas desde las que se puede pagar.",
+  tipo: "lectura",
+  usaIa: false,
+  entrada: z.object({ egresoId: ID }).strict(),
+  async ejecutar(_llamador, { egresoId }) {
+    return jsonPlano(await armado().pagos.detalle(egresoId));
+  },
+});
+
+export const verDetalleFiscal = definirOperacion({
+  nombre: "egresos.ver_detalle_fiscal",
+  descripcion:
+    "Muestra el detalle fiscal de un egreso: comprobante, período, líneas del desglose, crédito fiscal y avisos.",
+  tipo: "lectura",
+  usaIa: false,
+  entrada: z.object({ egresoId: ID }).strict(),
+  async ejecutar(_llamador, { egresoId }) {
+    return jsonPlano(await armado().detalleFiscal.ver(egresoId));
+  },
+});
+
+export const egresosPorPagar = definirOperacion({
+  nombre: "egresos.por_pagar",
+  descripcion:
+    "Lista los egresos con saldo por pagar, por vencimiento, con lo vencido arriba y los saldos por moneda. Admite incluir los ya pagados, filtrar por proveedor o solo vencidos.",
+  tipo: "lectura",
+  usaIa: false,
+  entrada: z
+    .object({
+      pagados: z.enum(["si", ""]).optional(),
+      vencidos: z.enum(["1", ""]).optional(),
+      proveedor: z.string().max(64).optional(),
+      orden: z.string().max(40).optional(),
+      direccion: z.enum(["asc", "desc"]).optional(),
+      pagina: z.union([z.number().int().min(1), z.string().max(10)]).optional(),
+    })
+    .strict(),
+  async ejecutar(_llamador, entrada) {
+    return jsonPlano(await armado().pagos.porPagar(sinAusentes(entrada)));
+  },
+});
+
+export const egresosPagados = definirOperacion({
+  nombre: "egresos.pagado",
+  descripcion:
+    "Lista los pagos hechos en el período (mes, o desde y hasta en aaaa-mm), en una moneda, con su total.",
+  tipo: "lectura",
+  usaIa: false,
+  entrada: z
+    .object({ ...PARAMETROS_DE_PERIODO, moneda: z.string().max(10).optional() })
+    .strict(),
+  async ejecutar(_llamador, entrada) {
+    return jsonPlano(
+      await armado().tablero.listados.pagos(sinAusentes(entrada)),
+    );
+  },
+});
+
+export const OPERACIONES_DE_EGRESOS: readonly Operacion[] = [
+  registrarPagoDeEgreso,
+  anularPagoDeEgreso,
+  guardarDetalleFiscal,
+  aplicarAtajoFiscal,
+  listarEgresos,
+  verPagosDeEgreso,
+  verDetalleFiscal,
+  egresosPorPagar,
+  egresosPagados,
+];

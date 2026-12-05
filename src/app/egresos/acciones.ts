@@ -10,25 +10,32 @@
 
 import { refresh } from "next/cache.js";
 import { redirect } from "next/navigation.js";
-import type { Escrito } from "../../casos-uso/abm/definicion.ts";
-import { PROVEEDORES } from "../../casos-uso/abm/proveedores.ts";
+import { filasEscritas } from "../../casos-uso/compartido/filas-escritas.ts";
 import { esAtajoFiscal } from "../../casos-uso/egresos/desglose-de-egreso.ts";
+import { PREFIJO_DE_LINEA } from "../../casos-uso/egresos/detalle-fiscal.ts";
 import { pantallaDeCodigo } from "../../casos-uso/sesion/errores.ts";
-import { armado } from "../../infraestructura/arranque/armado.ts";
+import { escriturasDe } from "../../server/operaciones/catalogo.ts";
+import * as operaciones from "../../server/operaciones/egresos.ts";
 import type { ResultadoEnLinea } from "../_ui/alta-en-linea.tsx";
 import type { EstadoFormulario } from "../_ui/formulario-abm.tsx";
+import {
+  ejecutarDesdePantalla,
+  soloCamposDe,
+} from "../_ui/operacion-desde-pantalla.ts";
 import { volverEnElLugar } from "../_ui/volver-en-el-lugar.ts";
-import { conActorDeSesion } from "../(auth)/sesion-actual.ts";
+import { escritoEn } from "../catalogo/_abm/escrito.ts";
 
-/** Los campos del formulario, tal cual se escribieron. Lo que agrega React (`$ACTION_...`) no es de la persona. */
-function escritoEn(formulario: FormData): Escrito {
-  const escrito: Record<string, string> = {};
-  for (const [nombre, valor] of formulario) {
-    if (typeof valor === "string" && !nombre.startsWith("$ACTION_")) {
-      escrito[nombre] = valor;
-    }
-  }
-  return escrito;
+/** Lo que dejó una operación con formulario: los campos a corregir o el error con su código. */
+function rechazo(
+  escrito: Record<string, string>,
+  resultado: {
+    readonly codigo: string;
+    readonly errores?: Readonly<Record<string, string>>;
+  },
+): EstadoFormulario {
+  return resultado.codigo === "ENTRADA"
+    ? { escrito, errores: resultado.errores ?? {} }
+    : { escrito, errores: {}, error: pantallaDeCodigo(resultado.codigo) };
 }
 
 /** Al guardar vuelve a `rutaAlVolver`: el detalle del egreso o el listado desde el que se abrió la ventana. */
@@ -39,14 +46,13 @@ export async function registrarPagoDeEgreso(
   formulario: FormData,
 ): Promise<EstadoFormulario> {
   const escrito = escritoEn(formulario);
-  const resultado = await conActorDeSesion((actor) =>
-    armado().pagos.registrarPago(actor, egresoId, escrito),
-  );
+  const op = operaciones.registrarPagoDeEgreso;
+  const resultado = await ejecutarDesdePantalla(op, {
+    ...soloCamposDe(op.entrada, escrito),
+    egresoId,
+  });
   if (!resultado.ok) {
-    return { escrito, errores: {}, error: pantallaDeCodigo(resultado.codigo) };
-  }
-  if (!resultado.valor.ok) {
-    return { escrito, errores: resultado.valor.errores };
+    return rechazo(escrito, resultado);
   }
   await volverEnElLugar(rutaAlVolver, { conParametros: true });
   return { escrito, errores: {}, hecho: true };
@@ -58,18 +64,34 @@ export async function anularPagoDeEgreso(
   pagoId: string,
   _previo: EstadoFormulario,
 ): Promise<EstadoFormulario> {
-  const resultado = await conActorDeSesion((actor) =>
-    armado().pagos.marcarPagoAnulado(actor, pagoId),
+  const resultado = await ejecutarDesdePantalla(
+    operaciones.anularPagoDeEgreso,
+    {
+      pagoId,
+    },
   );
   if (!resultado.ok) {
-    return {
-      escrito: {},
-      errores: {},
-      error: pantallaDeCodigo(resultado.codigo),
-    };
+    return rechazo({}, resultado);
   }
   // Vuelve navegando: la ventana `?anular=` es de un pago que ya no está vigente.
   redirect(`/egresos/${egresoId}`);
+}
+
+/** Las líneas del desglose del formulario, en su lugar: una fila vacía conserva el índice de las que siguen. */
+function lineasDe(escrito: Record<string, string>) {
+  const filas = filasEscritas(escrito, PREFIJO_DE_LINEA);
+  const lineas: Record<string, string>[] = [];
+  for (const { indice, campos } of filas) {
+    lineas[indice] = Object.fromEntries(
+      ["concepto", "jurisdiccion", "importe"].flatMap((campo) =>
+        campos[campo] === undefined ? [] : [[campo, campos[campo]]],
+      ),
+    );
+  }
+  return Array.from(
+    { length: lineas.length },
+    (_, indice) => lineas[indice] ?? {},
+  );
 }
 
 /** El detalle fiscal del egreso (B1): tipo de comprobante, número, período y desglose. Se queda en la pantalla del egreso. */
@@ -79,14 +101,14 @@ export async function guardarDetalleFiscal(
   formulario: FormData,
 ): Promise<EstadoFormulario> {
   const escrito = escritoEn(formulario);
-  const resultado = await conActorDeSesion((actor) =>
-    armado().detalleFiscal.guardar(actor, egresoId, escrito),
-  );
+  const op = operaciones.guardarDetalleFiscal;
+  const resultado = await ejecutarDesdePantalla(op, {
+    ...soloCamposDe(op.entrada, escrito),
+    egresoId,
+    lineas: lineasDe(escrito),
+  });
   if (!resultado.ok) {
-    return { escrito, errores: {}, error: pantallaDeCodigo(resultado.codigo) };
-  }
-  if (!resultado.valor.ok) {
-    return { escrito, errores: resultado.valor.errores };
+    return rechazo(escrito, resultado);
   }
   await volverEnElLugar(`/egresos/${egresoId}`, { conParametros: true });
   return { escrito, errores: {}, hecho: true };
@@ -98,9 +120,10 @@ export async function aplicarAtajoFiscal(
   atajo: string,
 ): Promise<void> {
   if (esAtajoFiscal(atajo)) {
-    await conActorDeSesion((actor) =>
-      armado().detalleFiscal.aplicarAtajo(actor, egresoId, atajo),
-    );
+    await ejecutarDesdePantalla(operaciones.aplicarAtajoFiscal, {
+      egresoId,
+      atajo,
+    });
   }
   refresh();
 }
@@ -111,20 +134,22 @@ export async function crearProveedorEnLinea(
   formulario: FormData,
 ): Promise<ResultadoEnLinea> {
   const escrito = escritoEn(formulario);
-  const resultado = await conActorDeSesion((actor) =>
-    armado().abm.crear(actor, PROVEEDORES, escrito),
+  const op = escriturasDe("Proveedor")?.crear;
+  if (op === undefined) {
+    return { escrito, errores: {}, error: pantallaDeCodigo("DOM-0009") };
+  }
+  const resultado = await ejecutarDesdePantalla(
+    op,
+    soloCamposDe(op.entrada, escrito),
   );
   if (!resultado.ok) {
-    return { escrito, errores: {}, error: pantallaDeCodigo(resultado.codigo) };
+    return rechazo(escrito, resultado);
   }
-  if (!resultado.valor.ok) {
-    return { escrito, errores: resultado.valor.errores };
-  }
-  const { id, razonSocial } = resultado.valor.registro.valor;
+  const { id } = resultado.valor as { readonly id: string };
   return {
     escrito,
     errores: {},
     hecho: true,
-    creado: { id, nombre: razonSocial },
+    creado: { id, nombre: (escrito.razonSocial ?? "").trim() },
   };
 }

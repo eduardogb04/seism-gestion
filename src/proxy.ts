@@ -12,7 +12,8 @@
  * prueba), `/salir`, `/api/salud` (el latido del deploy, sin datos), el
  * conector de IA (`/.well-known/*`, `/oauth/registro`, `/oauth/token`, `/api/mcp`:
  * se autentican solos con OAuth; `/oauth/autorizar` NO es pública),
- * `/api/subidas/<id>` (se autentica con el token del enlace, O4), los
+ * `/api/subidas/<id>` (se autentica con el token del enlace, O4),
+ * `/api/exportaciones/<id>` (ídem, un solo uso, O7), los
  * íconos y el logo de la pantalla de entrada. `_next/*` queda afuera del
  * `matcher`: son los archivos de la app, sin datos.
  */
@@ -40,6 +41,7 @@ function esPublica(ruta: string): boolean {
     ruta.startsWith("/ingresar/") ||
     ruta.startsWith("/.well-known/") ||
     ruta.startsWith("/api/subidas/") ||
+    ruta.startsWith("/api/exportaciones/") ||
     LOGO.test(ruta)
   );
 }

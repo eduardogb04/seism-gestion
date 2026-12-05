@@ -15,6 +15,9 @@ const EXCLUIDOS = [
   // IA del sistema: nunca se publica por MCP (DISENO_CONECTOR_MCP §5 bis).
   "src/app/asistente/acciones.ts",
   "src/app/ia/acciones.ts",
+  // Credenciales del conector de IA (O5): conectar y desconectar no son pasos del negocio ni se publican por MCP.
+  "src/app/oauth/autorizar/acciones.ts",
+  "src/app/configuracion/conexiones-ia/acciones.ts",
 ];
 
 /** Todavía sin migrar (próximas tandas). Un archivo nuevo tiene que entrar en una lista. */

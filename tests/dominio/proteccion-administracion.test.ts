@@ -27,7 +27,11 @@ function archivosBajo(carpeta: string): string[] {
   });
 }
 
-const DE_ADMINISTRACION = archivosBajo(path.join(RAIZ, "configuracion"));
+// Mis conexiones de IA (O5) es de cualquier usuario con sesión: va con las que piden `sesionExigida()`.
+const CONEXIONES_IA = path.join(RAIZ, "configuracion", "conexiones-ia");
+const DE_ADMINISTRACION = archivosBajo(path.join(RAIZ, "configuracion")).filter(
+  (ruta) => !ruta.startsWith(CONEXIONES_IA),
+);
 const DE_SALUD = archivosBajo(path.join(RAIZ, "salud"));
 const PROTEGIDOS = [...DE_ADMINISTRACION, ...DE_SALUD];
 const PAGINAS = PROTEGIDOS.filter((ruta) =>
@@ -73,6 +77,7 @@ describe("/catalogo/** y /egresos", () => {
     ...archivosBajo(path.join(RAIZ, "catalogo")),
     ...archivosBajo(path.join(RAIZ, "egresos")),
     ...archivosBajo(path.join(RAIZ, "servicios")),
+    ...archivosBajo(CONEXIONES_IA),
   ].filter((ruta) => ruta.endsWith(`${path.sep}page.tsx`));
 
   test("hay páginas que revisar, y los listados de Grupos y de Egresos son dos de ellas", () => {

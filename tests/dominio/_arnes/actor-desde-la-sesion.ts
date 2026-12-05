@@ -28,6 +28,8 @@ export const FUENTES_DE_ACTOR: readonly string[] = [
   "conActorDeSesion",
   // De `_ui/operacion-desde-pantalla.ts` (O1): arma el llamador con la sesión validada y corre la operación.
   "ejecutarDesdePantalla",
+  // De `sesion-actual.ts` (O5): la sesión validada contra la base (o `AUT-0002`); las conexiones de IA y el consentimiento OAuth leen de ahí quién es.
+  "sesionExigida",
 ];
 
 const ACTOR_DE_PERSONA_A_MANO = /tipo\s*:\s*["'`]persona["'`]/;

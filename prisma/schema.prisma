@@ -1378,3 +1378,63 @@ model AsistenteAdjunto {
   @@index([usuarioId, creadoEn])
   @@map("asistente_adjuntos")
 }
+
+// Conector MCP (O5): clientes de IA registrados por OAuth (RFC 7591). `nombre` es solo para mostrar.
+model McpCliente {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  nombre       String
+  redirectUris Json     @map("redirect_uris") @db.JsonB
+  creadoEn     DateTime @map("creado_en") @db.Timestamptz(3)
+
+  codigos McpCodigo[]
+  tokens  McpToken[]
+
+  @@map("mcp_clientes")
+}
+
+// Código de autorización de un solo uso (10 min). La clave es el hash; el código nunca se guarda.
+model McpCodigo {
+  hash          String     @id
+  clienteId     String     @map("cliente_id") @db.Uuid
+  cliente       McpCliente @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+  usuarioId     String     @map("usuario_id") @db.Uuid
+  redirectUri   String     @map("redirect_uri")
+  codeChallenge String     @map("code_challenge")
+  resource      String
+  expiraEn      DateTime   @map("expira_en") @db.Timestamptz(3)
+  usadoEn       DateTime?  @map("usado_en") @db.Timestamptz(3)
+
+  @@map("mcp_codigos")
+}
+
+// Token de acceso (1 h) o de renovación (30 días) de un cliente de IA. Solo el hash.
+model McpToken {
+  hash       String     @id
+  tipo       String
+  clienteId  String     @map("cliente_id") @db.Uuid
+  cliente    McpCliente @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+  usuarioId  String     @map("usuario_id") @db.Uuid
+  resource   String
+  creadoEn   DateTime   @map("creado_en") @db.Timestamptz(3)
+  expiraEn   DateTime   @map("expira_en") @db.Timestamptz(3)
+  revocadoEn DateTime?  @map("revocado_en") @db.Timestamptz(3)
+  ultimoUso  DateTime?  @map("ultimo_uso") @db.Timestamptz(3)
+
+  @@index([usuarioId, clienteId])
+  @@map("mcp_tokens")
+}
+
+// Una llamada al conector: quién, qué operación y cómo salió. Sin el contenido de la entrada ni de la salida.
+model McpLlamada {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  usuarioId  String   @map("usuario_id") @db.Uuid
+  clienteId  String?  @map("cliente_id") @db.Uuid
+  operacion  String
+  ok         Boolean
+  codigo     String?
+  duracionMs Int      @map("duracion_ms")
+  creadoEn   DateTime @map("creado_en") @db.Timestamptz(3)
+
+  @@index([creadoEn])
+  @@map("mcp_llamadas")
+}

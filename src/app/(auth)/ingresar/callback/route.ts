@@ -24,6 +24,7 @@ import {
   opcionesCookieLogin,
   opcionesCookieSesion,
 } from "../../cookies.ts";
+import { COOKIE_VOLVER, volverValido } from "../../volver.ts";
 
 function irA(destino: string): NextResponse {
   return new NextResponse(null, {
@@ -52,7 +53,9 @@ async function completar(request: NextRequest): Promise<NextResponse> {
       verificada,
       request.headers.get("user-agent"),
     );
-    const respuesta = irA("/sesion");
+    const respuesta = irA(
+      volverValido(request.cookies.get(COOKIE_VOLVER)?.value) ?? "/sesion",
+    );
     respuesta.cookies.set(
       nombreCookieSesion(appEntorno),
       abierta.id,
@@ -70,9 +73,11 @@ async function completar(request: NextRequest): Promise<NextResponse> {
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
   const respuesta = await completar(request);
-  respuesta.cookies.set(COOKIE_LOGIN, "", {
-    ...opcionesCookieLogin(armado().appEntorno),
-    maxAge: 0,
-  });
+  for (const cookie of [COOKIE_LOGIN, COOKIE_VOLVER]) {
+    respuesta.cookies.set(cookie, "", {
+      ...opcionesCookieLogin(armado().appEntorno),
+      maxAge: 0,
+    });
+  }
   return respuesta;
 }

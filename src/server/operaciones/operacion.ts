@@ -1,0 +1,49 @@
+/**
+ * El registro de operaciones (O1, DISENO_CONECTOR_MCP §2): cada paso del
+ * negocio se declara una vez —nombre, descripción, tipo, esquema de entrada y
+ * `ejecutar`— y lo usan las pantallas, el asistente y, más adelante, el MCP.
+ */
+
+import type { z } from "zod";
+import type { ErroresPorCampo } from "../../casos-uso/abm/abm.ts";
+import type { Actor } from "../../dominio/compartido/actor.ts";
+import type { Rol } from "../../puertos/repositorios/usuarios.ts";
+
+export type TipoDeOperacion = "lectura" | "escritura" | "destructiva";
+
+/** Quién llama: siempre una persona, con su rol leído del servidor (sesión o token), nunca de la entrada. */
+export type Llamador = {
+  readonly actor: Extract<Actor, { tipo: "persona" }>;
+  readonly rol: Rol;
+};
+
+export type Operacion<E extends z.ZodObject = z.ZodObject, S = unknown> = {
+  /** `modulo.verbo_objeto`, minúsculas y guion bajo. */
+  readonly nombre: string;
+  /** Texto FIJO en castellano para personas e IAs: qué hace, cuándo usarla, qué pide antes. Nunca armado con datos. */
+  readonly descripcion: string;
+  readonly tipo: TipoDeOperacion;
+  /** `true` si llama a la IA del sistema. Esas nunca se publican por MCP (§5 bis). */
+  readonly usaIa: boolean;
+  /** Siempre `z.object({...}).strict()`. */
+  readonly entrada: E;
+  ejecutar(llamador: Llamador, entrada: z.output<E>): Promise<S>;
+};
+
+export const FORMATO_DE_NOMBRE = /^[a-z]+(_[a-z]+)*\.[a-z]+(_[a-z]+)*$/;
+
+export function definirOperacion<E extends z.ZodObject, S>(
+  op: Operacion<E, S>,
+): Operacion<E, S> {
+  return op;
+}
+
+/** Lo que tira `ejecutar` cuando el caso de uso rechazó campos (`{ ok: false, errores }`). */
+export class RechazoPorCampos extends Error {
+  readonly errores: ErroresPorCampo;
+  constructor(errores: ErroresPorCampo) {
+    super("campos");
+    this.name = "RechazoPorCampos";
+    this.errores = errores;
+  }
+}

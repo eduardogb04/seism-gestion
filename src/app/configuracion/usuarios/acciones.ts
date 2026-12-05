@@ -2,13 +2,14 @@
 
 /**
  * Las acciones de escritura de `/configuracion/usuarios` (F0-32, ADR 0028, R14).
- * Cualquiera puede armar el POST a mano, así que cada una:
+ * Cualquiera puede armar el POST a mano, así que cada una pasa por el registro
+ * de operaciones (`ejecutarDesdePantalla`):
  *
- * 1. toma el `Actor` **solo** de la sesión validada (`conActorDeSesion`): un
- *    campo del formulario nunca dice quién actúa;
- * 2. valida con Zod lo que llega (`formularios.ts`, `AUT-0008`);
- * 3. deja que el caso de uso decida si esa persona puede (`AUT-0003`): ocultar
- *    un botón no protege nada.
+ * 1. el `Actor` y el rol salen **solo** de la sesión validada: un campo del
+ *    formulario nunca dice quién actúa;
+ * 2. lo que llega lo valida el esquema de la operación (`AUT-0008`);
+ * 3. el caso de uso decide si esa persona puede (`AUT-0003`): ocultar un
+ *    botón no protege nada.
  *
  * El alta y la edición vuelven con su estado (lo escrito y el error de cada
  * campo) y la pantalla se refresca en el lugar; revocar y reactivar vuelven
@@ -16,20 +17,14 @@
  */
 
 import { redirect } from "next/navigation.js";
-import {
-  codigoDeError,
-  pantallaDeCodigo,
-} from "../../../casos-uso/sesion/errores.ts";
-import {
-  datosDeAlta,
-  datosDeEdicion,
-  datosDeUsuario,
-} from "../../../casos-uso/usuarios/formularios.ts";
-import type { Actor } from "../../../dominio/compartido/actor.ts";
-import { armado } from "../../../infraestructura/arranque/armado.ts";
+import { pantallaDeCodigo } from "../../../casos-uso/sesion/errores.ts";
+import * as operaciones from "../../../server/operaciones/usuarios.ts";
 import type { EstadoFormulario } from "../../_ui/formulario-abm.tsx";
+import {
+  ejecutarDesdePantalla,
+  soloCamposDe,
+} from "../../_ui/operacion-desde-pantalla.ts";
 import { volverEnElLugar } from "../../_ui/volver-en-el-lugar.ts";
-import { conActorDeSesion } from "../../(auth)/sesion-actual.ts";
 
 const LISTA = "/configuracion/usuarios";
 
@@ -47,36 +42,34 @@ function escritoDe(formulario: FormData): Record<string, string> {
   );
 }
 
-/** El campo que la validación rechazó, para mostrar el mensaje a su lado. */
-function campoRechazado(error: unknown): string | null {
-  if (codigoDeError(error) !== "AUT-0008") {
-    return null;
-  }
-  const campo = (error as { detalles?: { campo?: unknown } }).detalles?.campo;
-  return typeof campo === "string" ? campo : null;
+type Salida =
+  | { readonly ok: true }
+  | {
+      readonly ok: false;
+      readonly codigo: string;
+      readonly errores?: Readonly<Record<string, string>>;
+    };
+
+/** Los mensajes por campo de siempre: el texto de la pantalla manda sobre el genérico. */
+function mensajesDeCampo(
+  errores: Readonly<Record<string, string>> | undefined,
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.keys(errores ?? {}).map((campo) => [
+      campo,
+      MENSAJE_DE_CAMPO[campo] ?? "Revisá este dato.",
+    ]),
+  );
 }
 
-async function escribir(
-  formulario: FormData,
-  validar: () => (actor: Actor) => Promise<unknown>,
+async function terminar(
+  escrito: Record<string, string>,
+  resultado: Salida,
 ): Promise<EstadoFormulario> {
-  const escrito = escritoDe(formulario);
-  let trabajo: (actor: Actor) => Promise<unknown>;
-  try {
-    trabajo = validar();
-  } catch (error) {
-    const campo = campoRechazado(error);
-    if (campo === null) {
-      throw error;
-    }
-    return {
-      escrito,
-      errores: { [campo]: MENSAJE_DE_CAMPO[campo] ?? "Revisá este dato." },
-    };
-  }
-  const resultado = await conActorDeSesion(trabajo);
   if (!resultado.ok) {
-    return { escrito, errores: {}, error: pantallaDeCodigo(resultado.codigo) };
+    return resultado.codigo === "ENTRADA"
+      ? { escrito, errores: mensajesDeCampo(resultado.errores) }
+      : { escrito, errores: {}, error: pantallaDeCodigo(resultado.codigo) };
   }
   await volverEnElLugar(LISTA);
   return { escrito, errores: {}, hecho: true };
@@ -86,14 +79,12 @@ export async function altaDeUsuario(
   _previo: EstadoFormulario,
   formulario: FormData,
 ): Promise<EstadoFormulario> {
-  return escribir(formulario, () => {
-    const datos = datosDeAlta({
-      nombre: formulario.get("nombre"),
-      email: formulario.get("email"),
-      rol: formulario.get("rol"),
-    });
-    return (actor) => armado().usuarios.darDeAlta(actor, datos);
-  });
+  const escrito = escritoDe(formulario);
+  const op = operaciones.darDeAltaUsuario;
+  return terminar(
+    escrito,
+    await ejecutarDesdePantalla(op, soloCamposDe(op.entrada, escrito)),
+  );
 }
 
 export async function edicionDeUsuario(
@@ -101,32 +92,24 @@ export async function edicionDeUsuario(
   _previo: EstadoFormulario,
   formulario: FormData,
 ): Promise<EstadoFormulario> {
-  return escribir(formulario, () => {
-    const {
-      usuarioId: id,
-      nombre,
-      rol,
-    } = datosDeEdicion({
+  const escrito = escritoDe(formulario);
+  const op = operaciones.editarUsuario;
+  return terminar(
+    escrito,
+    await ejecutarDesdePantalla(op, {
+      ...soloCamposDe(op.entrada, escrito),
       usuarioId,
-      nombre: formulario.get("nombre"),
-      rol: formulario.get("rol"),
-    });
-    return (actor) => armado().usuarios.editar(actor, id, { nombre, rol });
-  });
+    }),
+  );
 }
 
-/** Revocar o reactivar: confirmadas en el lugar; el rechazo vuelve a la lista con su código. */
-async function cambiarEstado(
-  usuarioId: string,
-  trabajo: (
-    actor: Actor,
-    id: ReturnType<typeof datosDeUsuario>,
-  ) => Promise<unknown>,
-): Promise<void> {
-  const id = datosDeUsuario({ usuarioId });
-  const resultado = await conActorDeSesion((actor) => trabajo(actor, id));
+/** Revocar, reactivar o cerrar sesiones: el rechazo vuelve a la lista con su código. */
+function volverALaLista(resultado: Salida): never {
   if (!resultado.ok) {
-    redirect(`${LISTA}?${new URLSearchParams({ error: resultado.codigo })}`);
+    // Un id que no es un id: lo mismo que antes, un dato inválido (AUT-0008).
+    const codigo =
+      resultado.codigo === "ENTRADA" ? "AUT-0008" : resultado.codigo;
+    redirect(`${LISTA}?${new URLSearchParams({ error: codigo })}`);
   }
   redirect(LISTA);
 }
@@ -135,8 +118,8 @@ export async function revocarUsuario(
   usuarioId: string,
   _formulario: FormData,
 ): Promise<void> {
-  return cambiarEstado(usuarioId, (actor, id) =>
-    armado().usuarios.revocar(actor, id),
+  volverALaLista(
+    await ejecutarDesdePantalla(operaciones.revocarUsuario, { usuarioId }),
   );
 }
 
@@ -145,8 +128,10 @@ export async function cerrarSesionesDeUsuario(
   usuarioId: string,
   _formulario: FormData,
 ): Promise<void> {
-  return cambiarEstado(usuarioId, (actor, id) =>
-    armado().usuarios.cerrarSesiones(actor, id),
+  volverALaLista(
+    await ejecutarDesdePantalla(operaciones.cerrarSesionesDeUsuario, {
+      usuarioId,
+    }),
   );
 }
 
@@ -154,7 +139,7 @@ export async function reactivarUsuario(
   usuarioId: string,
   _formulario: FormData,
 ): Promise<void> {
-  return cambiarEstado(usuarioId, (actor, id) =>
-    armado().usuarios.reactivar(actor, id),
+  volverALaLista(
+    await ejecutarDesdePantalla(operaciones.reactivarUsuario, { usuarioId }),
   );
 }

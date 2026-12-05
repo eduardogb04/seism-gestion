@@ -8,6 +8,7 @@
  * |--------------|----------------------------------|---------------------|
  * | `dominio`    | `tests/dominio/**`               | nada: sin red ni base |
  * | `casos-uso`  | `tests/casos-uso/**`             | Docker (un Postgres para toda la tanda) |
+ * | `operaciones`| `tests/operaciones/**`           | nada: sin base (registro de operaciones, O1) |
  * | `extraccion` | `tests/extraccion/**`            | nada (golden files, F0-16) |
  *
  *   npm test                → `dominio` y `casos-uso` (el ciclo de siempre)
@@ -52,6 +53,12 @@ export default defineConfig({
           // test de dominio.
           testTimeout: 120_000,
           hookTimeout: 180_000,
+        },
+      },
+      {
+        test: {
+          name: "operaciones",
+          include: ["tests/operaciones/**/*.test.ts"],
         },
       },
       {

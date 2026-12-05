@@ -1,0 +1,72 @@
+/** Corre una operación: valida la entrada, ejecuta y traduce los rechazos conocidos. */
+
+import type { z } from "zod";
+import type { ErroresPorCampo } from "../../casos-uso/abm/abm.ts";
+import {
+  codigoDeError,
+  pantallaDeCodigo,
+} from "../../casos-uso/sesion/errores.ts";
+import type { Codigo } from "../../dominio/compartido/errores/catalogo.ts";
+import {
+  type Llamador,
+  type Operacion,
+  RechazoPorCampos,
+} from "./operacion.ts";
+
+export type ResultadoDeOperacion<S> =
+  | { readonly ok: true; readonly valor: S }
+  | {
+      readonly ok: false;
+      readonly codigo: Codigo | "ENTRADA";
+      readonly mensaje: string;
+      readonly errores?: ErroresPorCampo;
+    };
+
+/** Un mensaje por campo: el primer problema de cada uno; los campos de más van en `_`. */
+function erroresDe(error: z.ZodError): ErroresPorCampo {
+  const errores: Record<string, string> = {};
+  for (const problema of error.issues) {
+    if (problema.code === "unrecognized_keys") {
+      errores._ ??= `Campo no permitido: ${problema.keys.join(", ")}`;
+      continue;
+    }
+    const campo = String(problema.path[0] ?? "_");
+    errores[campo] ??= problema.message;
+  }
+  return errores;
+}
+
+const ENTRADA_INVALIDA = "Revisá los datos.";
+
+export async function ejecutarOperacion<E extends z.ZodObject, S>(
+  op: Operacion<E, S>,
+  llamador: Llamador,
+  entradaCruda: unknown,
+): Promise<ResultadoDeOperacion<S>> {
+  const leida = op.entrada.safeParse(entradaCruda);
+  if (!leida.success) {
+    return {
+      ok: false,
+      codigo: "ENTRADA",
+      mensaje: ENTRADA_INVALIDA,
+      errores: erroresDe(leida.error),
+    };
+  }
+  try {
+    return { ok: true, valor: await op.ejecutar(llamador, leida.data) };
+  } catch (error) {
+    if (error instanceof RechazoPorCampos) {
+      return {
+        ok: false,
+        codigo: "ENTRADA",
+        mensaje: ENTRADA_INVALIDA,
+        errores: error.errores,
+      };
+    }
+    const codigo = codigoDeError(error);
+    if (codigo === null) {
+      throw error;
+    }
+    return { ok: false, codigo, mensaje: pantallaDeCodigo(codigo).mensaje };
+  }
+}

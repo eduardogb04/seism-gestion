@@ -22,11 +22,11 @@ import { ROLES } from "./roles.ts";
 /** El largo máximo de un email (RFC 5321): más que eso no es un email. */
 const LARGO_MAXIMO_EMAIL = 254;
 
-const esquemaRol = z.enum(ROLES);
-const esquemaEmail = z.string().max(LARGO_MAXIMO_EMAIL);
+export const esquemaRol = z.enum(ROLES);
+export const esquemaEmail = z.string().max(LARGO_MAXIMO_EMAIL);
 /** El nombre que carga el administrador: entre 2 y 80 caracteres, sin espacios de más. */
-const esquemaNombre = z.string().trim().min(2).max(80);
-const esquemaUsuarioId = z.uuid();
+export const esquemaNombre = z.string().trim().min(2).max(80);
+export const esquemaUsuarioId = z.uuid();
 
 function leer<T>(esquema: z.ZodType<T>, valor: unknown, campo: string): T {
   const leido = esquema.safeParse(valor);

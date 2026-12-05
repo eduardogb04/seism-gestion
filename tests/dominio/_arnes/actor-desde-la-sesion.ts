@@ -26,6 +26,8 @@ export const FUENTES_DE_ACTOR: readonly string[] = [
   "accesoDeAdministrador",
   // De `sesion-actual.ts` (F1-03): corre el trabajo con `actorDesdeSesion()`.
   "conActorDeSesion",
+  // De `_ui/operacion-desde-pantalla.ts` (O1): arma el llamador con la sesión validada y corre la operación.
+  "ejecutarDesdePantalla",
 ];
 
 const ACTOR_DE_PERSONA_A_MANO = /tipo\s*:\s*["'`]persona["'`]/;

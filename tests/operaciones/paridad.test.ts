@@ -1,0 +1,69 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { expect, it } from "vitest";
+
+/** Migrados al registro: cada acción exportada llama a `ejecutarDesdePantalla(`. */
+const MIGRADOS = [
+  "src/app/configuracion/usuarios/acciones.ts",
+  "src/app/calendario/acciones.ts",
+];
+
+/** Fuera del registro a propósito. */
+const EXCLUIDOS = [
+  // Preferencias de la pantalla de quien mira (tema, vista): no es una operación del negocio.
+  "src/app/_ui/acciones-de-preferencias.ts",
+  // IA del sistema: nunca se publica por MCP (DISENO_CONECTOR_MCP §5 bis).
+  "src/app/asistente/acciones.ts",
+  "src/app/ia/acciones.ts",
+];
+
+/** Todavía sin migrar (próximas tandas). Un archivo nuevo tiene que entrar en una lista. */
+const PENDIENTES = [
+  "src/app/catalogo/_abm/acciones.ts",
+  "src/app/catalogo/camiones/[id]/acciones.ts",
+  "src/app/catalogo/grupos/acciones.ts",
+  "src/app/configuracion/ia/acciones.ts",
+  "src/app/configuracion/impuestos/acciones.ts",
+  "src/app/egresos/acciones.ts",
+  "src/app/reportes/acciones.ts",
+  "src/app/servicios/[id]/acciones-de-camiones.ts",
+  "src/app/servicios/acciones.ts",
+  "src/app/sueldos/acciones.ts",
+];
+
+function recorrer(carpeta: string): string[] {
+  return readdirSync(carpeta, { withFileTypes: true }).flatMap((entrada) => {
+    const ruta = join(carpeta, entrada.name).replaceAll("\\", "/");
+    return entrada.isDirectory() ? recorrer(ruta) : [ruta];
+  });
+}
+
+const DE_SERVIDOR = recorrer("src/app")
+  .filter((ruta) => /\/acciones[^/]*\.tsx?$/.test(ruta))
+  .filter((ruta) =>
+    /^\s*(\/\*[\s\S]*?\*\/|\/\/.*|\s)*["']use server["']/.test(
+      readFileSync(ruta, "utf8"),
+    ),
+  );
+
+it("todo archivo de acciones de servidor está en alguna lista", () => {
+  const conocidos = new Set([...MIGRADOS, ...EXCLUIDOS, ...PENDIENTES]);
+  expect(DE_SERVIDOR.filter((ruta) => !conocidos.has(ruta))).toEqual([]);
+  expect([...conocidos].filter((ruta) => !DE_SERVIDOR.includes(ruta))).toEqual(
+    [],
+  );
+});
+
+for (const archivo of MIGRADOS) {
+  it(`${archivo}: cada acción pasa por el registro`, () => {
+    const acciones = [
+      ...readFileSync(archivo, "utf8").matchAll(
+        /^export async function (\w+)[\s\S]*?^\}/gm,
+      ),
+    ];
+    expect(acciones.length).toBeGreaterThan(0);
+    for (const [cuerpo, nombre] of acciones) {
+      expect(cuerpo, nombre).toContain("ejecutarDesdePantalla(");
+    }
+  });
+}

@@ -2,6 +2,7 @@
 
 import type { z } from "zod";
 import type { ErroresPorCampo } from "../../casos-uso/abm/abm.ts";
+import type { ArchivoSubido } from "../../casos-uso/documentos/documentos.ts";
 import {
   codigoDeError,
   pantallaDeCodigo,
@@ -42,7 +43,25 @@ export async function ejecutarOperacion<E extends z.ZodObject, S>(
   op: Operacion<E, S>,
   llamador: Llamador,
   entradaCruda: unknown,
+  adjunto: ArchivoSubido | null = null,
 ): Promise<ResultadoDeOperacion<S>> {
+  const uso = op.adjunto ?? "no";
+  if (uso === "no" && adjunto !== null) {
+    return {
+      ok: false,
+      codigo: "ENTRADA",
+      mensaje: ENTRADA_INVALIDA,
+      errores: { archivo: "Esta operación no recibe archivos." },
+    };
+  }
+  if (uso === "obligatorio" && adjunto === null) {
+    return {
+      ok: false,
+      codigo: "ENTRADA",
+      mensaje: ENTRADA_INVALIDA,
+      errores: { archivo: "Falta el archivo." },
+    };
+  }
   const leida = op.entrada.safeParse(entradaCruda);
   if (!leida.success) {
     return {
@@ -53,7 +72,10 @@ export async function ejecutarOperacion<E extends z.ZodObject, S>(
     };
   }
   try {
-    return { ok: true, valor: await op.ejecutar(llamador, leida.data) };
+    return {
+      ok: true,
+      valor: await op.ejecutar(llamador, leida.data, adjunto),
+    };
   } catch (error) {
     if (error instanceof RechazoPorCampos) {
       return {

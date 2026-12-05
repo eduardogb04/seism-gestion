@@ -14,6 +14,7 @@ import { armado } from "../../infraestructura/arranque/armado.ts";
 import {
   definirOperacion,
   type Llamador,
+  type Operacion,
   RechazoPorCampos,
 } from "./operacion.ts";
 
@@ -179,3 +180,13 @@ export const borrarRecordatorio = definirOperacion({
     return { ok: true as const };
   },
 });
+
+export const OPERACIONES_DE_CALENDARIO: readonly Operacion[] = [
+  verCalendario,
+  verRecordatorio,
+  crearRecordatorio,
+  editarRecordatorio,
+  marcarRecordatorioHecho,
+  terminarRepeticion,
+  borrarRecordatorio,
+];

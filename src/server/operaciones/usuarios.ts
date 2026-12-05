@@ -10,7 +10,7 @@ import {
 import { identificadorDesde } from "../../dominio/compartido/identificador.ts";
 import { formatearISO } from "../../dominio/compartido/reloj.ts";
 import { armado } from "../../infraestructura/arranque/armado.ts";
-import { definirOperacion } from "./operacion.ts";
+import { definirOperacion, type Operacion } from "./operacion.ts";
 
 const idDe = (usuarioId: string) => identificadorDesde<"Usuario">(usuarioId);
 
@@ -113,3 +113,12 @@ export const cerrarSesionesDeUsuario = definirOperacion({
     return { ok: true as const };
   },
 });
+
+export const OPERACIONES_DE_USUARIOS: readonly Operacion[] = [
+  listarUsuarios,
+  darDeAltaUsuario,
+  editarUsuario,
+  revocarUsuario,
+  reactivarUsuario,
+  cerrarSesionesDeUsuario,
+];

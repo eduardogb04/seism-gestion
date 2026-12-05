@@ -1,38 +1,15 @@
-/** Todas las operaciones publicadas, en un solo lugar. */
+/**
+ * Todas las operaciones publicadas, en un solo lugar. Cada módulo exporta su
+ * lista (`OPERACIONES_DE_<MODULO>`) y acá se suma con una línea.
+ */
 
-import {
-  borrarRecordatorio,
-  crearRecordatorio,
-  editarRecordatorio,
-  marcarRecordatorioHecho,
-  terminarRepeticion,
-  verCalendario,
-  verRecordatorio,
-} from "./calendario.ts";
+import { OPERACIONES_DE_CALENDARIO } from "./calendario.ts";
 import type { Operacion } from "./operacion.ts";
-import {
-  cerrarSesionesDeUsuario,
-  darDeAltaUsuario,
-  editarUsuario,
-  listarUsuarios,
-  reactivarUsuario,
-  revocarUsuario,
-} from "./usuarios.ts";
+import { OPERACIONES_DE_USUARIOS } from "./usuarios.ts";
 
 export const OPERACIONES: readonly Operacion[] = [
-  listarUsuarios,
-  darDeAltaUsuario,
-  editarUsuario,
-  revocarUsuario,
-  reactivarUsuario,
-  cerrarSesionesDeUsuario,
-  verCalendario,
-  verRecordatorio,
-  crearRecordatorio,
-  editarRecordatorio,
-  marcarRecordatorioHecho,
-  terminarRepeticion,
-  borrarRecordatorio,
+  ...OPERACIONES_DE_USUARIOS,
+  ...OPERACIONES_DE_CALENDARIO,
 ];
 
 export function operacionPorNombre(nombre: string): Operacion | undefined {

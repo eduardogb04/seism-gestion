@@ -6,6 +6,7 @@
 import { redirect } from "next/navigation.js";
 import type { z } from "zod";
 import type { Escrito } from "../../casos-uso/abm/definicion.ts";
+import type { ArchivoSubido } from "../../casos-uso/documentos/documentos.ts";
 import { actorDeSesion } from "../../casos-uso/sesion/acceso.ts";
 import {
   ejecutarOperacion,
@@ -18,6 +19,7 @@ import { DESTINO_SIN_SESION, sesionExigida } from "../(auth)/sesion-actual.ts";
 export async function ejecutarDesdePantalla<E extends z.ZodObject, S>(
   op: Operacion<E, S>,
   entradaCruda: unknown,
+  adjunto: ArchivoSubido | null = null,
 ): Promise<ResultadoDeOperacion<S>> {
   const sesion = await sesionExigida();
   const actor = actorDeSesion(sesion);
@@ -28,6 +30,7 @@ export async function ejecutarDesdePantalla<E extends z.ZodObject, S>(
     op,
     { actor, rol: sesion.usuario.rol },
     entradaCruda,
+    adjunto,
   );
   if (!resultado.ok && resultado.codigo === "AUT-0002") {
     redirect(DESTINO_SIN_SESION);

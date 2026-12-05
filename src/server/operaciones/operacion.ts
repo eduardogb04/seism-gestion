@@ -6,10 +6,17 @@
 
 import type { z } from "zod";
 import type { ErroresPorCampo } from "../../casos-uso/abm/abm.ts";
+import type { ArchivoSubido } from "../../casos-uso/documentos/documentos.ts";
 import type { Actor } from "../../dominio/compartido/actor.ts";
 import type { Rol } from "../../puertos/repositorios/usuarios.ts";
 
 export type TipoDeOperacion = "lectura" | "escritura" | "destructiva";
+
+/**
+ * Si la operación recibe un archivo. Nunca viaja dentro de la entrada JSON:
+ * la pantalla lo saca del formulario y el MCP, de una subida confirmada (O4).
+ */
+export type UsoDeAdjunto = "no" | "opcional" | "obligatorio";
 
 /** Quién llama: siempre una persona, con su rol leído del servidor (sesión o token), nunca de la entrada. */
 export type Llamador = {
@@ -27,7 +34,13 @@ export type Operacion<E extends z.ZodObject = z.ZodObject, S = unknown> = {
   readonly usaIa: boolean;
   /** Siempre `z.object({...}).strict()`. */
   readonly entrada: E;
-  ejecutar(llamador: Llamador, entrada: z.output<E>): Promise<S>;
+  /** Por omisión, `"no"`. */
+  readonly adjunto?: UsoDeAdjunto;
+  ejecutar(
+    llamador: Llamador,
+    entrada: z.output<E>,
+    adjunto: ArchivoSubido | null,
+  ): Promise<S>;
 };
 
 export const FORMATO_DE_NOMBRE = /^[a-z]+(_[a-z]+)*\.[a-z]+(_[a-z]+)*$/;

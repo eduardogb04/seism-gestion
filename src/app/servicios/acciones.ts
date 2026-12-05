@@ -10,13 +10,12 @@
  * con el código del error en la URL.
  */
 
-import type { ErroresPorCampo } from "../../casos-uso/abm/abm.ts";
 import { CLIENTES } from "../../casos-uso/abm/clientes.ts";
+import { filasEscritas } from "../../casos-uso/compartido/filas-escritas.ts";
 import type { Ajuste } from "../../casos-uso/servicios/ajustes.ts";
+import { PREFIJO_DE_RETENCION } from "../../casos-uso/servicios/cobros.ts";
 import type { OrigenDeAnulacion } from "../../casos-uso/servicios/sucesos.ts";
 import { pantallaDeCodigo } from "../../casos-uso/sesion/errores.ts";
-import type { Actor } from "../../dominio/compartido/actor.ts";
-import { armado } from "../../infraestructura/arranque/armado.ts";
 import type { ResultadoDeOperacion } from "../../server/operaciones/ejecutar.ts";
 import * as operaciones from "../../server/operaciones/servicios.ts";
 import type { EstadoFormulario } from "../_ui/formulario-abm.tsx";
@@ -25,7 +24,6 @@ import {
   soloCamposDe,
 } from "../_ui/operacion-desde-pantalla.ts";
 import { volverEnElLugar } from "../_ui/volver-en-el-lugar.ts";
-import { conActorDeSesion } from "../(auth)/sesion-actual.ts";
 import {
   archivoSubidoEn,
   archivosPorFila,
@@ -44,26 +42,6 @@ const RUTA = "/servicios";
  */
 async function volverA(ruta: string): Promise<void> {
   await volverEnElLugar(await panelDeLaEtapaActual(ruta));
-}
-
-type Escritura =
-  | { readonly ok: true; readonly ruta: string }
-  | { readonly ok: false; readonly errores: ErroresPorCampo };
-
-async function escribir(
-  formulario: FormData,
-  trabajo: (actor: Actor) => Promise<Escritura>,
-): Promise<EstadoFormulario> {
-  const escrito = escritoEn(formulario);
-  const resultado = await conActorDeSesion(trabajo);
-  if (!resultado.ok) {
-    return { escrito, errores: {}, error: pantallaDeCodigo(resultado.codigo) };
-  }
-  if (!resultado.valor.ok) {
-    return { escrito, errores: resultado.valor.errores };
-  }
-  await volverA(resultado.valor.ruta);
-  return { escrito, errores: {}, hecho: true };
 }
 
 /** Cierra una acción de formulario con el resultado de la operación: errores en el campo, error de pantalla o vuelta al lugar. */
@@ -562,6 +540,30 @@ export async function anularAjuste(
   );
 }
 
+/** Las filas de retención del formulario (`retencion.<n>.<campo>`), con su número de fila: los huecos van vacíos, para que cada certificado siga con su fila. */
+function retencionesEscritas(
+  escrito: Record<string, string>,
+): Record<string, string>[] {
+  const filas: Record<string, string>[] = [];
+  for (const { indice, campos } of filasEscritas(
+    escrito,
+    PREFIJO_DE_RETENCION,
+  )) {
+    const fila: Record<string, string> = {};
+    for (const campo of ["tipo", "jurisdiccion", "importe", "certificado"]) {
+      const valor = campos[campo];
+      if (valor !== undefined) {
+        fila[campo] = valor;
+      }
+    }
+    while (filas.length < indice) {
+      filas.push({});
+    }
+    filas[indice] = fila;
+  }
+  return filas;
+}
+
 /** Cobrar una factura, con el documento de la orden de pago si se eligió uno. Al guardar vuelve a `rutaAlVolver`: la pantalla desde la que se abrió la ventana. */
 export async function cobrarFactura(
   facturaId: string,
@@ -570,17 +572,23 @@ export async function cobrarFactura(
   formulario: FormData,
 ): Promise<EstadoFormulario> {
   const archivo = await archivoSubidoEn(formulario);
-  const certificados = await archivosPorFila(formulario, "retencion");
-  return escribir(formulario, async (actor) => {
-    const cobrada = await armado().cobros.registrar(
-      actor,
-      facturaId,
-      escritoEn(formulario),
+  const certificados = await archivosPorFila(formulario, PREFIJO_DE_RETENCION);
+  const escrito = escritoEn(formulario);
+  const op = operaciones.cobrarFactura;
+  return terminar(
+    escrito,
+    await ejecutarDesdePantalla(
+      op,
+      {
+        ...soloCamposDe(op.entrada, escrito),
+        facturaId,
+        retenciones: retencionesEscritas(escrito),
+      },
       archivo,
       certificados,
-    );
-    return cobrada.ok ? { ok: true, ruta: rutaAlVolver } : cobrada;
-  });
+    ),
+    () => rutaAlVolver,
+  );
 }
 
 /** La anulación de un cobro, ya confirmada. */
@@ -604,22 +612,20 @@ export async function registrarSuceso(
   _previo: EstadoFormulario,
   formulario: FormData,
 ): Promise<EstadoFormulario> {
-  return escribir(formulario, async (actor) => {
-    const cargado = await armado().sucesos.crear(
-      actor,
-      { clienteId, servicioId },
-      escritoEn(formulario),
-    );
-    return cargado.ok
-      ? {
-          ok: true,
-          ruta:
-            servicioId === null
-              ? `${CLIENTES.ruta}/${clienteId}`
-              : `${RUTA}/${servicioId}`,
-        }
-      : cargado;
-  });
+  const escrito = escritoEn(formulario);
+  const op = operaciones.registrarSuceso;
+  return terminar(
+    escrito,
+    await ejecutarDesdePantalla(op, {
+      ...soloCamposDe(op.entrada, escrito),
+      clienteId,
+      ...(servicioId === null ? {} : { servicioId }),
+    }),
+    () =>
+      servicioId === null
+        ? `${CLIENTES.ruta}/${clienteId}`
+        : `${RUTA}/${servicioId}`,
+  );
 }
 
 /** La anulación de un suceso, con su motivo; vuelve a la pantalla desde la que se pidió. */
@@ -629,23 +635,19 @@ export async function anularSuceso(
   _previo: EstadoFormulario,
   formulario: FormData,
 ): Promise<EstadoFormulario> {
-  return escribir(formulario, async (actor) => {
-    const anulado = await armado().sucesos.marcarAnulado(
-      actor,
-      origen,
-      id,
-      escritoEn(formulario),
-    );
-    return anulado.ok
-      ? {
-          ok: true,
-          ruta:
-            "servicioId" in origen
-              ? `${RUTA}/${origen.servicioId}`
-              : `${CLIENTES.ruta}/${origen.clienteId}?pesta%C3%B1a=actividad`,
-        }
-      : anulado;
-  });
+  const escrito = escritoEn(formulario);
+  return terminar(
+    escrito,
+    await ejecutarDesdePantalla(operaciones.anularSuceso, {
+      sucesoId: id,
+      motivo: escrito.motivo,
+      ...origen,
+    }),
+    () =>
+      "servicioId" in origen
+        ? `${RUTA}/${origen.servicioId}`
+        : `${CLIENTES.ruta}/${origen.clienteId}?pesta%C3%B1a=actividad`,
+  );
 }
 
 /** Elegir o cambiar la modalidad de facturación (F3-03). */
@@ -688,24 +690,12 @@ export async function ajustarCuota(
 async function enElServicio(
   id: string,
   resultado: { readonly ok: boolean; readonly codigo?: string },
-): Promise<void>;
-async function enElServicio(
-  id: string,
-  trabajo: (actor: Actor) => Promise<void>,
-): Promise<void>;
-async function enElServicio(
-  id: string,
-  uno:
-    | { readonly ok: boolean; readonly codigo?: string }
-    | ((actor: Actor) => Promise<void>),
 ): Promise<void> {
   const ruta = `${RUTA}/${encodeURIComponent(id)}`;
-  if (typeof uno === "function") {
-    const resultado = await conActorDeSesion(uno);
-    return volverA(resultado.ok ? ruta : `${ruta}?error=${resultado.codigo}`);
-  }
   return volverA(
-    uno.ok || uno.codigo === "ENTRADA" ? ruta : `${ruta}?error=${uno.codigo}`,
+    resultado.ok || resultado.codigo === "ENTRADA"
+      ? ruta
+      : `${ruta}?error=${resultado.codigo}`,
   );
 }
 
@@ -748,14 +738,16 @@ export async function cargarHito(
   _previo: EstadoFormulario,
   formulario: FormData,
 ): Promise<EstadoFormulario> {
-  return escribir(formulario, async (actor) => {
-    const cargado = await armado().planificacion.crearHito(
-      actor,
+  const escrito = escritoEn(formulario);
+  const op = operaciones.cargarHito;
+  return terminar(
+    escrito,
+    await ejecutarDesdePantalla(op, {
+      ...soloCamposDe(op.entrada, escrito),
       servicioId,
-      escritoEn(formulario),
-    );
-    return cargado.ok ? { ok: true, ruta: `${RUTA}/${servicioId}` } : cargado;
-  });
+    }),
+    () => `${RUTA}/${servicioId}`,
+  );
 }
 
 /** Cambiar el texto de un hito, en el lugar. */
@@ -765,14 +757,16 @@ export async function editarHito(
   _previo: EstadoFormulario,
   formulario: FormData,
 ): Promise<EstadoFormulario> {
-  return escribir(formulario, async (actor) => {
-    const guardado = await armado().planificacion.guardarHito(
-      actor,
-      id,
-      escritoEn(formulario),
-    );
-    return guardado.ok ? { ok: true, ruta: `${RUTA}/${servicioId}` } : guardado;
-  });
+  const escrito = escritoEn(formulario);
+  const op = operaciones.editarHito;
+  return terminar(
+    escrito,
+    await ejecutarDesdePantalla(op, {
+      ...soloCamposDe(op.entrada, escrito),
+      hitoId: id,
+    }),
+    () => `${RUTA}/${servicioId}`,
+  );
 }
 
 /** Quitar un hito de la lista. */
@@ -780,8 +774,9 @@ export async function quitarHito(
   servicioId: string,
   id: string,
 ): Promise<void> {
-  return enElServicio(servicioId, (actor) =>
-    armado().planificacion.marcarEliminadoHito(actor, id),
+  return enElServicio(
+    servicioId,
+    await ejecutarDesdePantalla(operaciones.quitarHito, { hitoId: id }),
   );
 }
 
@@ -791,8 +786,12 @@ export async function cambiarRealizadoDeHito(
   id: string,
   realizado: boolean,
 ): Promise<void> {
-  return enElServicio(servicioId, (actor) =>
-    armado().planificacion.cambiarRealizadoDeHito(actor, id, realizado),
+  return enElServicio(
+    servicioId,
+    await ejecutarDesdePantalla(operaciones.marcarHito, {
+      hitoId: id,
+      realizado,
+    }),
   );
 }
 
@@ -808,21 +807,16 @@ export async function destildarHitoConMotivo(
   formulario: FormData,
 ): Promise<void> {
   const { motivo = "" } = escritoEn(formulario);
-  const hoy = new Date().toLocaleDateString("en-CA", {
-    timeZone: "America/Argentina/Buenos_Aires",
-  });
-  return enElServicio(servicioId, async (actor) => {
-    await armado().planificacion.cambiarRealizadoDeHito(actor, id, false);
-    await armado().sucesos.crear(
-      actor,
-      { clienteId, servicioId },
-      {
-        fecha: hoy,
-        texto: `Hito "${texto}" destildado: ${motivo.trim()}`,
-        tipo: "observacion",
-      },
-    );
-  });
+  return enElServicio(
+    servicioId,
+    await ejecutarDesdePantalla(operaciones.destildarHitoConMotivo, {
+      servicioId,
+      clienteId,
+      hitoId: id,
+      texto,
+      motivo,
+    }),
+  );
 }
 
 /** Subir o bajar un hito un lugar en la lista. */
@@ -831,8 +825,12 @@ export async function cambiarOrdenDeHito(
   id: string,
   sentido: "subir" | "bajar",
 ): Promise<void> {
-  return enElServicio(servicioId, (actor) =>
-    armado().planificacion.cambiarOrdenDeHito(actor, id, sentido),
+  return enElServicio(
+    servicioId,
+    await ejecutarDesdePantalla(operaciones.ordenarHito, {
+      hitoId: id,
+      sentido,
+    }),
   );
 }
 
@@ -842,8 +840,12 @@ export async function aplicarPlantillaDeHitos(
   formulario: FormData,
 ): Promise<void> {
   const { plantilla = "" } = escritoEn(formulario);
-  return enElServicio(servicioId, (actor) =>
-    armado().planificacion.crearHitosDePlantilla(actor, servicioId, plantilla),
+  return enElServicio(
+    servicioId,
+    await ejecutarDesdePantalla(operaciones.aplicarPlantillaDeHitos, {
+      servicioId,
+      plantilla,
+    }),
   );
 }
 
@@ -853,12 +855,12 @@ export async function aplicarPlantillaDeRecursos(
   formulario: FormData,
 ): Promise<void> {
   const { plantilla = "" } = escritoEn(formulario);
-  return enElServicio(servicioId, (actor) =>
-    armado().planificacion.crearRecursosDePlantilla(
-      actor,
+  return enElServicio(
+    servicioId,
+    await ejecutarDesdePantalla(operaciones.aplicarPlantillaDeRecursos, {
       servicioId,
       plantilla,
-    ),
+    }),
   );
 }
 
@@ -868,14 +870,16 @@ export async function cargarRecurso(
   _previo: EstadoFormulario,
   formulario: FormData,
 ): Promise<EstadoFormulario> {
-  return escribir(formulario, async (actor) => {
-    const cargado = await armado().planificacion.crearRecurso(
-      actor,
+  const escrito = escritoEn(formulario);
+  const op = operaciones.cargarRecurso;
+  return terminar(
+    escrito,
+    await ejecutarDesdePantalla(op, {
+      ...soloCamposDe(op.entrada, escrito),
       servicioId,
-      escritoEn(formulario),
-    );
-    return cargado.ok ? { ok: true, ruta: `${RUTA}/${servicioId}` } : cargado;
-  });
+    }),
+    () => `${RUTA}/${servicioId}`,
+  );
 }
 
 /** Cambiar un recurso, en el lugar. */
@@ -885,14 +889,16 @@ export async function editarRecurso(
   _previo: EstadoFormulario,
   formulario: FormData,
 ): Promise<EstadoFormulario> {
-  return escribir(formulario, async (actor) => {
-    const guardado = await armado().planificacion.guardarRecurso(
-      actor,
-      id,
-      escritoEn(formulario),
-    );
-    return guardado.ok ? { ok: true, ruta: `${RUTA}/${servicioId}` } : guardado;
-  });
+  const escrito = escritoEn(formulario);
+  const op = operaciones.editarRecurso;
+  return terminar(
+    escrito,
+    await ejecutarDesdePantalla(op, {
+      ...soloCamposDe(op.entrada, escrito),
+      recursoId: id,
+    }),
+    () => `${RUTA}/${servicioId}`,
+  );
 }
 
 /** Quitar un recurso de la lista. */
@@ -900,8 +906,9 @@ export async function quitarRecurso(
   servicioId: string,
   id: string,
 ): Promise<void> {
-  return enElServicio(servicioId, (actor) =>
-    armado().planificacion.marcarEliminadoRecurso(actor, id),
+  return enElServicio(
+    servicioId,
+    await ejecutarDesdePantalla(operaciones.quitarRecurso, { recursoId: id }),
   );
 }
 
@@ -910,9 +917,9 @@ export async function cotizarRenovacion(
   servicioId: string,
   id: string,
 ): Promise<void> {
-  const resultado = await conActorDeSesion((actor) =>
-    armado().vencimientos.renovar(actor, id),
-  );
+  const resultado = await ejecutarDesdePantalla(operaciones.cotizarRenovacion, {
+    vencimientoId: id,
+  });
   return volverA(
     resultado.ok
       ? `${RUTA}/${encodeURIComponent(resultado.valor.servicioId)}`
@@ -926,14 +933,16 @@ export async function cargarVencimiento(
   _previo: EstadoFormulario,
   formulario: FormData,
 ): Promise<EstadoFormulario> {
-  return escribir(formulario, async (actor) => {
-    const cargado = await armado().vencimientos.crear(
-      actor,
+  const escrito = escritoEn(formulario);
+  const op = operaciones.cargarVencimiento;
+  return terminar(
+    escrito,
+    await ejecutarDesdePantalla(op, {
+      ...soloCamposDe(op.entrada, escrito),
       servicioId,
-      escritoEn(formulario),
-    );
-    return cargado.ok ? { ok: true, ruta: `${RUTA}/${servicioId}` } : cargado;
-  });
+    }),
+    () => `${RUTA}/${servicioId}`,
+  );
 }
 
 /** Corregir la fecha de un vencimiento pendiente. */
@@ -943,16 +952,16 @@ export async function corregirFechaDeVencimiento(
   _previo: EstadoFormulario,
   formulario: FormData,
 ): Promise<EstadoFormulario> {
-  return escribir(formulario, async (actor) => {
-    const corregido = await armado().vencimientos.cambiarFecha(
-      actor,
-      id,
-      escritoEn(formulario),
-    );
-    return corregido.ok
-      ? { ok: true, ruta: `${RUTA}/${servicioId}` }
-      : corregido;
-  });
+  const escrito = escritoEn(formulario);
+  const op = operaciones.corregirFechaDeVencimiento;
+  return terminar(
+    escrito,
+    await ejecutarDesdePantalla(op, {
+      ...soloCamposDe(op.entrada, escrito),
+      vencimientoId: id,
+    }),
+    () => `${RUTA}/${servicioId}`,
+  );
 }
 
 /** Descartar un vencimiento pendiente, con su motivo. */
@@ -962,24 +971,28 @@ export async function descartarVencimiento(
   _previo: EstadoFormulario,
   formulario: FormData,
 ): Promise<EstadoFormulario> {
-  return escribir(formulario, async (actor) => {
-    const descartado = await armado().vencimientos.marcarDescartado(
-      actor,
-      id,
-      escritoEn(formulario),
-    );
-    return descartado.ok
-      ? { ok: true, ruta: `${RUTA}/${servicioId}` }
-      : descartado;
-  });
+  const escrito = escritoEn(formulario);
+  const op = operaciones.descartarVencimiento;
+  return terminar(
+    escrito,
+    await ejecutarDesdePantalla(op, {
+      ...soloCamposDe(op.entrada, escrito),
+      vencimientoId: id,
+    }),
+    () => `${RUTA}/${servicioId}`,
+  );
 }
 
-/** La cotización del dólar para el formulario de una factura: texto listo para el campo, o `null` si no se pudo traer. */
-export async function traerCotizacion(fuente: "billete" | "divisa"): Promise<{
+type CotizacionTraida = {
   readonly valor: string;
   readonly fecha: string;
   readonly fuente: string;
-} | null> {
+};
+
+/** La cotización del dólar para el formulario de una factura: texto listo para el campo, o `null` si no se pudo traer. */
+export async function traerCotizacion(
+  fuente: "billete" | "divisa",
+): Promise<CotizacionTraida | null> {
   const resultado = await ejecutarDesdePantalla(operaciones.cotizacionDelDia, {
     fuente: fuente === "divisa" ? "divisa" : "billete",
   });

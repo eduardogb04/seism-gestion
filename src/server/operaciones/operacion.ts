@@ -18,6 +18,9 @@ export type TipoDeOperacion = "lectura" | "escritura" | "destructiva";
  */
 export type UsoDeAdjunto = "no" | "opcional" | "obligatorio";
 
+/** Los archivos de las filas repetidas de un formulario, por el número de fila. */
+export type ArchivosPorFila = Readonly<Record<number, ArchivoSubido>>;
+
 /** Quién llama: siempre una persona, con su rol leído del servidor (sesión o token), nunca de la entrada. */
 export type Llamador = {
   readonly actor: Extract<Actor, { tipo: "persona" }>;
@@ -36,10 +39,13 @@ export type Operacion<E extends z.ZodObject = z.ZodObject, S = unknown> = {
   readonly entrada: E;
   /** Por omisión, `"no"`. */
   readonly adjunto?: UsoDeAdjunto;
+  /** `true` si además recibe un archivo por fila repetida (por ejemplo, el certificado de cada retención). Por omisión, no. */
+  readonly adjuntosPorFila?: true;
   ejecutar(
     llamador: Llamador,
     entrada: z.output<E>,
     adjunto: ArchivoSubido | null,
+    porFila: ArchivosPorFila,
   ): Promise<S>;
 };
 

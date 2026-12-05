@@ -99,4 +99,35 @@ describe("ejecutarOperacion", () => {
       ),
     ).rejects.toThrow("boom");
   });
+
+  it("los archivos por fila solo los recibe quien los declara", async () => {
+    const archivo = { nombre: "a.pdf", bytes: new Uint8Array([1]) };
+    const sin = await ejecutarOperacion(
+      falsa(async () => 1),
+      llamador,
+      { n: 1 },
+      null,
+      { 0: archivo },
+    );
+    expect(sin).toMatchObject({ ok: false, codigo: "ENTRADA" });
+
+    let recibidos: unknown = null;
+    const con = definirOperacion({
+      nombre: "prueba.con_filas",
+      descripcion: "Operación falsa con un archivo por fila.",
+      tipo: "escritura",
+      usaIa: false,
+      adjuntosPorFila: true,
+      entrada: z.object({ n: z.number() }).strict(),
+      ejecutar: async (_llamador, _entrada, _adjunto, porFila) => {
+        recibidos = porFila;
+        return 1;
+      },
+    });
+    const r = await ejecutarOperacion(con, llamador, { n: 1 }, null, {
+      0: archivo,
+    });
+    expect(r.ok).toBe(true);
+    expect(recibidos).toEqual({ 0: archivo });
+  });
 });

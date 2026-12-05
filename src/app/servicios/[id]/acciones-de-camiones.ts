@@ -3,58 +3,52 @@
 /**
  * Las acciones de los camiones del cliente de un servicio (R11): agregar uno
  * del padrón (o dar de alta uno nuevo en la misma fila), cambiar qué
- * inspecciones se le hacen y quitarlo. Las escrituras son las de `acciones.ts`.
+ * inspecciones se le hacen y quitarlo. Cada una pasa por su operación del
+ * registro (`servicios.cargar_camion`, `…cambiar_inspecciones_de_camion`,
+ * `…quitar_camion`).
  */
 
-import type { ErroresPorCampo } from "../../../casos-uso/abm/abm.ts";
-import { CAMIONES } from "../../../casos-uso/abm/camiones.ts";
 import { pantallaDeCodigo } from "../../../casos-uso/sesion/errores.ts";
-import type { Actor } from "../../../dominio/compartido/actor.ts";
-import { armado } from "../../../infraestructura/arranque/armado.ts";
+import type { ResultadoDeOperacion } from "../../../server/operaciones/ejecutar.ts";
+import * as operaciones from "../../../server/operaciones/servicios.ts";
 import type { EstadoFormulario } from "../../_ui/formulario-abm.tsx";
+import {
+  ejecutarDesdePantalla,
+  soloCamposDe,
+} from "../../_ui/operacion-desde-pantalla.ts";
 import { volverEnElLugar } from "../../_ui/volver-en-el-lugar.ts";
-import { conActorDeSesion } from "../../(auth)/sesion-actual.ts";
 import { escritoEn } from "../../catalogo/_abm/escrito.ts";
 import { panelDeLaEtapaActual } from "./rutas.ts";
 
-type Escritura =
-  | { readonly ok: true }
-  | { readonly ok: false; readonly errores: ErroresPorCampo };
-
-/** Como `escribir` de `acciones.ts`: el actor sale de la sesión; si sale bien, la pantalla se refresca en el lugar. */
-async function escribirCamiones(
+/** Cierra una acción de formulario: errores en el campo, error de pantalla o refresco en el lugar. */
+async function terminarCamiones(
   servicioId: string,
-  formulario: FormData,
-  trabajo: (actor: Actor) => Promise<Escritura>,
+  escrito: Record<string, string>,
+  resultado: ResultadoDeOperacion<unknown>,
 ): Promise<EstadoFormulario> {
-  const escrito = escritoEn(formulario);
-  const resultado = await conActorDeSesion(trabajo);
   if (!resultado.ok) {
-    return { escrito, errores: {}, error: pantallaDeCodigo(resultado.codigo) };
-  }
-  if (!resultado.valor.ok) {
-    return { escrito, errores: resultado.valor.errores };
+    return resultado.codigo === "ENTRADA"
+      ? { escrito, errores: resultado.errores ?? {} }
+      : { escrito, errores: {}, error: pantallaDeCodigo(resultado.codigo) };
   }
   await volverEnElLugar(await panelDeLaEtapaActual(`/servicios/${servicioId}`));
   return { escrito, errores: {}, hecho: true };
 }
 
-/** Como `enElServicio` de `acciones.ts`: vuelve al panel de la etapa, con el código del error si falló. */
+/** Vuelve al panel de la etapa, con el código del error si falló (un rechazo de campos no se avisaba: se ignora, como antes). */
 async function enElServicioDeCamiones(
   servicioId: string,
-  trabajo: (actor: Actor) => Promise<void>,
+  resultado: ResultadoDeOperacion<unknown>,
 ): Promise<void> {
-  const resultado = await conActorDeSesion(trabajo);
   const ruta = `/servicios/${encodeURIComponent(servicioId)}`;
   await volverEnElLugar(
     await panelDeLaEtapaActual(
-      resultado.ok ? ruta : `${ruta}?error=${resultado.codigo}`,
+      resultado.ok || resultado.codigo === "ENTRADA"
+        ? ruta
+        : `${ruta}?error=${resultado.codigo}`,
     ),
   );
 }
-
-/** El valor del selector que pide dar de alta un camión nuevo. */
-const NUEVO = "nuevo";
 
 /** Agrega el camión elegido; con «+ Nuevo camión» lo da de alta antes, con los datos de la fila. */
 export async function cargarCamion(
@@ -62,31 +56,16 @@ export async function cargarCamion(
   _previo: EstadoFormulario,
   formulario: FormData,
 ): Promise<EstadoFormulario> {
-  return escribirCamiones(servicioId, formulario, async (actor) => {
-    const { camionId = "", ...datos } = escritoEn(formulario);
-    let elegido = camionId;
-    if (camionId === NUEVO) {
-      const { clienteId, editable } =
-        await armado().camionesDelServicio.ver(servicioId);
-      // Fuera de etapa no se da de alta nada: agregar rechaza con su error.
-      if (editable) {
-        const creado = await armado().abm.crear(actor, CAMIONES, {
-          ...datos,
-          clienteId,
-        });
-        if (!creado.ok) {
-          return creado;
-        }
-        elegido = creado.registro.valor.id;
-      }
-    }
-    const agregado = await armado().camionesDelServicio.agregar(
-      actor,
+  const escrito = escritoEn(formulario);
+  const op = operaciones.cargarCamion;
+  return terminarCamiones(
+    servicioId,
+    escrito,
+    await ejecutarDesdePantalla(op, {
+      ...soloCamposDe(op.entrada, escrito),
       servicioId,
-      elegido,
-    );
-    return agregado;
-  });
+    }),
+  );
 }
 
 /** Deja tildadas esas inspecciones en el camión del servicio. */
@@ -95,8 +74,12 @@ export async function cambiarInspeccionesDeCamion(
   id: string,
   inspecciones: readonly string[],
 ): Promise<void> {
-  return enElServicioDeCamiones(servicioId, (actor) =>
-    armado().camionesDelServicio.cambiarInspecciones(actor, id, inspecciones),
+  return enElServicioDeCamiones(
+    servicioId,
+    await ejecutarDesdePantalla(operaciones.cambiarInspeccionesDeCamion, {
+      camionDelServicioId: id,
+      inspecciones,
+    }),
   );
 }
 
@@ -105,7 +88,10 @@ export async function quitarCamion(
   servicioId: string,
   id: string,
 ): Promise<void> {
-  return enElServicioDeCamiones(servicioId, (actor) =>
-    armado().camionesDelServicio.quitar(actor, id),
+  return enElServicioDeCamiones(
+    servicioId,
+    await ejecutarDesdePantalla(operaciones.quitarCamion, {
+      camionDelServicioId: id,
+    }),
   );
 }

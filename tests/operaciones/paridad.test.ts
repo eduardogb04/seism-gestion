@@ -14,6 +14,8 @@ const MIGRADOS = [
   "src/app/egresos/acciones.ts",
   "src/app/reportes/acciones.ts",
   "src/app/sueldos/acciones.ts",
+  "src/app/servicios/[id]/acciones-de-camiones.ts",
+  "src/app/servicios/acciones.ts",
 ];
 
 /** Fuera del registro a propósito. */
@@ -26,10 +28,7 @@ const EXCLUIDOS = [
 ];
 
 /** Todavía sin migrar (próximas tandas). Un archivo nuevo tiene que entrar en una lista. */
-const PENDIENTES = [
-  "src/app/servicios/[id]/acciones-de-camiones.ts",
-  "src/app/servicios/acciones.ts",
-];
+const PENDIENTES: string[] = [];
 
 function recorrer(carpeta: string): string[] {
   return readdirSync(carpeta, { withFileTypes: true }).flatMap((entrada) => {

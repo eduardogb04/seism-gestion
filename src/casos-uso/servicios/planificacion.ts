@@ -190,7 +190,7 @@ const TIPOS_DE_RECURSO: readonly OpcionAbm[] = [
   { valor: "material", etiqueta: "Material" },
 ];
 
-const CAMPOS_DE_RECURSO: CamposAbm = [
+export const CAMPOS_DE_RECURSO: CamposAbm = [
   ["tipo", { tipo: "opcion", etiqueta: "Tipo", opciones: TIPOS_DE_RECURSO }],
   ["descripcion", { tipo: "texto", etiqueta: "Descripción", opcional: true }],
   ["cantidad", { tipo: "texto", etiqueta: "Cantidad", opcional: true }],

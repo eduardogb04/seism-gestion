@@ -656,6 +656,248 @@ Lista las facturas con saldo por cobrar (lo que muestra «Por cobrar»), por ven
 | cliente | string | no | máx. largo 64 |
 | vencidos | boolean o string | no |  |
 
+### servicios.registrar_suceso
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Carga un suceso (una observación o situación con fecha y tipo) de un cliente: de uno de sus servicios si se pasa servicioId, o suelto del cliente si no. Pide el id del cliente; el servicio tiene que ser de ese cliente y estar en una etapa que admita sucesos.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| clienteId | string | sí | máx. largo 64 |
+| servicioId | string | no | máx. largo 64 |
+| fecha | string | no | máx. largo 10 |
+| texto | string | no | máx. largo 5000 |
+| tipo | string | no | máx. largo 40 |
+
+### servicios.anular_suceso
+
+Tipo: destructiva. Usa la IA del sistema: no.
+
+Anula un suceso (baja lógica) con su motivo. Se indica de dónde es con servicioId (el de un servicio) o con clienteId (una situación suelta de ese cliente), uno solo de los dos. Pedir confirmación antes.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| sucesoId | string | sí | máx. largo 64 |
+| servicioId | string | no | máx. largo 64 |
+| clienteId | string | no | máx. largo 64 |
+| motivo | string | no | máx. largo 5000 |
+
+### servicios.cargar_hito
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Agrega un hito (un paso a cumplir) al final de la lista de un servicio. Pide el id del servicio y el texto del hito.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| texto | string | no | máx. largo 500 |
+| servicioId | string | sí | máx. largo 64 |
+
+### servicios.editar_hito
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Cambia el texto de un hito que todavía no está realizado. Pide el id del hito.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| texto | string | no | máx. largo 500 |
+| hitoId | string | sí | máx. largo 64 |
+
+### servicios.quitar_hito
+
+Tipo: destructiva. Usa la IA del sistema: no.
+
+Quita un hito de la lista de un servicio (baja lógica); no se puede si ya está realizado. Pedir confirmación antes.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| hitoId | string | sí | máx. largo 64 |
+
+### servicios.marcar_hito
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Tilda un hito como realizado (con la fecha de hoy y quien lo tilda) o lo destilda, según realizado sea verdadero o falso.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| hitoId | string | sí | máx. largo 64 |
+| realizado | boolean | sí |  |
+
+### servicios.destildar_hito_con_motivo
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Destilda un hito realizado y deja el motivo como observación del servicio (un suceso con la fecha de hoy). Pide el servicio, su cliente, el hito, el texto del hito y el motivo.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| servicioId | string | sí | máx. largo 64 |
+| clienteId | string | sí | máx. largo 64 |
+| hitoId | string | sí | máx. largo 64 |
+| texto | string | no | máx. largo 500 |
+| motivo | string | no | máx. largo 5000 |
+
+### servicios.ordenar_hito
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Sube o baja un hito un lugar en la lista (sentido: subir o bajar); no se puede si ya está realizado.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| hitoId | string | sí | máx. largo 64 |
+| sentido | `subir` \| `bajar` | sí |  |
+
+### servicios.aplicar_plantilla_de_hitos
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Copia al final de los hitos de un servicio los de la plantilla elegida (plantilla es su id). Quedan como hitos propios: cambiar la plantilla después no los toca.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| servicioId | string | sí | máx. largo 64 |
+| plantilla | string | no | máx. largo 64 |
+
+### servicios.aplicar_plantilla_de_recursos
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Copia al final de los recursos de un servicio los de la plantilla elegida (plantilla es su id), sin fechas. Quedan como recursos propios: cambiar la plantilla después no los toca.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| servicioId | string | sí | máx. largo 64 |
+| plantilla | string | no | máx. largo 64 |
+
+### servicios.cargar_recurso
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Agrega un recurso (persona, equipo o material) a un servicio: tipo, descripción, cantidad y fechas desde y hasta. Pide el id del servicio.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| tipo | `persona` \| `equipo` \| `material` | no |  |
+| descripcion | string | no | máx. largo 500 |
+| cantidad | string | no | máx. largo 500 |
+| desde | string | no | máx. largo 10 |
+| hasta | string | no | máx. largo 10 |
+| servicioId | string | sí | máx. largo 64 |
+
+### servicios.editar_recurso
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Cambia los datos de un recurso de un servicio, con las mismas reglas del alta. Pide el id del recurso.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| tipo | `persona` \| `equipo` \| `material` | no |  |
+| descripcion | string | no | máx. largo 500 |
+| cantidad | string | no | máx. largo 500 |
+| desde | string | no | máx. largo 10 |
+| hasta | string | no | máx. largo 10 |
+| recursoId | string | sí | máx. largo 64 |
+
+### servicios.quitar_recurso
+
+Tipo: destructiva. Usa la IA del sistema: no.
+
+Quita un recurso de la lista de un servicio (baja lógica). Pedir confirmación antes.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| recursoId | string | sí | máx. largo 64 |
+
+### servicios.cotizar_renovacion
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Cotiza la renovación de un vencimiento pendiente: crea el servicio nuevo que la cubre y devuelve su id (servicioId).
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| vencimientoId | string | sí | máx. largo 64 |
+
+### servicios.cargar_vencimiento
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Carga a mano un vencimiento de un servicio: fecha en que vence y descripción. Pide el id del servicio.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| fecha | string | no | máx. largo 10 |
+| descripcion | string | no | máx. largo 500 |
+| servicioId | string | sí | máx. largo 64 |
+
+### servicios.corregir_fecha_de_vencimiento
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Corrige la fecha de un vencimiento que todavía está pendiente. Pide el id del vencimiento y la fecha nueva.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| fecha | string | no | máx. largo 10 |
+| vencimientoId | string | sí | máx. largo 64 |
+
+### servicios.descartar_vencimiento
+
+Tipo: destructiva. Usa la IA del sistema: no.
+
+Descarta un vencimiento pendiente, con su motivo. Pedir confirmación antes.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| motivo | string | no | máx. largo 500 |
+| vencimientoId | string | sí | máx. largo 64 |
+
+### servicios.cargar_camion
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Agrega al servicio un camión del padrón del cliente (camionId es su id), con las cuatro inspecciones. Con camionId igual a «nuevo» da de alta antes el camión con los datos del catálogo de camiones (patente, marca, año, capacidad, etc.) y lo agrega.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| tipo | `semi_con_cisterna` \| `chasis` \| `otro` | no |  |
+| patenteTractor | string | no | máx. largo 500 |
+| marcaTractor | string | no | máx. largo 500 |
+| anioTractor | number o string | no |  |
+| patenteCisterna | string | no | máx. largo 500 |
+| marcaCisterna | string | no | máx. largo 500 |
+| anioCisterna | number o string | no |  |
+| capacidadLitros | number o string | no |  |
+| observaciones | string | no | máx. largo 5000 |
+| servicioId | string | sí | máx. largo 64 |
+| camionId | string | no | máx. largo 64 |
+
+### servicios.cambiar_inspecciones_de_camion
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Deja tildadas exactamente las inspecciones indicadas en un camión del servicio (camionDelServicioId es el id de la fila del camión en el servicio, no el del padrón).
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| camionDelServicioId | string | sí | máx. largo 64 |
+| inspecciones | lista de string | sí | máx. elementos 50 |
+
+### servicios.quitar_camion
+
+Tipo: destructiva. Usa la IA del sistema: no.
+
+Quita un camión del servicio (sigue en el padrón del cliente). camionDelServicioId es el id de la fila del camión en el servicio. Pedir confirmación antes.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| camionDelServicioId | string | sí | máx. largo 64 |
+
 ### grupos.crear
 
 Tipo: escritura. Usa la IA del sistema: no.

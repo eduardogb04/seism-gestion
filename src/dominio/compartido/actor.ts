@@ -13,7 +13,16 @@ import type { Identificador } from "./identificador.ts";
 
 /** Quién hizo algo: una persona identificada, o un proceso del sistema. */
 export type Actor =
-  | { readonly tipo: "persona"; readonly usuarioId: Identificador<"Usuario"> }
+  | {
+      readonly tipo: "persona";
+      readonly usuarioId: Identificador<"Usuario">;
+      /**
+       * Por dónde llegó la persona cuando no fue la pantalla (O8): `mcp:<cliente>`.
+       * Solo lo pone `/api/mcp`, nunca viene de una entrada. No cuenta para
+       * identidad ni permisos: se compara siempre por `usuarioId`.
+       */
+      readonly via?: string;
+    }
   | { readonly tipo: "sistema"; readonly proceso: NombreProceso };
 
 declare const marcaNombreProceso: unique symbol;

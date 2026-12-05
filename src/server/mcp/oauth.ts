@@ -468,6 +468,8 @@ export async function canjear(
 export type QuienLlama = {
   readonly usuarioId: string;
   readonly clienteId: string;
+  /** El nombre con el que se registró el cliente (para «vía Claude»). */
+  readonly cliente: string;
   readonly rol: Rol;
   readonly hash: string;
 };
@@ -497,10 +499,12 @@ export async function autenticarBearer(
   if (usuario === null || !usuario.activo) {
     return null;
   }
+  const cliente = await almacen.cliente(token.clienteId);
   await almacen.anotarUso(hash, ahora);
   return {
     usuarioId: usuario.id,
     clienteId: token.clienteId,
+    cliente: cliente?.nombre ?? "",
     rol: usuario.rol,
     hash,
   };

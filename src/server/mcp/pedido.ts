@@ -2,12 +2,19 @@
 
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { OPERACIONES } from "../operaciones/registro.ts";
+import { leerSubida, marcarSubidaUsada } from "../subidas.ts";
 import { almacenPrisma, registrarLlamada } from "./almacen.ts";
 import { autenticarBearer, bearerDe, recursoDe } from "./oauth.ts";
-import { crearLimiteDeLlamadas, crearServidorMcp } from "./servidor.ts";
+import {
+  crearLimiteDeLlamadas,
+  crearServidorMcp,
+  ESCRITURAS_POR_MINUTO,
+  viaDeCliente,
+} from "./servidor.ts";
 import { urlPublica } from "./url-publica.ts";
 
 const permitida = crearLimiteDeLlamadas();
+const permitidaEscritura = crearLimiteDeLlamadas(ESCRITURAS_POR_MINUTO);
 
 function sinAutorizacion(request: Request): Response {
   const metadatos = `${urlPublica(request)}/.well-known/oauth-protected-resource`;
@@ -41,7 +48,10 @@ export async function atenderMcp(request: Request): Promise<Response> {
     operaciones: OPERACIONES,
     usuarioId: quien.usuarioId,
     rol: quien.rol,
+    via: viaDeCliente(quien.cliente),
     permitida,
+    permitidaEscritura,
+    subidas: { leer: leerSubida, marcarUsada: marcarSubidaUsada },
     registrar: (llamada) =>
       registrarLlamada({
         usuarioId: quien.usuarioId,

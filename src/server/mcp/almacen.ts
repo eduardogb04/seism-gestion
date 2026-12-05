@@ -109,6 +109,7 @@ export async function registrarLlamada(datos: {
   usuarioId: string;
   clienteId: string;
   operacion: string;
+  tipo: string;
   ok: boolean;
   codigo: string | null;
   duracionMs: number;

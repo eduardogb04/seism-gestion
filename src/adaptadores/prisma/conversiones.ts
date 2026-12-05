@@ -55,14 +55,22 @@ export function aFechaHora(instante: Date): FechaHora {
 }
 
 const esquemaActor = z.discriminatedUnion("tipo", [
-  z.object({ tipo: z.literal("persona"), usuarioId: z.string().min(1) }),
+  z.object({
+    tipo: z.literal("persona"),
+    usuarioId: z.string().min(1),
+    via: z.string().max(80).optional(),
+  }),
   z.object({ tipo: z.literal("sistema"), proceso: z.string() }),
 ]);
 
 /** Un `Actor` como objeto JSON para una columna `jsonb`. */
 export function actorAJson(actor: Actor): Prisma.JsonObject {
   return actor.tipo === "persona"
-    ? { tipo: actor.tipo, usuarioId: actor.usuarioId }
+    ? {
+        tipo: actor.tipo,
+        usuarioId: actor.usuarioId,
+        ...(actor.via === undefined ? {} : { via: actor.via }),
+      }
     : { tipo: actor.tipo, proceso: actor.proceso };
 }
 
@@ -78,6 +86,7 @@ export function actorDesdeJson(valor: Prisma.JsonValue): Actor {
     return {
       tipo: "persona",
       usuarioId: identificadorDesde<"Usuario">(leido.data.usuarioId),
+      ...(leido.data.via === undefined ? {} : { via: leido.data.via }),
     };
   }
   const proceso = crearNombreProceso(leido.data.proceso);

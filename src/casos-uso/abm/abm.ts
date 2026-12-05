@@ -748,6 +748,14 @@ export async function elegiblesDe(
   return opciones;
 }
 
+/** « · vía Claude» cuando lo hizo una IA por el conector (`mcp:Claude`); nada si fue la pantalla. */
+export function sufijoDeVia(via: string | undefined): string {
+  if (via === undefined) {
+    return "";
+  }
+  return ` · vía ${via.startsWith("mcp:") ? via.slice(4) : via}`;
+}
+
 /** Cómo se nombra a quien hizo algo: el email de la persona, o el nombre del proceso del sistema. */
 export async function nombresDeActores(
   repos: RepositoriosEnTransaccion,
@@ -758,7 +766,7 @@ export async function nombresDeActores(
   return (actor) =>
     actor.tipo === "sistema"
       ? actor.proceso
-      : (emails.get(actor.usuarioId) ?? actor.usuarioId);
+      : `${emails.get(actor.usuarioId) ?? actor.usuarioId}${sufijoDeVia(actor.via)}`;
 }
 
 export function crearCasosUsoAbm({

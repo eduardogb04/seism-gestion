@@ -59,21 +59,30 @@ const DESTRUCTIVA = definirOperacion({
 });
 
 describe("qué se publica", () => {
-  it("nunca una operación con usaIa, y por ahora solo lecturas", () => {
+  it("todo lo que no usa la IA del sistema: lecturas, escrituras y destructivas", () => {
     const publicadas = operacionesPublicadas([
       LECTURA,
       CON_IA,
       ESCRITURA,
       DESTRUCTIVA,
     ]);
-    expect(publicadas.map((o) => o.nombre)).toEqual(["pruebas.listar_cosas"]);
+    expect(publicadas.map((o) => o.nombre)).toEqual([
+      "pruebas.listar_cosas",
+      "pruebas.crear_cosa",
+      "pruebas.borrar_cosa",
+    ]);
   });
 
-  it("con el registro real: todo lo publicado es lectura sin IA", () => {
-    for (const op of operacionesPublicadas(OPERACIONES)) {
+  it("con el registro real: nada publicado usa la IA, y las de IA quedan afuera", () => {
+    const publicadas = operacionesPublicadas(OPERACIONES);
+    for (const op of publicadas) {
       expect(op.usaIa).toBe(false);
-      expect(op.tipo).toBe("lectura");
     }
+    expect(publicadas.some((o) => o.tipo === "escritura")).toBe(true);
+    expect(publicadas.some((o) => o.tipo === "destructiva")).toBe(true);
+    expect(publicadas.map((o) => o.nombre)).not.toContain(
+      "configuracion.guardar_ia",
+    );
     expect(nombreDeHerramienta("servicios.listar")).toBe("servicios__listar");
   });
 });
@@ -100,7 +109,7 @@ describe("tools/list y tools/call (sin base)", () => {
     return { cliente, llamadas };
   }
 
-  it("lista solo lo publicable, con el esquema y readOnlyHint", async () => {
+  it("lista lo publicable, con el esquema y las anotaciones por tipo", async () => {
     const { cliente } = await conectar([
       LECTURA,
       CON_IA,
@@ -108,13 +117,25 @@ describe("tools/list y tools/call (sin base)", () => {
       DESTRUCTIVA,
     ]);
     const { tools } = await cliente.listTools();
-    expect(tools.map((t) => t.name)).toEqual(["pruebas__listar_cosas"]);
-    expect(tools[0]?.annotations?.readOnlyHint).toBe(true);
+    expect(tools.map((t) => t.name)).toEqual([
+      "pruebas__listar_cosas",
+      "pruebas__crear_cosa",
+      "pruebas__borrar_cosa",
+    ]);
+    expect(tools[0]?.annotations).toEqual({ readOnlyHint: true });
+    expect(tools[1]?.annotations).toEqual({
+      readOnlyHint: false,
+      destructiveHint: false,
+    });
+    expect(tools[2]?.annotations).toEqual({
+      readOnlyHint: false,
+      destructiveHint: true,
+    });
     expect(tools[0]?.inputSchema.additionalProperties).toBe(false);
     expect(tools[0]?.description).toBe("Lista cosas de prueba.");
   });
 
-  it("llama, registra sin contenido, y una herramienta no publicada no existe", async () => {
+  it("llama, registra sin contenido, y una herramienta que usa IA no existe", async () => {
     const { cliente, llamadas } = await conectar([LECTURA, CON_IA, ESCRITURA]);
     const ok = await cliente.callTool({
       name: "pruebas__listar_cosas",
@@ -124,6 +145,7 @@ describe("tools/list y tools/call (sin base)", () => {
     expect(llamadas).toEqual([
       {
         operacion: "pruebas.listar_cosas",
+        tipo: "lectura",
         ok: true,
         codigo: null,
         duracionMs: expect.any(Number),
@@ -143,7 +165,8 @@ describe("tools/list y tools/call (sin base)", () => {
       name: "pruebas__crear_cosa",
       arguments: {},
     });
-    expect(escritura.isError).toBe(true);
+    expect(escritura.isError).toBeFalsy();
+    expect(escritura.structuredContent).toEqual({ id: "1" });
   });
 
   it("al pasar el límite responde un error claro", async () => {

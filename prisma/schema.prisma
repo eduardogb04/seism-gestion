@@ -1433,6 +1433,7 @@ model McpLlamada {
   usuarioId  String   @map("usuario_id") @db.Uuid
   clienteId  String?  @map("cliente_id") @db.Uuid
   operacion  String
+  tipo       String?
   ok         Boolean
   codigo     String?
   duracionMs Int      @map("duracion_ms")

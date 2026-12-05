@@ -36,7 +36,11 @@ export class ErrorDeReportes extends Error {}
 
 function jsonDe(actor: Actor): Prisma.InputJsonObject {
   return actor.tipo === "persona"
-    ? { tipo: actor.tipo, usuarioId: actor.usuarioId }
+    ? {
+        tipo: actor.tipo,
+        usuarioId: actor.usuarioId,
+        ...(actor.via === undefined ? {} : { via: actor.via }),
+      }
     : { tipo: actor.tipo, proceso: actor.proceso };
 }
 

@@ -174,15 +174,16 @@ export async function subidaPropia(usuarioId: string, subidaId: string) {
 }
 
 /**
- * Lo que usan las operaciones que reciben archivo (O8): exige que la subida sea
- * del llamador y esté recibida, lee los bytes, la marca usada y los borra del
- * almacén temporal.
+ * Lo que usa el MCP (O8) antes de ejecutar: exige que la subida sea del llamador
+ * y esté recibida, y devuelve el archivo SIN marcarla. Así, si la operación
+ * falla, el archivo sigue esperando hasta que venza. Ajena e inexistente dan el
+ * mismo error (no revela si existe).
  */
-export async function tomarSubida(
+export async function leerSubida(
   llamador: Llamador,
   subidaId: string,
 ): Promise<ArchivoSubido> {
-  const { prisma, almacen } = armado();
+  const { almacen } = armado();
   const fila = await subidaPropia(String(llamador.actor.usuarioId), subidaId);
   if (fila === null) {
     throw nuevoError(catalogo.DOM_0009, { entidad: "subida" });
@@ -193,15 +194,32 @@ export async function tomarSubida(
       estado: fila.estado,
     });
   }
-  const referencia = referenciaDesde(fila.referencia);
-  const bytes = await almacen.leer(referencia);
+  const bytes = await almacen.leer(referenciaDesde(fila.referencia));
+  return { nombre: fila.nombre, bytes };
+}
+
+/** Después de una operación exitosa: la marca usada y borra los bytes del almacén temporal. */
+export async function marcarSubidaUsada(subidaId: string): Promise<void> {
+  const { prisma, almacen } = armado();
+  const fila = await prisma.subida.findUnique({ where: { id: subidaId } });
+  if (fila === null) {
+    return;
+  }
   const tomada = await prisma.subida.updateMany({
     where: { id: fila.id, estado: "recibida" },
     data: { estado: "usada", usadaEn: new Date() },
   });
-  if (tomada.count === 0) {
-    throw nuevoError(catalogo.DOM_0001, { entidad: "subida", estado: "usada" });
+  if (tomada.count > 0 && fila.referencia !== null) {
+    await almacen.retirar(referenciaDesde(fila.referencia));
   }
-  await almacen.retirar(referencia);
-  return { nombre: fila.nombre, bytes };
+}
+
+/** Leer y marcar de una vez, para quien no necesite esperar el resultado de la operación. */
+export async function tomarSubida(
+  llamador: Llamador,
+  subidaId: string,
+): Promise<ArchivoSubido> {
+  const archivo = await leerSubida(llamador, subidaId);
+  await marcarSubidaUsada(subidaId);
+  return archivo;
 }

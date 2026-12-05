@@ -42,5 +42,24 @@ export const borrarReportesDescartados: Job = {
   },
 };
 
+/**
+ * Cada 15 minutos marca vencidas las subidas en dos pasos que vencieron hace
+ * más de 1 h y borra sus archivos del almacén temporal (O4).
+ */
+export const limpiarSubidasVencidas: Job = {
+  nombre: "limpiar-subidas-vencidas",
+  cron: "*/15 * * * *",
+  ejecutar: async () => {
+    const { limpiarSubidasAhora } = await import(
+      "../infraestructura/arranque/limpiar-subidas.ts"
+    );
+    await limpiarSubidasAhora();
+  },
+};
+
 /** Los jobs que levanta `src/worker/index.ts`. */
-export const JOBS: readonly Job[] = [latido, borrarReportesDescartados];
+export const JOBS: readonly Job[] = [
+  latido,
+  borrarReportesDescartados,
+  limpiarSubidasVencidas,
+];

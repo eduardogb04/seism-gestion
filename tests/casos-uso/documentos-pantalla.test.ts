@@ -459,16 +459,16 @@ describe("órdenes de compra y facturas desde el formulario: el documento es opc
 });
 
 describe("el tope de Next para las Server Actions", () => {
-  test("está apenas por encima de los 10 MB del documento: el rechazo lo da el caso de uso, no Next", async () => {
+  test("está apenas por encima de los 100 MB del documento: el rechazo lo da el caso de uso, no Next", async () => {
     const { default: configuracion } = await import("../../next.config.ts");
 
     const limite =
       configuracion("phase-test").experimental?.serverActions?.bodySizeLimit;
 
-    expect(limite).toMatch(/^1[0-9]mb$/i);
+    expect(limite).toMatch(/^10[0-9]mb$/i);
     const megas = Number.parseInt(String(limite), 10);
     expect(megas * 1024 * 1024).toBeGreaterThan(TOPE_DE_DOCUMENTO);
-    expect(megas).toBeLessThanOrEqual(12);
+    expect(megas).toBeLessThanOrEqual(102);
   });
 });
 

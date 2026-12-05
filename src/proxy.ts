@@ -9,7 +9,7 @@
  * servidor responden 401 y no devuelven nada.
  *
  * Públicas: `/ingresar` (y todo lo de adentro: iniciar, callback, error,
- * prueba), `/salir`, `/api/salud` (el latido del deploy, sin datos), los
+ * prueba), `/salir`, `/api/salud`, `/api/subidas/<id>` (se autentica con el token del enlace, O4) (el latido del deploy, sin datos), los
  * íconos y el logo de la pantalla de entrada. `_next/*` queda afuera del
  * `matcher`: son los archivos de la app, sin datos.
  */
@@ -32,6 +32,7 @@ function esPublica(ruta: string): boolean {
   return (
     PUBLICAS_EXACTAS.has(ruta) ||
     ruta.startsWith("/ingresar/") ||
+    ruta.startsWith("/api/subidas/") ||
     LOGO.test(ruta)
   );
 }

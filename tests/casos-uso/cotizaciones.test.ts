@@ -535,7 +535,7 @@ describe("el documento", () => {
     ).toEqual(["archivo", "importe"]);
   });
 
-  test("el tope es de 10 MB: 10 MB justos entran y 10 MB más un byte, no", async () => {
+  test("el tope es de 100 MB: 100 MB justos entran y 100 MB más un byte, no", async () => {
     const lleno = (bytes: number) => {
       const contenido = new Uint8Array(bytes);
       contenido.set(PDF);
@@ -548,7 +548,7 @@ describe("el documento", () => {
       archivo("grande.pdf", lleno(TOPE_DE_DOCUMENTO + 1)),
     );
 
-    expect(demasiado.archivo).toContain("10 MB");
+    expect(demasiado.archivo).toContain("100 MB");
     expect(await filas()).toEqual(antes);
     const id = await cargar({}, archivo("justo.pdf", lleno(TOPE_DE_DOCUMENTO)));
     const { documentoId } = await cliente().cotizacion.findUniqueOrThrow({

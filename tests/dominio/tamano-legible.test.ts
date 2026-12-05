@@ -15,6 +15,6 @@ test.each([
   expect(tamanoLegible(bytes)).toBe(texto);
 });
 
-test("el tope de un documento es de 10 MB: 10.485.760 bytes", () => {
-  expect(TOPE_DE_DOCUMENTO).toBe(10_485_760);
+test("el tope de un documento es de 100 MB: 104.857.600 bytes", () => {
+  expect(TOPE_DE_DOCUMENTO).toBe(104_857_600);
 });

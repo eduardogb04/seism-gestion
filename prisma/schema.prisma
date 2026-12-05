@@ -169,6 +169,7 @@ model Usuario {
   asistenteMensajes      AsistenteMensaje[]
   asistentePropuestas    AsistentePropuesta[]
   asistenteAdjuntos      AsistenteAdjunto[]
+  subidas                Subida[]
 
   @@map("usuarios")
 }
@@ -1377,4 +1378,36 @@ model AsistenteAdjunto {
 
   @@index([usuarioId, creadoEn])
   @@map("asistente_adjuntos")
+}
+
+enum EstadoSubida {
+  pendiente
+  recibida
+  usada
+  vencida
+
+  @@map("estado_subida")
+}
+
+// Una subida en dos pasos (O4): el enlace de un solo uso que se le da a una IA para
+// mandar un archivo de hasta 100 MB. En la base solo el hash del token; los bytes
+// esperan en el almacén (`referencia`) hasta que una operación los toma.
+model Subida {
+  id              String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  usuarioId       String       @map("usuario_id") @db.Uuid
+  usuario         Usuario      @relation(fields: [usuarioId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  tokenHash       String       @map("token_hash")
+  nombre          String       @db.VarChar(200)
+  tamanoDeclarado Int          @map("tamano_declarado")
+  estado          EstadoSubida @default(pendiente)
+  referencia      String?
+  tamano          Int?
+  expiraEn        DateTime     @map("expira_en") @db.Timestamptz(3)
+  creadoEn        DateTime     @map("creado_en") @db.Timestamptz(3)
+  recibidaEn      DateTime?    @map("recibida_en") @db.Timestamptz(3)
+  usadaEn         DateTime?    @map("usada_en") @db.Timestamptz(3)
+
+  @@index([usuarioId])
+  @@index([estado, expiraEn])
+  @@map("subidas")
 }

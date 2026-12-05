@@ -10,8 +10,9 @@ import { OPERACIONES_DE_DOCUMENTOS } from "./documentos.ts";
 import { OPERACIONES_DE_EGRESOS } from "./egresos.ts";
 import { OPERACIONES_DE_INICIO } from "./inicio.ts";
 import type { Operacion } from "./operacion.ts";
-import { OPERACIONES_DE_SERVICIOS } from "./servicios.ts";
 import { OPERACIONES_DE_REPORTES } from "./reportes.ts";
+import { OPERACIONES_DE_SERVICIOS } from "./servicios.ts";
+import { OPERACIONES_DE_SUBIDAS } from "./subidas.ts";
 import { OPERACIONES_DE_SUELDOS } from "./sueldos.ts";
 import { OPERACIONES_DE_USUARIOS } from "./usuarios.ts";
 
@@ -26,6 +27,7 @@ export const OPERACIONES: readonly Operacion[] = [
   ...OPERACIONES_DE_REPORTES,
   ...OPERACIONES_DE_DOCUMENTOS,
   ...OPERACIONES_DE_INICIO,
+  ...OPERACIONES_DE_SUBIDAS,
 ];
 
 export function operacionPorNombre(nombre: string): Operacion | undefined {

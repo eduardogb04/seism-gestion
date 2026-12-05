@@ -300,7 +300,7 @@ export const cargarCotizacion = definirOperacion({
     "Carga una cotización de un servicio con su documento (obligatorio, va como archivo adjunto): fecha, importe con su moneda y vigencia en días. Desde la segunda versión pide el motivo de la revisión. Devuelve su id y su versión.",
   tipo: "escritura",
   usaIa: false,
-  adjunto: "obligatorio",
+  adjunto: "opcional",
   entrada: z
     .object({
       servicioId: id(),
@@ -344,7 +344,7 @@ export const cargarDocumentoDeAlcance = definirOperacion({
     "Carga un documento de alcance de un servicio (el archivo va como adjunto, es obligatorio).",
   tipo: "escritura",
   usaIa: false,
-  adjunto: "obligatorio",
+  adjunto: "opcional",
   entrada: SOLO_SERVICIO,
   async ejecutar({ actor }, { servicioId }, archivo) {
     aprobado(

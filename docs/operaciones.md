@@ -160,3 +160,498 @@ Borra un recordatorio o reunión del calendario (baja lógica). Pedir confirmaci
 | Campo | Tipo | Obligatorio | Restricciones |
 |---|---|---|---|
 | id | string | sí | formato uuid |
+
+### servicios.crear
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Da de alta un servicio de un cliente: tipo, título, contratación (puntual o recurrente), responsable, fecha de pedido y, si es recurrente, su vigencia. Pide antes el cliente y el tipo de servicio (servicios.crear_cliente, servicios.crear_tipo). Devuelve el id del servicio nuevo, que arranca en «Creado».
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| clienteId | string | no | máx. largo 64 |
+| tipoServicioId | string | no | máx. largo 64 |
+| titulo | string | no | máx. largo 5000 |
+| modalidad | string | no | máx. largo 40 |
+| responsableId | string | no | máx. largo 64 |
+| fechaPedido | string | no | máx. largo 10 |
+| llevaFactura | boolean o string | no |  |
+| vigenciaDesde | string | no | máx. largo 10 |
+| vigenciaHasta | string | no | máx. largo 10 |
+| observaciones | string | no | máx. largo 5000 |
+
+### servicios.crear_tipo
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Da de alta un tipo de servicio activo con su nombre y su modalidad de contratación. Se usa desde el alta de un servicio cuando falta el tipo. Devuelve su id y su nombre.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| nombre | string | sí | máx. largo 500 |
+| modalidad | string | sí | máx. largo 40 |
+
+### servicios.crear_cliente
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Da de alta un cliente desde el alta de un servicio, con los mismos campos y validaciones del catálogo de clientes. Devuelve su id y su nombre (razón social).
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| razonSocial | string | no | máx. largo 500 |
+| cuit | string | no | máx. largo 500 |
+| condicionIva | `responsable_inscripto` \| `monotributo` \| `exento` \| `consumidor_final` \| `no_alcanzado` | no |  |
+| domicilio | string | no | máx. largo 500 |
+| localidad | string | no | máx. largo 500 |
+| provincia | `ciudad_autonoma_de_buenos_aires` \| `buenos_aires` \| `catamarca` \| `chaco` \| `chubut` \| `cordoba` \| `corrientes` \| `entre_rios` \| `formosa` \| `jujuy` \| `la_pampa` \| `la_rioja` \| `mendoza` \| `misiones` \| `neuquen` \| `rio_negro` \| `salta` \| `san_juan` \| `san_luis` \| `santa_cruz` \| `santa_fe` \| `santiago_del_estero` \| `tierra_del_fuego` \| `tucuman` | no |  |
+| codigoPostal | string | no | máx. largo 500 |
+| esCliente | boolean o `on` \| `true` \| `false` \| `` | no |  |
+| nombreCorto | string | no | máx. largo 500 |
+| grupoId | string | no | máx. largo 64 |
+| contactoNombre | string | no | máx. largo 500 |
+| contactoTelefono | string | no | máx. largo 500 |
+| contactoEmail | string | no | máx. largo 500 |
+| emailFacturacion | string | no | máx. largo 500 |
+| observaciones | string | no | máx. largo 5000 |
+
+### servicios.editar
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Cambia los datos de un servicio (cliente, tipo, título, contratación, responsable, fechas, vigencia, observaciones) con las mismas reglas del alta. Pide el id del servicio.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| servicioId | string | sí | máx. largo 64 |
+| clienteId | string | no | máx. largo 64 |
+| tipoServicioId | string | no | máx. largo 64 |
+| titulo | string | no | máx. largo 5000 |
+| modalidad | string | no | máx. largo 40 |
+| responsableId | string | no | máx. largo 64 |
+| fechaPedido | string | no | máx. largo 10 |
+| llevaFactura | boolean o string | no |  |
+| vigenciaDesde | string | no | máx. largo 10 |
+| vigenciaHasta | string | no | máx. largo 10 |
+| observaciones | string | no | máx. largo 5000 |
+| fechaInicioEstimada | string | no | máx. largo 10 |
+
+### servicios.editar_planificacion
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Cambia solo el responsable y la fecha estimada de inicio de un servicio; el resto de sus datos queda como estaba. Se usa en la etapa «Adjudicado».
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| servicioId | string | sí | máx. largo 64 |
+| responsableId | string | no | máx. largo 64 |
+| fechaInicioEstimada | string | no | máx. largo 10 |
+
+### servicios.dar_de_baja
+
+Tipo: destructiva. Usa la IA del sistema: no.
+
+Da de baja un servicio (baja lógica): solo si sigue en «Creado». Pedir confirmación antes.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| servicioId | string | sí | máx. largo 64 |
+
+### servicios.cambiar_estado
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Pasa un servicio a otra etapa (a), con una nota opcional. Al pasar a «En ejecución» pide el inicio real (aaaa-mm-dd). Solo valen las transiciones que ofrece la etapa actual.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| servicioId | string | sí | máx. largo 64 |
+| a | string | sí | máx. largo 40 |
+| nota | string | no | máx. largo 5000 |
+| inicioReal | string | no | máx. largo 10 |
+
+### servicios.guardar_sitios
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Reemplaza los sitios que abarca un servicio. Todos tienen que ser sitios vigentes de su cliente.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| servicioId | string | sí | máx. largo 64 |
+| sitioIds | lista de string | sí | máx. elementos 500 |
+
+### servicios.cargar_cotizacion
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Carga una cotización de un servicio con su documento (obligatorio, va como archivo adjunto): fecha, importe con su moneda y vigencia en días. Desde la segunda versión pide el motivo de la revisión. Devuelve su id y su versión.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| servicioId | string | sí | máx. largo 64 |
+| fecha | string | no | máx. largo 10 |
+| importe | number o string | no |  |
+| importeMoneda | string | no | máx. largo 10 |
+| vigenciaDias | number o string | no |  |
+| motivo | string | no | máx. largo 5000 |
+| observaciones | string | no | máx. largo 5000 |
+
+### servicios.anular_cotizacion
+
+Tipo: destructiva. Usa la IA del sistema: no.
+
+Anula una cotización (baja lógica, con su documento); su versión no se reutiliza. Pedir confirmación antes.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| cotizacionId | string | sí | máx. largo 64 |
+
+### servicios.cargar_documento_de_alcance
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Carga un documento de alcance de un servicio (el archivo va como adjunto, es obligatorio).
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| servicioId | string | sí | máx. largo 64 |
+
+### servicios.cargar_orden_de_compra
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Carga la orden de compra de un servicio: número, fecha, importe sin IVA con su moneda (y tipo de cambio si es en dólares). El documento es opcional y va como adjunto. Devuelve su id.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| servicioId | string | sí | máx. largo 64 |
+| numero | string | no | máx. largo 40 |
+| fecha | string | no | máx. largo 10 |
+| importe | number o string | no |  |
+| importeMoneda | string | no | máx. largo 10 |
+| cambio | number o string | no |  |
+| cambioFuente | string | no | máx. largo 40 |
+| observaciones | string | no | máx. largo 5000 |
+
+### servicios.reemplazar_orden_de_compra
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Carga una orden de compra que reemplaza a la vigente: la anterior queda en la historia con sus facturas. Mismos datos que servicios.cargar_orden_de_compra; el documento es opcional.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| servicioId | string | sí | máx. largo 64 |
+| numero | string | no | máx. largo 40 |
+| fecha | string | no | máx. largo 10 |
+| importe | number o string | no |  |
+| importeMoneda | string | no | máx. largo 10 |
+| cambio | number o string | no |  |
+| cambioFuente | string | no | máx. largo 40 |
+| observaciones | string | no | máx. largo 5000 |
+
+### servicios.ampliar_orden_de_compra
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Amplía la orden de compra vigente con un monto adicional sin IVA; si trae nueva fecha de fin, mueve la vigencia del servicio. El documento es opcional.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| ordenId | string | sí | máx. largo 64 |
+| numero | string | no | máx. largo 40 |
+| fecha | string | no | máx. largo 10 |
+| importe | number o string | no |  |
+| importeMoneda | string | no | máx. largo 10 |
+| nuevaFechaFin | string | no | máx. largo 10 |
+| observaciones | string | no | máx. largo 5000 |
+
+### servicios.anular_ampliacion_de_orden
+
+Tipo: destructiva. Usa la IA del sistema: no.
+
+Anula una ampliación de una orden de compra (baja lógica); la fecha de fin no se revierte. Pedir confirmación antes.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| ampliacionId | string | sí | máx. largo 64 |
+
+### servicios.cambiar_tipo_de_cambio_de_orden
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Completa o cambia el tipo de cambio (pesos por dólar) de una orden de compra ya cargada, con su fuente. Obligatorio si es en dólares; no va si es en pesos.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| ordenId | string | sí | máx. largo 64 |
+| cambio | number o string | no |  |
+| cambioFuente | string | no | máx. largo 40 |
+
+### servicios.anular_orden_de_compra
+
+Tipo: destructiva. Usa la IA del sistema: no.
+
+Anula una orden de compra (baja lógica); se rechaza si tiene facturas vigentes. Pedir confirmación antes.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| ordenId | string | sí | máx. largo 64 |
+
+### servicios.cargar_factura
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Carga una factura de un servicio: letra, punto de venta, número, fecha, vencimiento, importe sin IVA con su moneda (y tipo de cambio si es en dólares), IVA y orden de compra. En un servicio mensual pide el período (periodo, cualquier día del mes). El documento es opcional. Devuelve su id.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| servicioId | string | sí | máx. largo 64 |
+| letra | string | no | máx. largo 10 |
+| puntoVenta | number o string | no |  |
+| numeroComprobante | number o string | no |  |
+| cae | string | no | máx. largo 40 |
+| caeVencimiento | string | no | máx. largo 10 |
+| fecha | string | no | máx. largo 10 |
+| vencimiento | string | no | máx. largo 10 |
+| importe | number o string | no |  |
+| importeMoneda | string | no | máx. largo 10 |
+| cambio | number o string | no |  |
+| cambioFuente | string | no | máx. largo 40 |
+| alicuota | string | no | máx. largo 10 |
+| ordenCompraId | string | no | máx. largo 64 |
+| periodo | string | no | máx. largo 10 |
+
+### servicios.cargar_anticipo
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Carga un anticipo: una factura sin período, contra la orden de compra vigente. Mismos datos fiscales e importe que una factura. El documento es opcional. Devuelve su id.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| servicioId | string | sí | máx. largo 64 |
+| letra | string | no | máx. largo 10 |
+| puntoVenta | number o string | no |  |
+| numeroComprobante | number o string | no |  |
+| cae | string | no | máx. largo 40 |
+| caeVencimiento | string | no | máx. largo 10 |
+| fecha | string | no | máx. largo 10 |
+| vencimiento | string | no | máx. largo 10 |
+| importe | number o string | no |  |
+| importeMoneda | string | no | máx. largo 10 |
+| cambio | number o string | no |  |
+| cambioFuente | string | no | máx. largo 40 |
+| alicuota | string | no | máx. largo 10 |
+| ordenCompraId | string | no | máx. largo 64 |
+
+### servicios.cambiar_tipo_de_cambio_de_factura
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Completa o cambia el tipo de cambio (pesos por dólar) de una factura ya cargada, con su fuente. Obligatorio si es en dólares; no va si es en pesos.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| facturaId | string | sí | máx. largo 64 |
+| cambio | number o string | no |  |
+| cambioFuente | string | no | máx. largo 40 |
+
+### servicios.anular_factura
+
+Tipo: destructiva. Usa la IA del sistema: no.
+
+Anula una factura (baja lógica, con su documento): su número queda libre. Se rechaza si tiene cobros o notas de crédito. Pedir confirmación antes.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| facturaId | string | sí | máx. largo 64 |
+
+### servicios.cargar_ajuste
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Carga una nota de crédito, una nota de débito o una factura adicional de un servicio (ajuste). Las notas piden el comprobante asociado. Con desdeAjusteId se emite el comprobante de un ajuste de facturación aprobado (recargo o descuento) y queda ligado a él. El documento es opcional.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| servicioId | string | sí | máx. largo 64 |
+| ajuste | `nota_credito` \| `nota_debito` \| `adicional` | sí |  |
+| desdeAjusteId | string | no | máx. largo 64 |
+| comprobanteAsociadoId | string | no | máx. largo 64 |
+| letra | string | no | máx. largo 10 |
+| puntoVenta | number o string | no |  |
+| numeroComprobante | number o string | no |  |
+| cae | string | no | máx. largo 40 |
+| caeVencimiento | string | no | máx. largo 10 |
+| fecha | string | no | máx. largo 10 |
+| vencimiento | string | no | máx. largo 10 |
+| importe | number o string | no |  |
+| importeMoneda | string | no | máx. largo 10 |
+| cambio | number o string | no |  |
+| cambioFuente | string | no | máx. largo 40 |
+| alicuota | string | no | máx. largo 10 |
+
+### servicios.anular_ajuste
+
+Tipo: destructiva. Usa la IA del sistema: no.
+
+Anula una nota de crédito, una de débito o una factura adicional, con el motivo de la anulación. Pedir confirmación antes.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| ajusteId | string | sí | máx. largo 64 |
+| motivo | string | no | máx. largo 500 |
+
+### servicios.proponer_ajuste_de_facturacion
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Propone un recargo o un descuento sobre la facturación de un servicio: clase, concepto, motivo y el importe sin IVA (o cantidad por precio unitario). Queda pendiente hasta que un administrador lo apruebe o lo rechace. El documento es opcional.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| servicioId | string | sí | máx. largo 64 |
+| clase | string | no | máx. largo 40 |
+| concepto | string | no | máx. largo 500 |
+| cantidad | string | no | máx. largo 60 |
+| precioUnitario | string | no | máx. largo 40 |
+| importe | string | no | máx. largo 40 |
+| motivo | string | no | máx. largo 5000 |
+
+### servicios.aprobar_ajuste_de_facturacion
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Aprueba un recargo o descuento propuesto. Solo para administradores.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| ajusteDeFacturacionId | string | sí | máx. largo 64 |
+
+### servicios.rechazar_ajuste_de_facturacion
+
+Tipo: destructiva. Usa la IA del sistema: no.
+
+Rechaza un recargo o descuento propuesto, con el motivo del rechazo (obligatorio). Solo para administradores. Pedir confirmación antes.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| ajusteDeFacturacionId | string | sí | máx. largo 64 |
+| motivo | string | no | máx. largo 500 |
+
+### servicios.anular_ajuste_de_facturacion
+
+Tipo: destructiva. Usa la IA del sistema: no.
+
+Anula un recargo o descuento propuesto que todavía está pendiente; solo quien lo cargó. Pedir confirmación antes.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| ajusteDeFacturacionId | string | sí | máx. largo 64 |
+
+### servicios.cobrar_factura
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Registra el cobro de una factura: fecha, importe en la moneda de la factura, cuenta donde entra, tipo de cambio si la cuenta es de otra moneda, número de orden de pago y observaciones. Las retenciones van en la lista retenciones (tipo, jurisdicción, importe, certificado). El documento de la orden de pago es opcional y va como adjunto.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| facturaId | string | sí | máx. largo 64 |
+| fecha | string | no | máx. largo 10 |
+| importe | string | no | máx. largo 40 |
+| cuentaId | string | no | máx. largo 64 |
+| tipoDeCambio | string | no | máx. largo 40 |
+| fuenteDelCambio | string | no | máx. largo 80 |
+| ordenPagoNumero | string | no | máx. largo 80 |
+| observaciones | string | no | máx. largo 5000 |
+| retencion | string | no | máx. largo 40 |
+| retenciones | lista de object | no | máx. elementos 50 |
+
+### servicios.anular_cobro
+
+Tipo: destructiva. Usa la IA del sistema: no.
+
+Anula un cobro (baja lógica, con el documento de su orden de pago): el saldo de la factura vuelve. Pedir confirmación antes.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| cobroId | string | sí | máx. largo 64 |
+
+### servicios.cambiar_modalidad_de_facturacion
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Elige o cambia la modalidad de facturación de un servicio. En mensual pide la cuota mensual sin IVA y el mes de inicio (desde); al cambiar se dan de baja las cuotas que tenía.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| servicioId | string | sí | máx. largo 64 |
+| modalidad | string | no | máx. largo 40 |
+| cuota | string | no | máx. largo 40 |
+| desde | string | no | máx. largo 10 |
+
+### servicios.ajustar_cuota
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Registra un ajuste de la cuota mensual de un servicio mensual: la cuota nueva sin IVA y el mes desde el que rige.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| servicioId | string | sí | máx. largo 64 |
+| cuota | string | no | máx. largo 40 |
+| desde | string | no | máx. largo 10 |
+
+### tipo_de_cambio.cotizacion_del_dia
+
+Tipo: lectura. Usa la IA del sistema: no.
+
+Trae la cotización del dólar del día (billete o divisa) para cargar el tipo de cambio de un comprobante: valor listo para el campo, fecha y fuente. Devuelve null si no se pudo traer.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| fuente | `billete` \| `divisa` | sí |  |
+
+### servicios.listar
+
+Tipo: lectura. Usa la IA del sistema: no.
+
+Lista los servicios (lo que muestran el tablero y la tabla de Servicios) con su etapa, días en ella, cliente, responsable, importe y el aviso más urgente. Filtros: ver (activos, cerrados o todos), buscar, clienteId, responsable, tipo y, para los cerrados, el período (desde y hasta, aaaa-mm). Devuelve también las opciones de cada filtro.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| ver | `activos` \| `cerrados` \| `todos` | no |  |
+| buscar | string | no | máx. largo 200 |
+| clienteId | string | no | máx. largo 64 |
+| responsable | string | no | máx. largo 64 |
+| tipo | string | no | máx. largo 64 |
+| desde | string | no | máx. largo 7 |
+| hasta | string | no | máx. largo 7 |
+| mes | string | no | máx. largo 7 |
+
+### servicios.ver
+
+Tipo: lectura. Usa la IA del sistema: no.
+
+Trae todo lo de un servicio en una sola salida: datos, etapa e historial, sitios, cotizaciones, documentos de alcance, órdenes de compra con su saldo, facturas, cobranza y avance, ajustes y ajustes de facturación, facturación, hitos y recursos, vencimientos y sucesos.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| servicioId | string | sí | máx. largo 64 |
+
+### servicios.por_cobrar
+
+Tipo: lectura. Usa la IA del sistema: no.
+
+Lista las facturas con saldo por cobrar (lo que muestra «Por cobrar»), por vencimiento o por la columna que se pida (orden: vencimiento, factura, servicio, cliente; direccion: asc o desc), con lo vencido y los saldos por moneda. Filtros: cliente (id) y vencidos (solo lo vencido).
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| orden | `vencimiento` \| `factura` \| `servicio` \| `cliente` | no |  |
+| direccion | `asc` \| `desc` | no |  |
+| cliente | string | no | máx. largo 64 |
+| vencidos | boolean o string | no |  |

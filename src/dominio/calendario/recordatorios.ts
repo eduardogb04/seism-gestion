@@ -222,6 +222,44 @@ function plegar(linea: string): string {
   return renglones.join(`${SALTO} `);
 }
 
+const CABECERA_ICS = [
+  "BEGIN:VCALENDAR",
+  "VERSION:2.0",
+  "PRODID:-//SeisM//Gestion//ES",
+  "CALSCALE:GREGORIAN",
+  "BEGIN:VTIMEZONE",
+  `TZID:${ZONA_DE_SALIDA}`,
+  "BEGIN:STANDARD",
+  "TZOFFSETFROM:-0300",
+  "TZOFFSETTO:-0300",
+  "TZNAME:-03",
+  "DTSTART:19700101T000000",
+  "END:STANDARD",
+  "END:VTIMEZONE",
+];
+
+/** Las líneas `DTSTART` y `DTEND`: de todo el día si no hay hora. */
+function lineasDeFecha(
+  fecha: string,
+  hora: string | null,
+  duracionMinutos: number | null,
+): string[] {
+  if (hora === null) {
+    return [
+      `DTSTART;VALUE=DATE:${sinGuiones(fecha)}`,
+      `DTEND;VALUE=DATE:${sinGuiones(aTexto(sumarDias(dia(fecha), 1)))}`,
+    ];
+  }
+  const fin = finDe(fecha, hora, duracionMinutos);
+  return [
+    `DTSTART;TZID=${ZONA_DE_SALIDA}:${sinGuiones(fecha)}T${sinPuntos(hora)}`,
+    `DTEND;TZID=${ZONA_DE_SALIDA}:${sinGuiones(fin.fecha)}T${sinPuntos(fin.hora)}`,
+  ];
+}
+
+const comoArchivo = (lineas: readonly string[]): string =>
+  `${lineas.map(plegar).join(SALTO)}${SALTO}`;
+
 /**
  * El archivo `.ics` de un recordatorio: un solo VEVENT, con su regla si se
  * repite. `ahoraUtc` es `AAAAMMDDTHHMMSSZ`, para el sello de creación.
@@ -231,35 +269,12 @@ export function archivoIcs(
   ahoraUtc: string,
 ): string {
   const lineas = [
-    "BEGIN:VCALENDAR",
-    "VERSION:2.0",
-    "PRODID:-//SeisM//Gestion//ES",
-    "CALSCALE:GREGORIAN",
-    "BEGIN:VTIMEZONE",
-    `TZID:${ZONA_DE_SALIDA}`,
-    "BEGIN:STANDARD",
-    "TZOFFSETFROM:-0300",
-    "TZOFFSETTO:-0300",
-    "TZNAME:-03",
-    "DTSTART:19700101T000000",
-    "END:STANDARD",
-    "END:VTIMEZONE",
+    ...CABECERA_ICS,
     "BEGIN:VEVENT",
     `UID:${r.id}@seism-gestion`,
     `DTSTAMP:${ahoraUtc}`,
+    ...lineasDeFecha(r.fecha, r.hora, r.duracionMinutos),
   ];
-  if (r.hora === null) {
-    lineas.push(
-      `DTSTART;VALUE=DATE:${sinGuiones(r.fecha)}`,
-      `DTEND;VALUE=DATE:${sinGuiones(aTexto(sumarDias(dia(r.fecha), 1)))}`,
-    );
-  } else {
-    const fin = finDe(r.fecha, r.hora, r.duracionMinutos);
-    lineas.push(
-      `DTSTART;TZID=${ZONA_DE_SALIDA}:${sinGuiones(r.fecha)}T${sinPuntos(r.hora)}`,
-      `DTEND;TZID=${ZONA_DE_SALIDA}:${sinGuiones(fin.fecha)}T${sinPuntos(fin.hora)}`,
-    );
-  }
   const regla = reglaDeRepeticion(r);
   if (regla !== null) {
     lineas.push(`RRULE:${regla}`);
@@ -272,5 +287,47 @@ export function archivoIcs(
     lineas.push(`DESCRIPTION:${escapar(r.descripcion)}`);
   }
   lineas.push("END:VEVENT", "END:VCALENDAR");
-  return `${lineas.map(plegar).join(SALTO)}${SALTO}`;
+  return comoArchivo(lineas);
+}
+
+/** Una entrada del feed de suscripción: ya ocurrió en su fecha, sin regla de repetición. */
+export type EventoDeFeed = {
+  /** Estable entre lecturas: el calendario lo usa para no duplicar. */
+  readonly uid: string;
+  readonly fecha: string;
+  readonly hora: string | null;
+  readonly titulo: string;
+  readonly descripcion: string | null;
+  /** La entrada en el sistema. */
+  readonly url: string;
+};
+
+/** El `.ics` de suscripción: un VCALENDAR con un VEVENT por entrada. */
+export function feedIcs(
+  nombre: string,
+  eventos: readonly EventoDeFeed[],
+  ahoraUtc: string,
+): string {
+  const lineas = [
+    ...CABECERA_ICS,
+    `X-WR-CALNAME:${escapar(nombre)}`,
+    `X-WR-TIMEZONE:${ZONA_DE_SALIDA}`,
+    "REFRESH-INTERVAL;VALUE=DURATION:PT1H",
+    "X-PUBLISHED-TTL:PT1H",
+  ];
+  for (const e of eventos) {
+    lineas.push(
+      "BEGIN:VEVENT",
+      `UID:${e.uid}@seism-gestion`,
+      `DTSTAMP:${ahoraUtc}`,
+      ...lineasDeFecha(e.fecha, e.hora, null),
+      `SUMMARY:${escapar(e.titulo)}`,
+    );
+    if (e.descripcion !== null) {
+      lineas.push(`DESCRIPTION:${escapar(e.descripcion)}`);
+    }
+    lineas.push(`URL:${e.url}`, "END:VEVENT");
+  }
+  lineas.push("END:VCALENDAR");
+  return comoArchivo(lineas);
 }

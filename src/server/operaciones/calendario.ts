@@ -12,6 +12,11 @@ import {
 } from "../../dominio/calendario/recordatorios.ts";
 import { armado } from "../../infraestructura/arranque/armado.ts";
 import {
+  cortarEnlace,
+  estadoDeSuscripcion,
+  generarEnlace,
+} from "../calendario-suscripcion.ts";
+import {
   definirOperacion,
   type Llamador,
   type Operacion,
@@ -181,6 +186,39 @@ export const borrarRecordatorio = definirOperacion({
   },
 });
 
+export const generarEnlaceDeSuscripcion = definirOperacion({
+  nombre: "calendario.generar_enlace_de_suscripcion",
+  descripcion:
+    "Genera el enlace secreto (.ics) para suscribir el calendario propio en Google Calendar, Outlook o el celular: muestra lo mismo que /calendario, sin importes. Devuelve la url, que se muestra una sola vez. Si ya había uno, el anterior deja de andar.",
+  tipo: "escritura",
+  usaIa: false,
+  entrada: z.object({}).strict(),
+  ejecutar: (llamador) => generarEnlace(String(llamador.actor.usuarioId)),
+});
+
+export const cortarEnlaceDeSuscripcion = definirOperacion({
+  nombre: "calendario.cortar_enlace_de_suscripcion",
+  descripcion:
+    "Corta el enlace de suscripción del calendario propio: deja de andar ya, en todos los calendarios donde se haya pegado. Pedir confirmación antes.",
+  tipo: "destructiva",
+  usaIa: false,
+  entrada: z.object({}).strict(),
+  async ejecutar(llamador) {
+    await cortarEnlace(String(llamador.actor.usuarioId));
+    return { ok: true as const };
+  },
+});
+
+export const estadoDeSuscripcionDelCalendario = definirOperacion({
+  nombre: "calendario.estado_de_suscripcion",
+  descripcion:
+    "Dice si la persona tiene un enlace de suscripción del calendario activo, desde cuándo y cuándo se leyó por última vez. No devuelve el enlace.",
+  tipo: "lectura",
+  usaIa: false,
+  entrada: z.object({}).strict(),
+  ejecutar: (llamador) => estadoDeSuscripcion(String(llamador.actor.usuarioId)),
+});
+
 export const OPERACIONES_DE_CALENDARIO: readonly Operacion[] = [
   verCalendario,
   verRecordatorio,
@@ -189,4 +227,7 @@ export const OPERACIONES_DE_CALENDARIO: readonly Operacion[] = [
   marcarRecordatorioHecho,
   terminarRepeticion,
   borrarRecordatorio,
+  generarEnlaceDeSuscripcion,
+  cortarEnlaceDeSuscripcion,
+  estadoDeSuscripcionDelCalendario,
 ];

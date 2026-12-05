@@ -6,6 +6,7 @@
 
 import { connection } from "next/server.js";
 import { haceCuanto } from "../../../casos-uso/salud/hace-cuanto.ts";
+import { estadoDeSuscripcion } from "../../../server/calendario-suscripcion.ts";
 import {
   type ConexionDeIa,
   conexionesVigentes,
@@ -16,6 +17,7 @@ import { Marco } from "../../_ui/marco.tsx";
 import { sesionExigida } from "../../(auth)/sesion-actual.ts";
 import { CopiarUrl } from "./copiar-url.tsx";
 import { Desconectar } from "./desconectar.tsx";
+import { SuscripcionDelCalendario } from "./suscripcion-del-calendario.tsx";
 
 const RUTA = "/configuracion/conexiones-ia";
 
@@ -71,9 +73,10 @@ export default async function ConexionesDeIa() {
   const { usuario } = await sesionExigida();
   const ahora = new Date();
   const esAdmin = usuario.rol === "administrador";
-  const [mias, todas] = await Promise.all([
+  const [mias, todas, suscripcion] = await Promise.all([
     conexionesVigentes(String(usuario.id), ahora),
     esAdmin ? conexionesVigentes(null, ahora) : Promise.resolve([]),
+    estadoDeSuscripcion(String(usuario.id)),
   ]);
   return (
     <Marco email={usuario.email} rol={usuario.rol} rutaActual={RUTA}>
@@ -90,6 +93,42 @@ export default async function ConexionesDeIa() {
         </header>
         <CopiarUrl url={recursoDe(urlPublica())} />
         <Lista conexiones={mias} conUsuario={false} ahora={ahora.getTime()} />
+        <section className="flex flex-col gap-3">
+          <header>
+            <h2 className="m-0 text-lg font-semibold">
+              Tu calendario en Google, Outlook o el celular
+            </h2>
+            <p className="m-0 mt-1 text-texto-2">
+              Un enlace propio que muestra ahí tus vencimientos y recordatorios,
+              sin importes, y se actualiza solo.
+            </p>
+          </header>
+          {suscripcion.activa ? (
+            <p className="m-0 text-[13px] text-texto-3">
+              Enlace activo
+              {suscripcion.creadaEn === null
+                ? ""
+                : ` desde ${haceCuanto(ahora.getTime() - new Date(suscripcion.creadaEn).getTime())}`}
+              {" · último uso "}
+              {suscripcion.ultimoUso === null
+                ? "nunca"
+                : haceCuanto(
+                    ahora.getTime() - new Date(suscripcion.ultimoUso).getTime(),
+                  )}
+            </p>
+          ) : null}
+          <SuscripcionDelCalendario activa={suscripcion.activa} />
+          <ol className="m-0 list-decimal pl-5 text-[13px] text-texto-2">
+            <li>Generá el enlace y copialo.</li>
+            <li>
+              En Google Calendar: «Otros calendarios» → «Desde URL», y pegalo.
+            </li>
+            <li>
+              Listo: aparece como un calendario más. Google lo vuelve a leer
+              cada tanto, así que los cambios pueden tardar unas horas.
+            </li>
+          </ol>
+        </section>
         {esAdmin ? (
           <section className="flex flex-col gap-3">
             <h2 className="m-0 text-lg font-semibold">Todas las conexiones</h2>

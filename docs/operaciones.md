@@ -161,6 +161,30 @@ Borra un recordatorio o reunión del calendario (baja lógica). Pedir confirmaci
 |---|---|---|---|
 | id | string | sí | formato uuid |
 
+### calendario.generar_enlace_de_suscripcion
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Genera el enlace secreto (.ics) para suscribir el calendario propio en Google Calendar, Outlook o el celular: muestra lo mismo que /calendario, sin importes. Devuelve la url, que se muestra una sola vez. Si ya había uno, el anterior deja de andar.
+
+Sin campos de entrada.
+
+### calendario.cortar_enlace_de_suscripcion
+
+Tipo: destructiva. Usa la IA del sistema: no.
+
+Corta el enlace de suscripción del calendario propio: deja de andar ya, en todos los calendarios donde se haya pegado. Pedir confirmación antes.
+
+Sin campos de entrada.
+
+### calendario.estado_de_suscripcion
+
+Tipo: lectura. Usa la IA del sistema: no.
+
+Dice si la persona tiene un enlace de suscripción del calendario activo, desde cuándo y cuándo se leyó por última vez. No devuelve el enlace.
+
+Sin campos de entrada.
+
 ### servicios.crear
 
 Tipo: escritura. Usa la IA del sistema: no.

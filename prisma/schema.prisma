@@ -170,6 +170,7 @@ model Usuario {
   asistentePropuestas    AsistentePropuesta[]
   asistenteAdjuntos      AsistenteAdjunto[]
   subidas                Subida[]
+  calendarioSuscripciones CalendarioSuscripcion[]
 
   @@map("usuarios")
 }
@@ -1470,4 +1471,20 @@ model Subida {
   @@index([usuarioId])
   @@index([estado, expiraEn])
   @@map("subidas")
+}
+
+// El enlace de suscripción iCal de un usuario (O6): un .ics secreto que se pega en Google Calendar,
+// Outlook o el celular. En la base solo el hash del token; una activa por usuario (generar otra
+// revoca la anterior). No guarda eventos: el feed lee de la misma agenda.
+model CalendarioSuscripcion {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  usuarioId  String    @map("usuario_id") @db.Uuid
+  usuario    Usuario   @relation(fields: [usuarioId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  tokenHash  String    @unique @map("token_hash")
+  creadoEn   DateTime  @map("creado_en") @db.Timestamptz(3)
+  revocadoEn DateTime? @map("revocado_en") @db.Timestamptz(3)
+  ultimoUso  DateTime? @map("ultimo_uso") @db.Timestamptz(3)
+
+  @@index([usuarioId])
+  @@map("calendario_suscripciones")
 }

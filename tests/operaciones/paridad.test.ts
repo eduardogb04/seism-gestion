@@ -6,6 +6,14 @@ import { expect, it } from "vitest";
 const MIGRADOS = [
   "src/app/configuracion/usuarios/acciones.ts",
   "src/app/calendario/acciones.ts",
+  "src/app/catalogo/_abm/acciones.ts",
+  "src/app/catalogo/camiones/[id]/acciones.ts",
+  "src/app/catalogo/grupos/acciones.ts",
+  "src/app/configuracion/ia/acciones.ts",
+  "src/app/configuracion/impuestos/acciones.ts",
+  "src/app/egresos/acciones.ts",
+  "src/app/reportes/acciones.ts",
+  "src/app/sueldos/acciones.ts",
 ];
 
 /** Fuera del registro a propósito. */
@@ -19,16 +27,8 @@ const EXCLUIDOS = [
 
 /** Todavía sin migrar (próximas tandas). Un archivo nuevo tiene que entrar en una lista. */
 const PENDIENTES = [
-  "src/app/catalogo/_abm/acciones.ts",
-  "src/app/catalogo/camiones/[id]/acciones.ts",
-  "src/app/catalogo/grupos/acciones.ts",
-  "src/app/configuracion/ia/acciones.ts",
-  "src/app/configuracion/impuestos/acciones.ts",
-  "src/app/egresos/acciones.ts",
-  "src/app/reportes/acciones.ts",
   "src/app/servicios/[id]/acciones-de-camiones.ts",
   "src/app/servicios/acciones.ts",
-  "src/app/sueldos/acciones.ts",
 ];
 
 function recorrer(carpeta: string): string[] {

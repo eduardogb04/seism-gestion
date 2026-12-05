@@ -2,9 +2,10 @@
 
 /**
  * Las acciones de escritura de todos los ABM (F1-03, ADR 0031). Las pantallas
- * del molde les atan el nombre de la entidad (y el id): llegan de afuera. El
- * `Actor` sale solo de la sesión, y si esa persona puede escribir lo decide el
- * caso de uso.
+ * del molde les atan el nombre de la entidad (y el id): llegan de afuera. Pasan
+ * por el registro de operaciones (`<entidad>.crear`, `.editar`, `.dar_de_baja`):
+ * el `Actor` sale solo de la sesión, y si esa persona puede escribir lo decide
+ * el caso de uso.
  *
  * Si pasó, redirigen al listado, con la búsqueda, el orden y la página que
  * tenía (`vuelta`, lo que va después del `?`: cambia los parámetros del
@@ -15,59 +16,43 @@
  */
 
 import { redirect } from "next/navigation.js";
-import type { ErroresPorCampo } from "../../../casos-uso/abm/abm.ts";
-import type {
-  DefinicionAbm,
-  Escrito,
-} from "../../../casos-uso/abm/definicion.ts";
 import { conDefinicion } from "../../../casos-uso/abm/definiciones.ts";
-import type { ArchivoSubido } from "../../../casos-uso/documentos/documentos.ts";
 import { pantallaDeCodigo } from "../../../casos-uso/sesion/errores.ts";
-import type { Actor } from "../../../dominio/compartido/actor.ts";
-import { armado } from "../../../infraestructura/arranque/armado.ts";
-import type { EntidadAbm } from "../../../puertos/repositorios/abm.ts";
+import { escriturasDe } from "../../../server/operaciones/catalogo.ts";
+import type { ResultadoDeOperacion } from "../../../server/operaciones/ejecutar.ts";
 import type { EstadoFormulario } from "../../_ui/formulario-abm.tsx";
+import {
+  ejecutarDesdePantalla,
+  soloCamposDe,
+} from "../../_ui/operacion-desde-pantalla.ts";
 import { volverEnElLugar } from "../../_ui/volver-en-el-lugar.ts";
-import { conActorDeSesion } from "../../(auth)/sesion-actual.ts";
 import { archivoSubidoEn, escritoEn } from "./escrito.ts";
 
-type Escritura =
-  | { readonly ok: true }
-  | { readonly ok: false; readonly errores: ErroresPorCampo };
+/** Una entidad que no es de ningún ABM: lo que contestaba el caso de uso, `DOM-0009`. */
+const SIN_ENTIDAD = (escrito: Record<string, string>): EstadoFormulario => ({
+  escrito,
+  errores: {},
+  error: pantallaDeCodigo("DOM-0009"),
+});
 
-async function escribir(
+async function terminar(
+  escrito: Record<string, string>,
   entidad: string,
   vuelta: string,
-  formulario: FormData,
-  trabajo: <E extends EntidadAbm>(
-    actor: Actor,
-    definicion: DefinicionAbm<E>,
-    escrito: Escrito,
-    archivo: ArchivoSubido | null,
-  ) => Promise<Escritura>,
+  resultado: ResultadoDeOperacion<unknown>,
   // La baja vuelve siempre al listado: la ventana `?baja=` es de un registro que ya no está.
   { navegar = false }: { readonly navegar?: boolean } = {},
 ): Promise<EstadoFormulario> {
-  const escrito = escritoEn(formulario);
-  const archivo = await archivoSubidoEn(formulario);
-  const resultado = await conActorDeSesion((actor) =>
-    conDefinicion(entidad, async (definicion) => {
-      const escritura = await trabajo(actor, definicion, escrito, archivo);
-      return escritura.ok
-        ? { ruta: `${definicion.ruta}?${vuelta}` }
-        : { errores: escritura.errores };
-    }),
-  );
   if (!resultado.ok) {
-    return { escrito, errores: {}, error: pantallaDeCodigo(resultado.codigo) };
+    return resultado.codigo === "ENTRADA"
+      ? { escrito, errores: resultado.errores ?? {} }
+      : { escrito, errores: {}, error: pantallaDeCodigo(resultado.codigo) };
   }
-  if ("errores" in resultado.valor) {
-    return { escrito, errores: resultado.valor.errores };
-  }
+  const ruta = `${conDefinicion(entidad, (definicion) => definicion.ruta)}?${vuelta}`;
   if (navegar) {
-    redirect(resultado.valor.ruta);
+    redirect(ruta);
   }
-  await volverEnElLugar(resultado.valor.ruta, { conParametros: true });
+  await volverEnElLugar(ruta, { conParametros: true });
   return { escrito, errores: {}, hecho: true };
 }
 
@@ -77,12 +62,20 @@ export async function crearRegistro(
   _previo: EstadoFormulario,
   formulario: FormData,
 ): Promise<EstadoFormulario> {
-  return escribir(
+  const escrito = escritoEn(formulario);
+  const op = escriturasDe(entidad)?.crear;
+  if (op === undefined) {
+    return SIN_ENTIDAD(escrito);
+  }
+  return terminar(
+    escrito,
     entidad,
     vuelta,
-    formulario,
-    (actor, definicion, escrito, archivo) =>
-      armado().abm.crear(actor, definicion, escrito, archivo),
+    await ejecutarDesdePantalla(
+      op,
+      soloCamposDe(op.entrada, escrito),
+      await archivoSubidoEn(formulario),
+    ),
   );
 }
 
@@ -93,12 +86,20 @@ export async function guardarRegistro(
   _previo: EstadoFormulario,
   formulario: FormData,
 ): Promise<EstadoFormulario> {
-  return escribir(
+  const escrito = escritoEn(formulario);
+  const op = escriturasDe(entidad)?.editar;
+  if (op === undefined) {
+    return SIN_ENTIDAD(escrito);
+  }
+  return terminar(
+    escrito,
     entidad,
     vuelta,
-    formulario,
-    (actor, definicion, escrito, archivo) =>
-      armado().abm.guardar(actor, definicion, id, escrito, archivo),
+    await ejecutarDesdePantalla(
+      op,
+      { ...soloCamposDe(op.entrada, escrito), id },
+      await archivoSubidoEn(formulario),
+    ),
   );
 }
 
@@ -110,14 +111,16 @@ export async function darDeBajaRegistro(
   _previo: EstadoFormulario,
   formulario: FormData,
 ): Promise<EstadoFormulario> {
-  return escribir(
+  const escrito = escritoEn(formulario);
+  const op = escriturasDe(entidad)?.darDeBaja;
+  if (op === undefined) {
+    return SIN_ENTIDAD(escrito);
+  }
+  return terminar(
+    escrito,
     entidad,
     vuelta,
-    formulario,
-    async (actor, definicion) => {
-      await armado().abm.marcarEliminado(actor, definicion, id);
-      return { ok: true };
-    },
+    await ejecutarDesdePantalla(op, { id }),
     { navegar: true },
   );
 }

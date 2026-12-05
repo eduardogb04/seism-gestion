@@ -12,7 +12,10 @@ import {
   ejecutarOperacion,
   type ResultadoDeOperacion,
 } from "../../server/operaciones/ejecutar.ts";
-import type { Operacion } from "../../server/operaciones/operacion.ts";
+import type {
+  ArchivosPorFila,
+  Operacion,
+} from "../../server/operaciones/operacion.ts";
 import { DESTINO_SIN_SESION, sesionExigida } from "../(auth)/sesion-actual.ts";
 
 /** Arma el `Llamador` con la sesión (sin sesión redirige a AUT-0002) y corre la operación. */
@@ -20,6 +23,7 @@ export async function ejecutarDesdePantalla<E extends z.ZodObject, S>(
   op: Operacion<E, S>,
   entradaCruda: unknown,
   adjunto: ArchivoSubido | null = null,
+  porFila: ArchivosPorFila = {},
 ): Promise<ResultadoDeOperacion<S>> {
   const sesion = await sesionExigida();
   const actor = actorDeSesion(sesion);
@@ -31,6 +35,7 @@ export async function ejecutarDesdePantalla<E extends z.ZodObject, S>(
     { actor, rol: sesion.usuario.rol },
     entradaCruda,
     adjunto,
+    porFila,
   );
   if (!resultado.ok && resultado.codigo === "AUT-0002") {
     redirect(DESTINO_SIN_SESION);

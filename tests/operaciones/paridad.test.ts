@@ -6,6 +6,8 @@ import { expect, it } from "vitest";
 const MIGRADOS = [
   "src/app/configuracion/usuarios/acciones.ts",
   "src/app/calendario/acciones.ts",
+  "src/app/servicios/[id]/acciones-de-camiones.ts",
+  "src/app/servicios/acciones.ts",
 ];
 
 /** Fuera del registro a propósito. */
@@ -26,8 +28,6 @@ const PENDIENTES = [
   "src/app/configuracion/impuestos/acciones.ts",
   "src/app/egresos/acciones.ts",
   "src/app/reportes/acciones.ts",
-  "src/app/servicios/[id]/acciones-de-camiones.ts",
-  "src/app/servicios/acciones.ts",
   "src/app/sueldos/acciones.ts",
 ];
 

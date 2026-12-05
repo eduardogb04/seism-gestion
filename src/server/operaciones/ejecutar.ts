@@ -9,6 +9,7 @@ import {
 } from "../../casos-uso/sesion/errores.ts";
 import type { Codigo } from "../../dominio/compartido/errores/catalogo.ts";
 import {
+  type ArchivosPorFila,
   type Llamador,
   type Operacion,
   RechazoPorCampos,
@@ -44,8 +45,17 @@ export async function ejecutarOperacion<E extends z.ZodObject, S>(
   llamador: Llamador,
   entradaCruda: unknown,
   adjunto: ArchivoSubido | null = null,
+  porFila: ArchivosPorFila = {},
 ): Promise<ResultadoDeOperacion<S>> {
   const uso = op.adjunto ?? "no";
+  if (op.adjuntosPorFila !== true && Object.keys(porFila).length > 0) {
+    return {
+      ok: false,
+      codigo: "ENTRADA",
+      mensaje: ENTRADA_INVALIDA,
+      errores: { archivo: "Esta operación no recibe archivos por fila." },
+    };
+  }
   if (uso === "no" && adjunto !== null) {
     return {
       ok: false,
@@ -74,7 +84,7 @@ export async function ejecutarOperacion<E extends z.ZodObject, S>(
   try {
     return {
       ok: true,
-      valor: await op.ejecutar(llamador, leida.data, adjunto),
+      valor: await op.ejecutar(llamador, leida.data, adjunto, porFila),
     };
   } catch (error) {
     if (error instanceof RechazoPorCampos) {

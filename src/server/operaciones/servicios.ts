@@ -11,18 +11,32 @@
 
 import { z } from "zod";
 import type { ErroresPorCampo } from "../../casos-uso/abm/abm.ts";
+import { CAMIONES } from "../../casos-uso/abm/camiones.ts";
 import { CLIENTES } from "../../casos-uso/abm/clientes.ts";
-import { camposDe, MARCADA } from "../../casos-uso/abm/definicion.ts";
+import {
+  type CamposAbm,
+  camposDe,
+  MARCADA,
+} from "../../casos-uso/abm/definicion.ts";
 import { TIPOS_DE_SERVICIO } from "../../casos-uso/abm/tipos-de-servicio.ts";
 import { nombreDeFila } from "../../casos-uso/compartido/filas-escritas.ts";
 import { AJUSTES } from "../../casos-uso/servicios/ajustes.ts";
+import {
+  CAMPOS_DE_HITO,
+  CAMPOS_DE_RECURSO,
+} from "../../casos-uso/servicios/planificacion.ts";
+import {
+  CAMPOS_DE_DESCARTE,
+  CAMPOS_DE_FECHA,
+  CAMPOS_DE_VENCIMIENTO,
+} from "../../casos-uso/servicios/vencimientos.ts";
 import { armado } from "../../infraestructura/arranque/armado.ts";
 import {
   filtrosDe,
   listadoDeServicios as listadoDeLaPantalla,
 } from "../servicios.ts";
 import { cotizacionDolar } from "../tipo-de-cambio.ts";
-import { entradaDeCampos, escritoDeCampos } from "./campos.ts";
+import { entradaDeCampos, escritoDeCampos, formaDeCampos } from "./campos.ts";
 import {
   definirOperacion,
   type Operacion,
@@ -112,6 +126,16 @@ function aPlano(valor: unknown): unknown {
 }
 
 const OK = { ok: true as const };
+
+/** Como `entradaDeCampos`, pero con las claves propias tipadas (el id queda `string`, no `unknown`). */
+function conCampos<X extends z.ZodRawShape>(campos: CamposAbm, extra: X) {
+  return z
+    .object({
+      ...(formaDeCampos(campos) as Record<never, never>),
+      ...extra,
+    })
+    .strict();
+}
 const SOLO_SERVICIO = z.object({ servicioId: id() }).strict();
 
 // ---------------------------------------------------------------- el servicio
@@ -722,6 +746,7 @@ export const cobrarFactura = definirOperacion({
   tipo: "escritura",
   usaIa: false,
   adjunto: "opcional",
+  adjuntosPorFila: true,
   entrada: z
     .object({
       facturaId: id(),
@@ -736,7 +761,12 @@ export const cobrarFactura = definirOperacion({
       retenciones: z.array(FILA_DE_RETENCION).max(50).optional(),
     })
     .strict(),
-  async ejecutar({ actor }, { facturaId, retenciones, ...datos }, archivo) {
+  async ejecutar(
+    { actor },
+    { facturaId, retenciones, ...datos },
+    archivo,
+    certificados,
+  ) {
     const filas: Record<string, string> = {};
     (retenciones ?? []).forEach((fila, indice) => {
       for (const [campo, valor] of Object.entries(fila)) {
@@ -751,6 +781,7 @@ export const cobrarFactura = definirOperacion({
         facturaId,
         { ...escritoDe(datos), ...filas },
         archivo,
+        certificados,
       ),
     );
     return OK;
@@ -959,6 +990,438 @@ export const servicioPorCobrar = definirOperacion({
   },
 });
 
+// ---------------------------------------------------------------- sucesos
+
+export const registrarSuceso = definirOperacion({
+  nombre: "servicios.registrar_suceso",
+  descripcion:
+    "Carga un suceso (una observación o situación con fecha y tipo) de un cliente: de uno de sus servicios si se pasa servicioId, o suelto del cliente si no. Pide el id del cliente; el servicio tiene que ser de ese cliente y estar en una etapa que admita sucesos.",
+  tipo: "escritura",
+  usaIa: false,
+  entrada: z
+    .object({
+      clienteId: id(),
+      servicioId: id().optional(),
+      fecha: texto(10),
+      texto: texto(),
+      tipo: texto(40),
+    })
+    .strict(),
+  async ejecutar({ actor }, { clienteId, servicioId, ...datos }) {
+    aprobado(
+      await armado().sucesos.crear(
+        actor,
+        { clienteId, servicioId: servicioId ?? null },
+        escritoDe(datos),
+      ),
+    );
+    return OK;
+  },
+});
+
+export const anularSuceso = definirOperacion({
+  nombre: "servicios.anular_suceso",
+  descripcion:
+    "Anula un suceso (baja lógica) con su motivo. Se indica de dónde es con servicioId (el de un servicio) o con clienteId (una situación suelta de ese cliente), uno solo de los dos. Pedir confirmación antes.",
+  tipo: "destructiva",
+  usaIa: false,
+  entrada: z
+    .object({
+      sucesoId: id(),
+      servicioId: id().optional(),
+      clienteId: id().optional(),
+      motivo: texto(),
+    })
+    .strict(),
+  async ejecutar({ actor }, { sucesoId, servicioId, clienteId, motivo }) {
+    if ((servicioId === undefined) === (clienteId === undefined)) {
+      throw new RechazoPorCampos({
+        _: "Indicá servicioId o clienteId, uno solo.",
+      });
+    }
+    const origen =
+      servicioId !== undefined
+        ? { servicioId }
+        : { clienteId: clienteId as string };
+    aprobado(
+      await armado().sucesos.marcarAnulado(
+        actor,
+        origen,
+        sucesoId,
+        escritoDe({ motivo }),
+      ),
+    );
+    return OK;
+  },
+});
+
+// ---------------------------------------------------------------- hitos
+
+export const cargarHito = definirOperacion({
+  nombre: "servicios.cargar_hito",
+  descripcion:
+    "Agrega un hito (un paso a cumplir) al final de la lista de un servicio. Pide el id del servicio y el texto del hito.",
+  tipo: "escritura",
+  usaIa: false,
+  entrada: conCampos(CAMPOS_DE_HITO, { servicioId: id() }),
+  async ejecutar({ actor }, { servicioId, ...datos }) {
+    aprobado(
+      await armado().planificacion.crearHito(
+        actor,
+        servicioId,
+        escritoDeCampos(CAMPOS_DE_HITO, datos),
+      ),
+    );
+    return OK;
+  },
+});
+
+export const editarHito = definirOperacion({
+  nombre: "servicios.editar_hito",
+  descripcion:
+    "Cambia el texto de un hito que todavía no está realizado. Pide el id del hito.",
+  tipo: "escritura",
+  usaIa: false,
+  entrada: conCampos(CAMPOS_DE_HITO, { hitoId: id() }),
+  async ejecutar({ actor }, { hitoId, ...datos }) {
+    aprobado(
+      await armado().planificacion.guardarHito(
+        actor,
+        hitoId,
+        escritoDeCampos(CAMPOS_DE_HITO, datos),
+      ),
+    );
+    return OK;
+  },
+});
+
+const SOLO_HITO = z.object({ hitoId: id() }).strict();
+
+export const quitarHito = definirOperacion({
+  nombre: "servicios.quitar_hito",
+  descripcion:
+    "Quita un hito de la lista de un servicio (baja lógica); no se puede si ya está realizado. Pedir confirmación antes.",
+  tipo: "destructiva",
+  usaIa: false,
+  entrada: SOLO_HITO,
+  async ejecutar({ actor }, { hitoId }) {
+    await armado().planificacion.marcarEliminadoHito(actor, hitoId);
+    return OK;
+  },
+});
+
+export const marcarHito = definirOperacion({
+  nombre: "servicios.marcar_hito",
+  descripcion:
+    "Tilda un hito como realizado (con la fecha de hoy y quien lo tilda) o lo destilda, según realizado sea verdadero o falso.",
+  tipo: "escritura",
+  usaIa: false,
+  entrada: z.object({ hitoId: id(), realizado: z.boolean() }).strict(),
+  async ejecutar({ actor }, { hitoId, realizado }) {
+    await armado().planificacion.cambiarRealizadoDeHito(
+      actor,
+      hitoId,
+      realizado,
+    );
+    return OK;
+  },
+});
+
+export const destildarHitoConMotivo = definirOperacion({
+  nombre: "servicios.destildar_hito_con_motivo",
+  descripcion:
+    "Destilda un hito realizado y deja el motivo como observación del servicio (un suceso con la fecha de hoy). Pide el servicio, su cliente, el hito, el texto del hito y el motivo.",
+  tipo: "escritura",
+  usaIa: false,
+  entrada: z
+    .object({
+      servicioId: id(),
+      clienteId: id(),
+      hitoId: id(),
+      texto: texto(500),
+      motivo: texto(),
+    })
+    .strict(),
+  async ejecutar(
+    { actor },
+    { servicioId, clienteId, hitoId, texto: hito, motivo },
+  ) {
+    const hoy = new Date().toLocaleDateString("en-CA", {
+      timeZone: "America/Argentina/Buenos_Aires",
+    });
+    await armado().planificacion.cambiarRealizadoDeHito(actor, hitoId, false);
+    await armado().sucesos.crear(
+      actor,
+      { clienteId, servicioId },
+      {
+        fecha: hoy,
+        texto: `Hito "${hito ?? ""}" destildado: ${(motivo ?? "").trim()}`,
+        tipo: "observacion",
+      },
+    );
+    return OK;
+  },
+});
+
+export const ordenarHito = definirOperacion({
+  nombre: "servicios.ordenar_hito",
+  descripcion:
+    "Sube o baja un hito un lugar en la lista (sentido: subir o bajar); no se puede si ya está realizado.",
+  tipo: "escritura",
+  usaIa: false,
+  entrada: z
+    .object({ hitoId: id(), sentido: z.enum(["subir", "bajar"]) })
+    .strict(),
+  async ejecutar({ actor }, { hitoId, sentido }) {
+    await armado().planificacion.cambiarOrdenDeHito(actor, hitoId, sentido);
+    return OK;
+  },
+});
+
+const CON_PLANTILLA = z
+  .object({ servicioId: id(), plantilla: texto(64) })
+  .strict();
+
+export const aplicarPlantillaDeHitos = definirOperacion({
+  nombre: "servicios.aplicar_plantilla_de_hitos",
+  descripcion:
+    "Copia al final de los hitos de un servicio los de la plantilla elegida (plantilla es su id). Quedan como hitos propios: cambiar la plantilla después no los toca.",
+  tipo: "escritura",
+  usaIa: false,
+  entrada: CON_PLANTILLA,
+  async ejecutar({ actor }, { servicioId, plantilla }) {
+    await armado().planificacion.crearHitosDePlantilla(
+      actor,
+      servicioId,
+      plantilla ?? "",
+    );
+    return OK;
+  },
+});
+
+// ---------------------------------------------------------------- recursos
+
+export const aplicarPlantillaDeRecursos = definirOperacion({
+  nombre: "servicios.aplicar_plantilla_de_recursos",
+  descripcion:
+    "Copia al final de los recursos de un servicio los de la plantilla elegida (plantilla es su id), sin fechas. Quedan como recursos propios: cambiar la plantilla después no los toca.",
+  tipo: "escritura",
+  usaIa: false,
+  entrada: CON_PLANTILLA,
+  async ejecutar({ actor }, { servicioId, plantilla }) {
+    await armado().planificacion.crearRecursosDePlantilla(
+      actor,
+      servicioId,
+      plantilla ?? "",
+    );
+    return OK;
+  },
+});
+
+export const cargarRecurso = definirOperacion({
+  nombre: "servicios.cargar_recurso",
+  descripcion:
+    "Agrega un recurso (persona, equipo o material) a un servicio: tipo, descripción, cantidad y fechas desde y hasta. Pide el id del servicio.",
+  tipo: "escritura",
+  usaIa: false,
+  entrada: conCampos(CAMPOS_DE_RECURSO, { servicioId: id() }),
+  async ejecutar({ actor }, { servicioId, ...datos }) {
+    aprobado(
+      await armado().planificacion.crearRecurso(
+        actor,
+        servicioId,
+        escritoDeCampos(CAMPOS_DE_RECURSO, datos),
+      ),
+    );
+    return OK;
+  },
+});
+
+export const editarRecurso = definirOperacion({
+  nombre: "servicios.editar_recurso",
+  descripcion:
+    "Cambia los datos de un recurso de un servicio, con las mismas reglas del alta. Pide el id del recurso.",
+  tipo: "escritura",
+  usaIa: false,
+  entrada: conCampos(CAMPOS_DE_RECURSO, { recursoId: id() }),
+  async ejecutar({ actor }, { recursoId, ...datos }) {
+    aprobado(
+      await armado().planificacion.guardarRecurso(
+        actor,
+        recursoId,
+        escritoDeCampos(CAMPOS_DE_RECURSO, datos),
+      ),
+    );
+    return OK;
+  },
+});
+
+export const quitarRecurso = definirOperacion({
+  nombre: "servicios.quitar_recurso",
+  descripcion:
+    "Quita un recurso de la lista de un servicio (baja lógica). Pedir confirmación antes.",
+  tipo: "destructiva",
+  usaIa: false,
+  entrada: z.object({ recursoId: id() }).strict(),
+  async ejecutar({ actor }, { recursoId }) {
+    await armado().planificacion.marcarEliminadoRecurso(actor, recursoId);
+    return OK;
+  },
+});
+
+// ---------------------------------------------------------------- vencimientos
+
+export const cotizarRenovacion = definirOperacion({
+  nombre: "servicios.cotizar_renovacion",
+  descripcion:
+    "Cotiza la renovación de un vencimiento pendiente: crea el servicio nuevo que la cubre y devuelve su id (servicioId).",
+  tipo: "escritura",
+  usaIa: false,
+  entrada: z.object({ vencimientoId: id() }).strict(),
+  async ejecutar({ actor }, { vencimientoId }) {
+    const { servicioId } = await armado().vencimientos.renovar(
+      actor,
+      vencimientoId,
+    );
+    return { servicioId };
+  },
+});
+
+export const cargarVencimiento = definirOperacion({
+  nombre: "servicios.cargar_vencimiento",
+  descripcion:
+    "Carga a mano un vencimiento de un servicio: fecha en que vence y descripción. Pide el id del servicio.",
+  tipo: "escritura",
+  usaIa: false,
+  entrada: conCampos(CAMPOS_DE_VENCIMIENTO, { servicioId: id() }),
+  async ejecutar({ actor }, { servicioId, ...datos }) {
+    aprobado(
+      await armado().vencimientos.crear(
+        actor,
+        servicioId,
+        escritoDeCampos(CAMPOS_DE_VENCIMIENTO, datos),
+      ),
+    );
+    return OK;
+  },
+});
+
+export const corregirFechaDeVencimiento = definirOperacion({
+  nombre: "servicios.corregir_fecha_de_vencimiento",
+  descripcion:
+    "Corrige la fecha de un vencimiento que todavía está pendiente. Pide el id del vencimiento y la fecha nueva.",
+  tipo: "escritura",
+  usaIa: false,
+  entrada: conCampos(CAMPOS_DE_FECHA, { vencimientoId: id() }),
+  async ejecutar({ actor }, { vencimientoId, ...datos }) {
+    aprobado(
+      await armado().vencimientos.cambiarFecha(
+        actor,
+        vencimientoId,
+        escritoDeCampos(CAMPOS_DE_FECHA, datos),
+      ),
+    );
+    return OK;
+  },
+});
+
+export const descartarVencimiento = definirOperacion({
+  nombre: "servicios.descartar_vencimiento",
+  descripcion:
+    "Descarta un vencimiento pendiente, con su motivo. Pedir confirmación antes.",
+  tipo: "destructiva",
+  usaIa: false,
+  entrada: conCampos(CAMPOS_DE_DESCARTE, { vencimientoId: id() }),
+  async ejecutar({ actor }, { vencimientoId, ...datos }) {
+    aprobado(
+      await armado().vencimientos.marcarDescartado(
+        actor,
+        vencimientoId,
+        escritoDeCampos(CAMPOS_DE_DESCARTE, datos),
+      ),
+    );
+    return OK;
+  },
+});
+
+// ---------------------------------------------------------------- camiones del servicio
+
+/** Los datos de un camión nuevo, dado de alta en la misma fila: los del catálogo, menos el cliente (es el del servicio). */
+const CAMPOS_DE_CAMION_NUEVO = camposDe(CAMIONES).filter(
+  ([nombre]) => nombre !== "clienteId",
+);
+
+/** El valor de `camionId` que pide dar de alta un camión nuevo con los datos de la entrada. */
+const CAMION_NUEVO = "nuevo";
+
+export const cargarCamion = definirOperacion({
+  nombre: "servicios.cargar_camion",
+  descripcion:
+    "Agrega al servicio un camión del padrón del cliente (camionId es su id), con las cuatro inspecciones. Con camionId igual a «nuevo» da de alta antes el camión con los datos del catálogo de camiones (patente, marca, año, capacidad, etc.) y lo agrega.",
+  tipo: "escritura",
+  usaIa: false,
+  entrada: conCampos(CAMPOS_DE_CAMION_NUEVO, {
+    servicioId: id(),
+    camionId: texto(64),
+  }),
+  async ejecutar({ actor }, { servicioId, camionId, ...datos }) {
+    let elegido = camionId ?? "";
+    if (elegido === CAMION_NUEVO) {
+      const { clienteId, editable } =
+        await armado().camionesDelServicio.ver(servicioId);
+      // Fuera de etapa no se da de alta nada: agregar rechaza con su error.
+      if (editable) {
+        const creado = aprobado(
+          await armado().abm.crear(actor, CAMIONES, {
+            ...escritoDeCampos(CAMPOS_DE_CAMION_NUEVO, datos),
+            clienteId,
+          }),
+        );
+        elegido = creado.registro.valor.id;
+      }
+    }
+    aprobado(
+      await armado().camionesDelServicio.agregar(actor, servicioId, elegido),
+    );
+    return OK;
+  },
+});
+
+export const cambiarInspeccionesDeCamion = definirOperacion({
+  nombre: "servicios.cambiar_inspecciones_de_camion",
+  descripcion:
+    "Deja tildadas exactamente las inspecciones indicadas en un camión del servicio (camionDelServicioId es el id de la fila del camión en el servicio, no el del padrón).",
+  tipo: "escritura",
+  usaIa: false,
+  entrada: z
+    .object({
+      camionDelServicioId: id(),
+      inspecciones: z.array(z.string().max(80)).max(50),
+    })
+    .strict(),
+  async ejecutar({ actor }, { camionDelServicioId, inspecciones }) {
+    await armado().camionesDelServicio.cambiarInspecciones(
+      actor,
+      camionDelServicioId,
+      inspecciones,
+    );
+    return OK;
+  },
+});
+
+export const quitarCamion = definirOperacion({
+  nombre: "servicios.quitar_camion",
+  descripcion:
+    "Quita un camión del servicio (sigue en el padrón del cliente). camionDelServicioId es el id de la fila del camión en el servicio. Pedir confirmación antes.",
+  tipo: "destructiva",
+  usaIa: false,
+  entrada: z.object({ camionDelServicioId: id() }).strict(),
+  async ejecutar({ actor }, { camionDelServicioId }) {
+    await armado().camionesDelServicio.quitar(actor, camionDelServicioId);
+    return OK;
+  },
+});
+
 export const OPERACIONES_DE_SERVICIOS: readonly Operacion[] = [
   crearServicio,
   crearTipoDeServicio,
@@ -995,4 +1458,24 @@ export const OPERACIONES_DE_SERVICIOS: readonly Operacion[] = [
   listarServicios,
   verServicio,
   servicioPorCobrar,
+  registrarSuceso,
+  anularSuceso,
+  cargarHito,
+  editarHito,
+  quitarHito,
+  marcarHito,
+  destildarHitoConMotivo,
+  ordenarHito,
+  aplicarPlantillaDeHitos,
+  aplicarPlantillaDeRecursos,
+  cargarRecurso,
+  editarRecurso,
+  quitarRecurso,
+  cotizarRenovacion,
+  cargarVencimiento,
+  corregirFechaDeVencimiento,
+  descartarVencimiento,
+  cargarCamion,
+  cambiarInspeccionesDeCamion,
+  quitarCamion,
 ];

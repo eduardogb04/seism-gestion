@@ -9,7 +9,9 @@
  * servidor responden 401 y no devuelven nada.
  *
  * Públicas: `/ingresar` (y todo lo de adentro: iniciar, callback, error,
- * prueba), `/salir`, `/api/salud` (el latido del deploy, sin datos), los
+ * prueba), `/salir`, `/api/salud` (el latido del deploy, sin datos), el
+ * conector de IA (`/.well-known/*`, `/oauth/registro`, `/oauth/token`, `/api/mcp`:
+ * se autentican solos con OAuth; `/oauth/autorizar` NO es pública), los
  * íconos y el logo de la pantalla de entrada. `_next/*` queda afuera del
  * `matcher`: son los archivos de la app, sin datos.
  */
@@ -21,6 +23,9 @@ const PUBLICAS_EXACTAS: ReadonlySet<string> = new Set([
   "/ingresar",
   "/salir",
   "/api/salud",
+  "/api/mcp",
+  "/oauth/registro",
+  "/oauth/token",
   "/icon.png",
   "/apple-icon.png",
   "/favicon.ico",
@@ -32,6 +37,7 @@ function esPublica(ruta: string): boolean {
   return (
     PUBLICAS_EXACTAS.has(ruta) ||
     ruta.startsWith("/ingresar/") ||
+    ruta.startsWith("/.well-known/") ||
     LOGO.test(ruta)
   );
 }
@@ -51,6 +57,12 @@ export function proxy(request: NextRequest): NextResponse {
   }
   if (pathname.startsWith("/api/") || request.headers.has("next-action")) {
     return NextResponse.json({ error: "AUT-0002" }, { status: 401 });
+  }
+  // La pantalla de consentimiento del conector de IA (O5) vuelve a sí misma después del login.
+  if (pathname === "/oauth/autorizar" && request.method === "GET") {
+    const destino = new URL("/ingresar/iniciar", request.url);
+    destino.searchParams.set("volver", `${pathname}${request.nextUrl.search}`);
+    return NextResponse.redirect(destino, 307);
   }
   return NextResponse.redirect(
     new URL("/ingresar", request.url),

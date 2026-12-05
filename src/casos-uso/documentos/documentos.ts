@@ -32,7 +32,7 @@ import type {
   Transaccional,
 } from "../../puertos/repositorios/transaccion.ts";
 
-export const TOPE_DE_DOCUMENTO = 10 * 1024 * 1024;
+export const TOPE_DE_DOCUMENTO = 100 * 1024 * 1024;
 const LARGO_MAXIMO_DE_NOMBRE = 200;
 
 type Tipo = {
@@ -111,7 +111,7 @@ export function validarArchivo(archivo: ArchivoSubido | null): Validado {
     return rechazo("El archivo está vacío.");
   }
   if (bytes.length > TOPE_DE_DOCUMENTO) {
-    return rechazo("El archivo pesa más de 10 MB.");
+    return rechazo("El archivo pesa más de 100 MB.");
   }
   if (!tipo.firma.every((byte, posicion) => bytes[posicion] === byte)) {
     return rechazo("El archivo no es del tipo que dice su extensión.");
@@ -209,4 +209,13 @@ export function crearCasosUsoDocumentos({
       return { nombre, tipoMime, bytes: await almacen.leer(referencia) };
     },
   };
+}
+
+/** Si el nombre tiene una extensión admitida y entra en el largo máximo (para pedir una subida antes de tener los bytes). */
+export function nombreAdmitido(nombre: string): boolean {
+  if (nombre.length === 0 || nombre.length > LARGO_MAXIMO_DE_NOMBRE) {
+    return false;
+  }
+  const extension = nombre.slice(nombre.lastIndexOf(".") + 1).toLowerCase();
+  return nombre.includes(".") && TIPOS[extension] !== undefined;
 }

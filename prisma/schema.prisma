@@ -169,6 +169,7 @@ model Usuario {
   asistenteMensajes      AsistenteMensaje[]
   asistentePropuestas    AsistentePropuesta[]
   asistenteAdjuntos      AsistenteAdjunto[]
+  subidas                Subida[]
 
   @@map("usuarios")
 }
@@ -275,28 +276,28 @@ model Cliente {
 // `proveedores_cuit_unico` y `proveedores_cliente_id_unico`, solo en la
 // migración (Prisma no declara índices parciales ni sobre expresiones).
 model Proveedor {
-  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  razonSocial    String    @map("razon_social")
-  nombreCorto    String?   @map("nombre_corto")
-  cuit           String?
-  rubro          String?
-  contacto       String?
-  email          String?
-  telefono       String?
-  observaciones  String?
-  clienteId      String?   @map("cliente_id") @db.Uuid
-  cliente        Cliente?  @relation(fields: [clienteId], references: [id], onDelete: Restrict)
+  id                String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  razonSocial       String            @map("razon_social")
+  nombreCorto       String?           @map("nombre_corto")
+  cuit              String?
+  rubro             String?
+  contacto          String?
+  email             String?
+  telefono          String?
+  observaciones     String?
+  clienteId         String?           @map("cliente_id") @db.Uuid
+  cliente           Cliente?          @relation(fields: [clienteId], references: [id], onDelete: Restrict)
   // Condición frente al IVA (B1): la misma lista que la de los clientes; nulo en los ya cargados.
-  condicionIva   String?   @map("condicion_iva")
+  condicionIva      String?           @map("condicion_iva")
   // Lo creó el asistente: una persona lo revisa y le saca la marca.
-  paraRevisar    Boolean   @default(false) @map("para_revisar")
-  creadoEn       DateTime  @map("creado_en") @db.Timestamptz(3)
-  creadoPor      Json      @map("creado_por") @db.JsonB
-  actualizadoEn  DateTime  @map("actualizado_en") @db.Timestamptz(3)
-  actualizadoPor Json      @map("actualizado_por") @db.JsonB
-  eliminadoEn    DateTime? @map("eliminado_en") @db.Timestamptz(3)
-  eliminadoPor   Json?     @map("eliminado_por") @db.JsonB
-  egresos        Egreso[]
+  paraRevisar       Boolean           @default(false) @map("para_revisar")
+  creadoEn          DateTime          @map("creado_en") @db.Timestamptz(3)
+  creadoPor         Json              @map("creado_por") @db.JsonB
+  actualizadoEn     DateTime          @map("actualizado_en") @db.Timestamptz(3)
+  actualizadoPor    Json              @map("actualizado_por") @db.JsonB
+  eliminadoEn       DateTime?         @map("eliminado_en") @db.Timestamptz(3)
+  eliminadoPor      Json?             @map("eliminado_por") @db.JsonB
+  egresos           Egreso[]
   gastosRecurrentes GastoRecurrente[]
 
   @@unique([clienteId], map: "proveedores_cliente_id_unico", where: raw("eliminado_en IS NULL AND cliente_id IS NOT NULL"))
@@ -386,8 +387,8 @@ model TipoServicio {
   eliminadoEn              DateTime? @map("eliminado_en") @db.Timestamptz(3)
   eliminadoPor             Json?     @map("eliminado_por") @db.JsonB
 
-  servicios  Servicio[]
-  plantillas PlantillaHitos[]
+  servicios          Servicio[]
+  plantillas         PlantillaHitos[]
   plantillasRecursos PlantillaRecursos[]
 
   @@map("tipos_servicio")
@@ -483,64 +484,64 @@ model Cuenta {
 }
 
 model CentroCosto {
-  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  nombre         String
-  clase          String
-  descripcion    String?
-  activo         Boolean
-  creadoEn       DateTime  @map("creado_en") @db.Timestamptz(3)
-  creadoPor      Json      @map("creado_por") @db.JsonB
-  actualizadoEn  DateTime  @map("actualizado_en") @db.Timestamptz(3)
-  actualizadoPor Json      @map("actualizado_por") @db.JsonB
-  eliminadoEn    DateTime? @map("eliminado_en") @db.Timestamptz(3)
-  eliminadoPor   Json?     @map("eliminado_por") @db.JsonB
-  egresos        Egreso[]
+  id                String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  nombre            String
+  clase             String
+  descripcion       String?
+  activo            Boolean
+  creadoEn          DateTime          @map("creado_en") @db.Timestamptz(3)
+  creadoPor         Json              @map("creado_por") @db.JsonB
+  actualizadoEn     DateTime          @map("actualizado_en") @db.Timestamptz(3)
+  actualizadoPor    Json              @map("actualizado_por") @db.JsonB
+  eliminadoEn       DateTime?         @map("eliminado_en") @db.Timestamptz(3)
+  eliminadoPor      Json?             @map("eliminado_por") @db.JsonB
+  egresos           Egreso[]
   gastosRecurrentes GastoRecurrente[]
 
   @@map("centros_costo")
 }
 
 model Egreso {
-  id                String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  fecha             DateTime    @db.Date
-  concepto          String
-  centroCostoId     String      @map("centro_costo_id") @db.Uuid
-  centroCosto       CentroCosto @relation(fields: [centroCostoId], references: [id], onDelete: Restrict)
-  proveedorId       String?     @map("proveedor_id") @db.Uuid
-  proveedor         Proveedor?  @relation(fields: [proveedorId], references: [id], onDelete: Restrict)
-  numeroComprobante String?     @map("numero_comprobante")
-  importeCentavos   BigInt      @map("importe_centavos")
-  importeMoneda     String      @map("importe_moneda")
-  cambioNumerador   BigInt?     @map("cambio_numerador")
-  cambioDenominador BigInt?     @map("cambio_denominador")
-  cambioFuente      String?     @map("cambio_fuente")
-  vencimiento       DateTime?   @db.Date
-  servicioId        String?     @map("servicio_id") @db.Uuid
-  servicio          Servicio?   @relation(fields: [servicioId], references: [id], onDelete: Restrict)
-  comprobanteId     String?     @map("comprobante_id") @db.Uuid
-  comprobante       Documento?  @relation(fields: [comprobanteId], references: [id], onDelete: Restrict)
-  observaciones     String?
+  id                      String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  fecha                   DateTime         @db.Date
+  concepto                String
+  centroCostoId           String           @map("centro_costo_id") @db.Uuid
+  centroCosto             CentroCosto      @relation(fields: [centroCostoId], references: [id], onDelete: Restrict)
+  proveedorId             String?          @map("proveedor_id") @db.Uuid
+  proveedor               Proveedor?       @relation(fields: [proveedorId], references: [id], onDelete: Restrict)
+  numeroComprobante       String?          @map("numero_comprobante")
+  importeCentavos         BigInt           @map("importe_centavos")
+  importeMoneda           String           @map("importe_moneda")
+  cambioNumerador         BigInt?          @map("cambio_numerador")
+  cambioDenominador       BigInt?          @map("cambio_denominador")
+  cambioFuente            String?          @map("cambio_fuente")
+  vencimiento             DateTime?        @db.Date
+  servicioId              String?          @map("servicio_id") @db.Uuid
+  servicio                Servicio?        @relation(fields: [servicioId], references: [id], onDelete: Restrict)
+  comprobanteId           String?          @map("comprobante_id") @db.Uuid
+  comprobante             Documento?       @relation(fields: [comprobanteId], references: [id], onDelete: Restrict)
+  observaciones           String?
   // Gasto recurrente que lo generó (R12) y su período `aaaa-mm`; el índice único parcial
   // `egresos_gasto_recurrente_periodo_unico` (solo en la migración) evita duplicar un período.
-  gastoRecurrenteId String?     @map("gasto_recurrente_id") @db.Uuid
-  gastoRecurrente   GastoRecurrente? @relation(fields: [gastoRecurrenteId], references: [id], onDelete: Restrict)
-  periodo           String?
+  gastoRecurrenteId       String?          @map("gasto_recurrente_id") @db.Uuid
+  gastoRecurrente         GastoRecurrente? @relation(fields: [gastoRecurrenteId], references: [id], onDelete: Restrict)
+  periodo                 String?
   // Detalle fiscal (B1): lo que necesitan el libro de IVA y el contador; todo nulo en los ya cargados.
-  tipoComprobante         String?  @map("tipo_comprobante")
-  puntoVenta              Int?     @map("punto_venta")
-  numeroComprobanteFiscal Int?     @map("numero_comprobante_fiscal")
+  tipoComprobante         String?          @map("tipo_comprobante")
+  puntoVenta              Int?             @map("punto_venta")
+  numeroComprobanteFiscal Int?             @map("numero_comprobante_fiscal")
   // El mes al que se imputa el crédito fiscal, `aaaa-mm`.
-  periodoFiscal           String?  @map("periodo_fiscal")
-  creadoEn          DateTime    @map("creado_en") @db.Timestamptz(3)
-  creadoPor         Json        @map("creado_por") @db.JsonB
-  actualizadoEn     DateTime    @map("actualizado_en") @db.Timestamptz(3)
-  actualizadoPor    Json        @map("actualizado_por") @db.JsonB
-  eliminadoEn       DateTime?   @map("eliminado_en") @db.Timestamptz(3)
-  eliminadoPor      Json?       @map("eliminado_por") @db.JsonB
-  importes          EgresoImporte[]
-  pagos             Pago[]
-  liquidacionesSueldos Liquidacion[] @relation("egresoSueldos")
-  liquidacionesCargas  Liquidacion[] @relation("egresoCargas")
+  periodoFiscal           String?          @map("periodo_fiscal")
+  creadoEn                DateTime         @map("creado_en") @db.Timestamptz(3)
+  creadoPor               Json             @map("creado_por") @db.JsonB
+  actualizadoEn           DateTime         @map("actualizado_en") @db.Timestamptz(3)
+  actualizadoPor          Json             @map("actualizado_por") @db.JsonB
+  eliminadoEn             DateTime?        @map("eliminado_en") @db.Timestamptz(3)
+  eliminadoPor            Json?            @map("eliminado_por") @db.JsonB
+  importes                EgresoImporte[]
+  pagos                   Pago[]
+  liquidacionesSueldos    Liquidacion[]    @relation("egresoSueldos")
+  liquidacionesCargas     Liquidacion[]    @relation("egresoCargas")
 
   @@unique([gastoRecurrenteId, periodo], map: "egresos_gasto_recurrente_periodo_unico", where: raw("eliminado_en IS NULL AND gasto_recurrente_id IS NOT NULL"))
   @@map("egresos")
@@ -638,24 +639,24 @@ model Servicio {
   eliminadoEn         DateTime?    @map("eliminado_en") @db.Timestamptz(3)
   eliminadoPor        Json?        @map("eliminado_por") @db.JsonB
 
-  eventos       ServicioEvento[]
-  sitios        ServicioSitio[]
-  cotizaciones  Cotizacion[]
-  documentos    ServicioDocumento[]
-  ordenesCompra OrdenCompra[]
-  facturas      Factura[]
+  eventos            ServicioEvento[]
+  sitios             ServicioSitio[]
+  cotizaciones       Cotizacion[]
+  documentos         ServicioDocumento[]
+  ordenesCompra      OrdenCompra[]
+  facturas           Factura[]
   ajustesFacturacion AjusteFacturacion[]
-  egresos       Egreso[]
-  gastosRecurrentes GastoRecurrente[]
-  sucesos       ServicioSuceso[]
-  cuotas        ServicioCuota[]
-  hitos         ServicioHito[]
-  recursos      ServicioRecurso[]
-  vencimientos  ServicioVencimiento[] @relation("VencimientosDelServicio")
-  renueva       ServicioVencimiento[] @relation("RenovacionDeVencimiento")
-  camiones      ServicioCamion[]
-  inspecciones  CamionInspeccion[]
-  recordatorios Recordatorio[]
+  egresos            Egreso[]
+  gastosRecurrentes  GastoRecurrente[]
+  sucesos            ServicioSuceso[]
+  cuotas             ServicioCuota[]
+  hitos              ServicioHito[]
+  recursos           ServicioRecurso[]
+  vencimientos       ServicioVencimiento[] @relation("VencimientosDelServicio")
+  renueva            ServicioVencimiento[] @relation("RenovacionDeVencimiento")
+  camiones           ServicioCamion[]
+  inspecciones       CamionInspeccion[]
+  recordatorios      Recordatorio[]
 
   @@map("servicios")
 }
@@ -776,9 +777,9 @@ model ServicioCamion {
   eliminadoEn    DateTime? @map("eliminado_en") @db.Timestamptz(3)
   eliminadoPor   Json?     @map("eliminado_por") @db.JsonB
 
+  @@unique([servicioId, camionId], map: "servicios_camiones_unico", where: raw("eliminado_en IS NULL"))
   @@index([servicioId])
   @@index([camionId])
-  @@unique([servicioId, camionId], map: "servicios_camiones_unico", where: raw("eliminado_en IS NULL"))
   @@map("servicios_camiones")
 }
 
@@ -1057,52 +1058,52 @@ model AjusteFacturacion {
 // alícuota va en milésimas (210, 105 o 0). El número es único entre las
 // vigentes (índice parcial, a mano en la migración).
 model Factura {
-  id                    String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  servicioId            String       @map("servicio_id") @db.Uuid
-  servicio              Servicio     @relation(fields: [servicioId], references: [id], onDelete: Restrict)
-  ordenCompraId         String?      @map("orden_compra_id") @db.Uuid
-  ordenCompra           OrdenCompra? @relation(fields: [ordenCompraId], references: [id], onDelete: Restrict)
+  id                    String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  servicioId            String              @map("servicio_id") @db.Uuid
+  servicio              Servicio            @relation(fields: [servicioId], references: [id], onDelete: Restrict)
+  ordenCompraId         String?             @map("orden_compra_id") @db.Uuid
+  ordenCompra           OrdenCompra?        @relation(fields: [ordenCompraId], references: [id], onDelete: Restrict)
   numero                String
-  fecha                 DateTime     @db.Date
-  vencimiento           DateTime     @db.Date
-  importeCentavos       BigInt       @map("importe_centavos")
-  importeMoneda         String       @map("importe_moneda")
-  cambioNumerador       BigInt?      @map("cambio_numerador")
-  cambioDenominador     BigInt?      @map("cambio_denominador")
-  cambioFuente          String?      @map("cambio_fuente")
-  alicuotaIva           Int          @map("alicuota_iva")
+  fecha                 DateTime            @db.Date
+  vencimiento           DateTime            @db.Date
+  importeCentavos       BigInt              @map("importe_centavos")
+  importeMoneda         String              @map("importe_moneda")
+  cambioNumerador       BigInt?             @map("cambio_numerador")
+  cambioDenominador     BigInt?             @map("cambio_denominador")
+  cambioFuente          String?             @map("cambio_fuente")
+  alicuotaIva           Int                 @map("alicuota_iva")
   // El mes que factura (el día 1), en modalidad mensual; en las otras, nulo (F3-03).
-  periodo               DateTime?    @db.Date
-  documentoId           String?      @map("documento_id") @db.Uuid
-  documento             Documento?   @relation(fields: [documentoId], references: [id], onDelete: Restrict)
+  periodo               DateTime?           @db.Date
+  documentoId           String?             @map("documento_id") @db.Uuid
+  documento             Documento?          @relation(fields: [documentoId], references: [id], onDelete: Restrict)
   // F6-03 (ADR 0050): factura, nota_debito o nota_credito; el importe se guarda positivo y el
   // signo lo pone el dominio. La adicional es una factura que no consume la orden de compra. La
   // nota de crédito apunta siempre a su comprobante; la de débito, si corresponde a uno.
-  tipo                  String       @default("factura")
-  adicional             Boolean      @default(false)
+  tipo                  String              @default("factura")
+  adicional             Boolean             @default(false)
   // Un anticipo (R1): factura de monto libre en Adjudicado o En ejecución, sin período.
-  anticipo              Boolean      @default(false)
-  comprobanteAsociadoId String?      @map("comprobante_asociado_id") @db.Uuid
-  comprobanteAsociado   Factura?     @relation("ComprobanteAsociado", fields: [comprobanteAsociadoId], references: [id], onDelete: Restrict)
-  asociados             Factura[]    @relation("ComprobanteAsociado")
+  anticipo              Boolean             @default(false)
+  comprobanteAsociadoId String?             @map("comprobante_asociado_id") @db.Uuid
+  comprobanteAsociado   Factura?            @relation("ComprobanteAsociado", fields: [comprobanteAsociadoId], references: [id], onDelete: Restrict)
+  asociados             Factura[]           @relation("ComprobanteAsociado")
   ajustesFacturacion    AjusteFacturacion[]
   // Las notas y la adicional se anulan con un motivo.
-  motivoAnulacion       String?      @map("motivo_anulacion")
+  motivoAnulacion       String?             @map("motivo_anulacion")
   // Datos fiscales (B1), nulos en lo ya cargado y en los comprobantes internos: letra (A, B o E),
   // punto de venta, número, CAE y su vencimiento, y la condición de IVA del cliente al emitir.
   // El índice único parcial `facturas_comprobante_unico` evita repetirlos.
   letra                 String?
-  puntoVenta            Int?         @map("punto_venta")
-  numeroComprobante     Int?         @map("numero_comprobante")
+  puntoVenta            Int?                @map("punto_venta")
+  numeroComprobante     Int?                @map("numero_comprobante")
   cae                   String?
-  caeVencimiento        DateTime?    @map("cae_vencimiento") @db.Date
-  condicionIvaCliente   String?      @map("condicion_iva_cliente")
-  creadoEn              DateTime     @map("creado_en") @db.Timestamptz(3)
-  creadoPor             Json         @map("creado_por") @db.JsonB
-  actualizadoEn         DateTime     @map("actualizado_en") @db.Timestamptz(3)
-  actualizadoPor        Json         @map("actualizado_por") @db.JsonB
-  eliminadoEn           DateTime?    @map("eliminado_en") @db.Timestamptz(3)
-  eliminadoPor          Json?        @map("eliminado_por") @db.JsonB
+  caeVencimiento        DateTime?           @map("cae_vencimiento") @db.Date
+  condicionIvaCliente   String?             @map("condicion_iva_cliente")
+  creadoEn              DateTime            @map("creado_en") @db.Timestamptz(3)
+  creadoPor             Json                @map("creado_por") @db.JsonB
+  actualizadoEn         DateTime            @map("actualizado_en") @db.Timestamptz(3)
+  actualizadoPor        Json                @map("actualizado_por") @db.JsonB
+  eliminadoEn           DateTime?           @map("eliminado_en") @db.Timestamptz(3)
+  eliminadoPor          Json?               @map("eliminado_por") @db.JsonB
   cobros                Cobro[]
 
   @@unique([tipo, letra, puntoVenta, numeroComprobante], map: "facturas_comprobante_unico", where: raw("eliminado_en IS NULL AND letra IS NOT NULL"))
@@ -1115,30 +1116,30 @@ model Factura {
 // carga a mano solo si la cuenta es de otra moneda. Ningún cobro existe sin
 // factura. *Cobrada* no se guarda: es saldo cero.
 model Cobro {
-  id                   String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  facturaId            String     @map("factura_id") @db.Uuid
-  factura              Factura    @relation(fields: [facturaId], references: [id], onDelete: Restrict)
-  fecha                DateTime   @db.Date
-  importeCentavos      BigInt     @map("importe_centavos")
-  importeMoneda        String     @map("importe_moneda")
-  retencionCentavos    BigInt?    @map("retencion_centavos")
-  cuentaId             String     @map("cuenta_id") @db.Uuid
-  cuenta               Cuenta     @relation(fields: [cuentaId], references: [id], onDelete: Restrict)
-  entradaCentavos      BigInt     @map("entrada_centavos")
-  entradaMoneda        String     @map("entrada_moneda")
-  cambioNumerador      BigInt?    @map("cambio_numerador")
-  cambioDenominador    BigInt?    @map("cambio_denominador")
-  cambioFuente         String?    @map("cambio_fuente")
-  ordenPagoNumero      String?    @map("orden_pago_numero")
-  ordenPagoDocumentoId String?    @map("orden_pago_documento_id") @db.Uuid
-  ordenPagoDocumento   Documento? @relation(fields: [ordenPagoDocumentoId], references: [id], onDelete: Restrict)
+  id                   String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  facturaId            String           @map("factura_id") @db.Uuid
+  factura              Factura          @relation(fields: [facturaId], references: [id], onDelete: Restrict)
+  fecha                DateTime         @db.Date
+  importeCentavos      BigInt           @map("importe_centavos")
+  importeMoneda        String           @map("importe_moneda")
+  retencionCentavos    BigInt?          @map("retencion_centavos")
+  cuentaId             String           @map("cuenta_id") @db.Uuid
+  cuenta               Cuenta           @relation(fields: [cuentaId], references: [id], onDelete: Restrict)
+  entradaCentavos      BigInt           @map("entrada_centavos")
+  entradaMoneda        String           @map("entrada_moneda")
+  cambioNumerador      BigInt?          @map("cambio_numerador")
+  cambioDenominador    BigInt?          @map("cambio_denominador")
+  cambioFuente         String?          @map("cambio_fuente")
+  ordenPagoNumero      String?          @map("orden_pago_numero")
+  ordenPagoDocumentoId String?          @map("orden_pago_documento_id") @db.Uuid
+  ordenPagoDocumento   Documento?       @relation(fields: [ordenPagoDocumentoId], references: [id], onDelete: Restrict)
   observaciones        String?
-  creadoEn             DateTime   @map("creado_en") @db.Timestamptz(3)
-  creadoPor            Json       @map("creado_por") @db.JsonB
-  actualizadoEn        DateTime   @map("actualizado_en") @db.Timestamptz(3)
-  actualizadoPor       Json       @map("actualizado_por") @db.JsonB
-  eliminadoEn          DateTime?  @map("eliminado_en") @db.Timestamptz(3)
-  eliminadoPor         Json?      @map("eliminado_por") @db.JsonB
+  creadoEn             DateTime         @map("creado_en") @db.Timestamptz(3)
+  creadoPor            Json             @map("creado_por") @db.JsonB
+  actualizadoEn        DateTime         @map("actualizado_en") @db.Timestamptz(3)
+  actualizadoPor       Json             @map("actualizado_por") @db.JsonB
+  eliminadoEn          DateTime?        @map("eliminado_en") @db.Timestamptz(3)
+  eliminadoPor         Json?            @map("eliminado_por") @db.JsonB
   retenciones          CobroRetencion[]
 
   @@index([facturaId])
@@ -1301,26 +1302,26 @@ model Recordatorio {
 // duda. `urgencia`: frena | molesta (solo en problemas). `estado`: nuevo | visto | en_curso |
 // resuelto | descartado; `estado_en` es el último cambio (los descartados se borran a los 45 días).
 model Reporte {
-  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id             String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   tipo           String
   texto          String
   urgencia       String?
   ruta           String
-  tituloPantalla String    @map("titulo_pantalla")
-  contexto       Json      @db.JsonB
-  capturaId      String?   @map("captura_id") @db.Uuid
+  tituloPantalla String     @map("titulo_pantalla")
+  contexto       Json       @db.JsonB
+  capturaId      String?    @map("captura_id") @db.Uuid
   captura        Documento? @relation(fields: [capturaId], references: [id], onDelete: Restrict)
-  estado         String    @default("nuevo")
+  estado         String     @default("nuevo")
   respuesta      String?
-  estadoEn       DateTime  @map("estado_en") @db.Timestamptz(3)
-  usuarioId      String    @map("usuario_id") @db.Uuid
-  usuario        Usuario   @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
-  creadoEn       DateTime  @map("creado_en") @db.Timestamptz(3)
-  creadoPor      Json      @map("creado_por") @db.JsonB
-  actualizadoEn  DateTime  @map("actualizado_en") @db.Timestamptz(3)
-  actualizadoPor Json      @map("actualizado_por") @db.JsonB
-  eliminadoEn    DateTime? @map("eliminado_en") @db.Timestamptz(3)
-  eliminadoPor   Json?     @map("eliminado_por") @db.JsonB
+  estadoEn       DateTime   @map("estado_en") @db.Timestamptz(3)
+  usuarioId      String     @map("usuario_id") @db.Uuid
+  usuario        Usuario    @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+  creadoEn       DateTime   @map("creado_en") @db.Timestamptz(3)
+  creadoPor      Json       @map("creado_por") @db.JsonB
+  actualizadoEn  DateTime   @map("actualizado_en") @db.Timestamptz(3)
+  actualizadoPor Json       @map("actualizado_por") @db.JsonB
+  eliminadoEn    DateTime?  @map("eliminado_en") @db.Timestamptz(3)
+  eliminadoPor   Json?      @map("eliminado_por") @db.JsonB
 
   @@index([estado, estadoEn])
   @@index([usuarioId, creadoEn])
@@ -1437,4 +1438,36 @@ model McpLlamada {
 
   @@index([creadoEn])
   @@map("mcp_llamadas")
+}
+
+enum EstadoSubida {
+  pendiente
+  recibida
+  usada
+  vencida
+
+  @@map("estado_subida")
+}
+
+// Una subida en dos pasos (O4): el enlace de un solo uso que se le da a una IA para
+// mandar un archivo de hasta 100 MB. En la base solo el hash del token; los bytes
+// esperan en el almacén (`referencia`) hasta que una operación los toma.
+model Subida {
+  id              String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  usuarioId       String       @map("usuario_id") @db.Uuid
+  usuario         Usuario      @relation(fields: [usuarioId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  tokenHash       String       @map("token_hash")
+  nombre          String       @db.VarChar(200)
+  tamanoDeclarado Int          @map("tamano_declarado")
+  estado          EstadoSubida @default(pendiente)
+  referencia      String?
+  tamano          Int?
+  expiraEn        DateTime     @map("expira_en") @db.Timestamptz(3)
+  creadoEn        DateTime     @map("creado_en") @db.Timestamptz(3)
+  recibidaEn      DateTime?    @map("recibida_en") @db.Timestamptz(3)
+  usadaEn         DateTime?    @map("usada_en") @db.Timestamptz(3)
+
+  @@index([usuarioId])
+  @@index([estado, expiraEn])
+  @@map("subidas")
 }

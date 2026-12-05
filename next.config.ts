@@ -17,10 +17,14 @@
  *   `node_modules/next/dist/docs/`) ya está dicho ahí (ADR 0005).
  *
  * - `experimental.serverActions.bodySizeLimit`: las Server Actions cortan el
- *   cuerpo en 1 MB por defecto. Un documento adjunto puede pesar hasta 10 MB
+ *   cuerpo en 1 MB por defecto. Un documento adjunto puede pesar hasta 100 MB
  *   (`TOPE_DE_DOCUMENTO`, F2-05): el tope de Next queda apenas arriba, para que
- *   el rechazo de un archivo de más de 10 MB lo dé el caso de uso con su mensaje
+ *   el rechazo de un archivo de más de 100 MB lo dé el caso de uso con su mensaje
  *   (ADR 0035). Un cuerpo que pase de acá, Next lo corta con un error genérico.
+ *
+ * - `experimental.proxyClientMaxBodySize`: `src/proxy.ts` corre sobre todas las
+ *   rutas y Next le entrega solo los primeros 10 MB del cuerpo; sin esto, el `PUT`
+ *   de una subida (O4) llega cortado. Mismo tope que las Server Actions.
  *
  * - `allowedDevOrigins`: `next dev` solo deja que el navegador cargue sus recursos
  *   (el cliente de HMR, la hidratación) desde `localhost`. Abierta en
@@ -58,7 +62,10 @@ export default function configuracion(fase: string): NextConfig {
     output: "standalone",
     agentRules: false,
     allowedDevOrigins: ["127.0.0.1"],
-    experimental: { serverActions: { bodySizeLimit: "11mb" } },
+    experimental: {
+      serverActions: { bodySizeLimit: "101mb" },
+      proxyClientMaxBodySize: "101mb",
+    },
     // Usuarios se mudó a Configuración (R14): las rutas viejas siguen llevando.
     redirects: () =>
       Promise.resolve([

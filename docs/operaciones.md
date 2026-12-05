@@ -2191,3 +2191,24 @@ Muestra lo que hay en el Inicio: el tablero del mes (plata pendiente y números 
 | desde | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
 | hasta | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
 | moneda | string | no | máx. largo 10 |
+
+### documentos.pedir_subida
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Pide un enlace de un solo uso (vence a los 15 minutos) para subir un archivo de hasta 100 MB (PDF, Word, Excel, JPG o PNG); el archivo no viaja dentro del mensaje. Con acceso a archivos locales, mandarlo con un PUT con el archivo como cuerpo a `url`. Sin ese acceso (Claude.ai, ChatGPT), mostrarle `urlParaPersonas` a la persona para que elija el archivo en esa página. Después se consulta con documentos.estado_de_subida hasta que figure «recibida».
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| nombre | string | sí | máx. largo 200 |
+| tamano | integer | sí | mín. 1, máx. 104857600 |
+
+### documentos.estado_de_subida
+
+Tipo: lectura. Usa la IA del sistema: no.
+
+Dice en qué estado está una subida pedida con documentos.pedir_subida (pendiente, recibida, usada o vencida), con el nombre y el tamaño. Solo de las propias.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| subidaId | string | sí | formato uuid |

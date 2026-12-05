@@ -22,6 +22,10 @@
  *   el rechazo de un archivo de más de 100 MB lo dé el caso de uso con su mensaje
  *   (ADR 0035). Un cuerpo que pase de acá, Next lo corta con un error genérico.
  *
+ * - `experimental.proxyClientMaxBodySize`: `src/proxy.ts` corre sobre todas las
+ *   rutas y Next le entrega solo los primeros 10 MB del cuerpo; sin esto, el `PUT`
+ *   de una subida (O4) llega cortado. Mismo tope que las Server Actions.
+ *
  * - `allowedDevOrigins`: `next dev` solo deja que el navegador cargue sus recursos
  *   (el cliente de HMR, la hidratación) desde `localhost`. Abierta en
  *   `http://127.0.0.1:3000`, la página llega pero ningún componente de cliente se
@@ -58,7 +62,10 @@ export default function configuracion(fase: string): NextConfig {
     output: "standalone",
     agentRules: false,
     allowedDevOrigins: ["127.0.0.1"],
-    experimental: { serverActions: { bodySizeLimit: "101mb" } },
+    experimental: {
+      serverActions: { bodySizeLimit: "101mb" },
+      proxyClientMaxBodySize: "101mb",
+    },
     // Usuarios se mudó a Configuración (R14): las rutas viejas siguen llevando.
     redirects: () =>
       Promise.resolve([

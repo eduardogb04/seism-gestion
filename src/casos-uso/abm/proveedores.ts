@@ -52,7 +52,8 @@ export const PROVEEDORES: DefinicionAbm<"Proveedor"> = {
       .string()
       .nullable()
       .transform((texto, contexto) => {
-        if (texto === null) {
+        // Sin ningún dígito (vacío o la máscara «--» de la edición): no tiene CUIT.
+        if (texto === null || !/\d/.test(texto)) {
           return null;
         }
         const cuit = normalizarCuit(texto);

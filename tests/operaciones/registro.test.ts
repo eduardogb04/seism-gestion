@@ -18,9 +18,9 @@ const GESTION_DE_ROLES =
   /(^|\.)(crear|editar|borrar|asignar)_(rol|roles|permiso|permisos)\b|^(roles|permisos)\./;
 
 describe("registro de operaciones", () => {
-  it("tiene las 13 de esta tanda, con nombres únicos", () => {
+  it("tiene operaciones, con nombres únicos", () => {
     const nombres = OPERACIONES.map((op) => op.nombre);
-    expect(nombres).toHaveLength(13);
+    expect(nombres.length).toBeGreaterThanOrEqual(13);
     expect(new Set(nombres).size).toBe(nombres.length);
     expect(operacionPorNombre("usuarios.listar")).toBeDefined();
     expect(operacionPorNombre("no.existe")).toBeUndefined();

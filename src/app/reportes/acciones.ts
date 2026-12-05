@@ -6,19 +6,11 @@
  * administradores (se exige de nuevo acá: ocultar un botón no protege nada).
  */
 
-import type { ErroresPorCampo } from "../../casos-uso/abm/abm.ts";
 import { pantallaDeCodigo } from "../../casos-uso/sesion/errores.ts";
-import {
-  crearReporte,
-  ErrorDeReportes,
-  responder,
-} from "../../server/reportes.ts";
+import * as operaciones from "../../server/operaciones/reportes.ts";
 import type { EstadoFormulario } from "../_ui/formulario-abm.tsx";
+import { ejecutarDesdePantalla } from "../_ui/operacion-desde-pantalla.ts";
 import { volverEnElLugar } from "../_ui/volver-en-el-lugar.ts";
-import {
-  accesoDeAdministrador,
-  conActorDeSesion,
-} from "../(auth)/sesion-actual.ts";
 import { archivoSubidoEn, escritoEn } from "../catalogo/_abm/escrito.ts";
 
 export type ResultadoDeEnvio =
@@ -39,30 +31,31 @@ export async function enviarReporte(
   } catch {
     contexto = {};
   }
-  const captura = await archivoSubidoEn(formulario);
   const urgencia = texto("urgencia");
-  try {
-    const resultado = await conActorDeSesion((actor) =>
-      crearReporte(actor, {
-        tipo: texto("tipo"),
-        texto: texto("texto"),
-        urgencia: urgencia === "" ? null : urgencia,
-        ruta: texto("ruta"),
-        tituloPantalla: texto("tituloPantalla"),
-        contexto,
-        captura,
-      }),
-    );
-    if (!resultado.ok) {
-      return { ok: false, mensaje: pantallaDeCodigo(resultado.codigo).mensaje };
-    }
-    return { ok: true };
-  } catch (error) {
-    if (error instanceof ErrorDeReportes) {
-      return { ok: false, mensaje: error.message };
-    }
-    throw error;
+  const resultado = await ejecutarDesdePantalla(
+    operaciones.enviarReporte,
+    {
+      tipo: texto("tipo"),
+      texto: texto("texto"),
+      urgencia: urgencia === "" ? null : urgencia,
+      ruta: texto("ruta"),
+      tituloPantalla: texto("tituloPantalla"),
+      contexto,
+    },
+    await archivoSubidoEn(formulario),
+  );
+  if (!resultado.ok) {
+    return {
+      ok: false,
+      mensaje:
+        resultado.codigo === "ENTRADA"
+          ? (resultado.errores?._ ??
+            Object.values(resultado.errores ?? {})[0] ??
+            resultado.mensaje)
+          : resultado.mensaje,
+    };
   }
+  return { ok: true };
 }
 
 const LISTA = "/configuracion/reportes";
@@ -74,23 +67,23 @@ export async function responderReporte(
   formulario: FormData,
 ): Promise<EstadoFormulario> {
   const escrito = escritoEn(formulario);
-  const acceso = await accesoDeAdministrador();
-  if (acceso.tipo === "prohibido") {
-    return { escrito, errores: {}, error: acceso.error };
-  }
-  try {
-    await responder(
-      acceso.actor,
-      id,
-      escrito.estado ?? "",
-      escrito.respuesta ?? "",
-    );
-  } catch (error) {
-    if (error instanceof ErrorDeReportes) {
-      const errores: ErroresPorCampo = { respuesta: error.message };
-      return { escrito, errores };
-    }
-    throw error;
+  const resultado = await ejecutarDesdePantalla(operaciones.responderReporte, {
+    id,
+    estado: escrito.estado ?? "",
+    respuesta: escrito.respuesta ?? "",
+  });
+  if (!resultado.ok) {
+    return resultado.codigo === "ENTRADA"
+      ? {
+          escrito,
+          errores: {
+            respuesta:
+              resultado.errores?._ ??
+              Object.values(resultado.errores ?? {})[0] ??
+              resultado.mensaje,
+          },
+        }
+      : { escrito, errores: {}, error: pantallaDeCodigo(resultado.codigo) };
   }
   await volverEnElLugar(LISTA, { conParametros: true });
   return { escrito, errores: {}, hecho: true };

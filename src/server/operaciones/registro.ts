@@ -4,14 +4,28 @@
  */
 
 import { OPERACIONES_DE_CALENDARIO } from "./calendario.ts";
+import { OPERACIONES_DE_CATALOGO } from "./catalogo.ts";
+import { OPERACIONES_DE_CONFIGURACION } from "./configuracion.ts";
+import { OPERACIONES_DE_DOCUMENTOS } from "./documentos.ts";
+import { OPERACIONES_DE_EGRESOS } from "./egresos.ts";
+import { OPERACIONES_DE_INICIO } from "./inicio.ts";
 import type { Operacion } from "./operacion.ts";
 import { OPERACIONES_DE_SERVICIOS } from "./servicios.ts";
+import { OPERACIONES_DE_REPORTES } from "./reportes.ts";
+import { OPERACIONES_DE_SUELDOS } from "./sueldos.ts";
 import { OPERACIONES_DE_USUARIOS } from "./usuarios.ts";
 
 export const OPERACIONES: readonly Operacion[] = [
   ...OPERACIONES_DE_USUARIOS,
   ...OPERACIONES_DE_CALENDARIO,
   ...OPERACIONES_DE_SERVICIOS,
+  ...OPERACIONES_DE_CATALOGO,
+  ...OPERACIONES_DE_EGRESOS,
+  ...OPERACIONES_DE_SUELDOS,
+  ...OPERACIONES_DE_CONFIGURACION,
+  ...OPERACIONES_DE_REPORTES,
+  ...OPERACIONES_DE_DOCUMENTOS,
+  ...OPERACIONES_DE_INICIO,
 ];
 
 export function operacionPorNombre(nombre: string): Operacion | undefined {

@@ -1,48 +1,44 @@
 "use server";
 
 /**
- * Las acciones de Sueldos (R13). Solo administradores: cada una lo exige de
- * nuevo con la sesión, porque ocultar un botón no protege nada. Un rechazo
+ * Las acciones de Sueldos (R13). Solo administradores: cada una pasa por el
+ * registro de operaciones, que lo exige de nuevo con el rol de la sesión, porque ocultar un botón no protege nada. Un rechazo
  * vuelve a la pantalla con el motivo en `?error=`.
  */
 
 import { redirect } from "next/navigation.js";
 import { pantallaDeCodigo } from "../../casos-uso/sesion/errores.ts";
-import type { Actor } from "../../dominio/compartido/actor.ts";
 import type { TipoDeLiquidacion } from "../../dominio/sueldos/egresos.ts";
-import {
-  ErrorDeSueldos,
-  guardarCargasYPago,
-  guardarNeto,
-  liquidarMes,
-  registrar,
-  volverABorrador,
-} from "../../server/sueldos.ts";
+import type { ResultadoDeOperacion } from "../../server/operaciones/ejecutar.ts";
+import * as operaciones from "../../server/operaciones/sueldos.ts";
 import type { EstadoFormulario } from "../_ui/formulario-abm.tsx";
+import { ejecutarDesdePantalla } from "../_ui/operacion-desde-pantalla.ts";
 import { volverEnElLugar } from "../_ui/volver-en-el-lugar.ts";
-import { accesoDeAdministrador } from "../(auth)/sesion-actual.ts";
 import { rutaDe } from "./ruta.ts";
 
-async function comoAdministrador(): Promise<Actor | null> {
-  const acceso = await accesoDeAdministrador();
-  return acceso.tipo === "permitido" ? acceso.actor : null;
+/** Lo que se le dice a la persona cuando la operación rechaza. */
+function motivoDe(
+  resultado: Extract<ResultadoDeOperacion<unknown>, { ok: false }>,
+): string {
+  if (resultado.codigo === "ENTRADA") {
+    return (
+      resultado.errores?._ ??
+      Object.values(resultado.errores ?? {})[0] ??
+      resultado.mensaje
+    );
+  }
+  return resultado.codigo === "AUT-0003"
+    ? "Solo administradores."
+    : resultado.mensaje;
 }
 
-async function ejecutar(
+/** Vuelve a `ruta`; si la operación rechazó, con el motivo en `?error=`. */
+async function terminar(
   ruta: string,
-  trabajo: (actor: Actor) => Promise<void>,
+  resultado: ResultadoDeOperacion<unknown>,
 ): Promise<void> {
-  const actor = await comoAdministrador();
-  if (actor === null) {
-    redirect(`${ruta}&error=${encodeURIComponent("Solo administradores.")}`);
-  }
-  try {
-    await trabajo(actor);
-  } catch (error) {
-    if (error instanceof ErrorDeSueldos) {
-      redirect(`${ruta}&error=${encodeURIComponent(error.message)}`);
-    }
-    throw error;
+  if (!resultado.ok) {
+    redirect(`${ruta}&error=${encodeURIComponent(motivoDe(resultado))}`);
   }
   await volverEnElLugar(ruta, { conParametros: true });
 }
@@ -51,8 +47,9 @@ export async function liquidarElMes(
   periodo: string,
   tipo: TipoDeLiquidacion,
 ): Promise<void> {
-  return ejecutar(rutaDe(periodo, tipo), (actor) =>
-    liquidarMes(actor, periodo, tipo),
+  return terminar(
+    rutaDe(periodo, tipo),
+    await ejecutarDesdePantalla(operaciones.liquidarElMes, { periodo, tipo }),
   );
 }
 
@@ -61,8 +58,11 @@ export async function registrarLiquidacion(
   periodo: string,
   tipo: TipoDeLiquidacion,
 ): Promise<void> {
-  return ejecutar(rutaDe(periodo, tipo), (actor) =>
-    registrar(actor, liquidacionId),
+  return terminar(
+    rutaDe(periodo, tipo),
+    await ejecutarDesdePantalla(operaciones.registrarLiquidacion, {
+      liquidacionId,
+    }),
   );
 }
 
@@ -71,8 +71,11 @@ export async function volverALiquidacionBorrador(
   periodo: string,
   tipo: TipoDeLiquidacion,
 ): Promise<void> {
-  return ejecutar(rutaDe(periodo, tipo), (actor) =>
-    volverABorrador(actor, liquidacionId),
+  return terminar(
+    rutaDe(periodo, tipo),
+    await ejecutarDesdePantalla(operaciones.volverALiquidacionBorrador, {
+      liquidacionId,
+    }),
   );
 }
 
@@ -86,8 +89,10 @@ export async function guardarCargasDelMes(
     const valor = formulario.get(campo);
     return typeof valor === "string" ? valor : "";
   };
-  return ejecutar(rutaDe(periodo, tipo), (actor) =>
-    guardarCargasYPago(actor, liquidacionId, {
+  return terminar(
+    rutaDe(periodo, tipo),
+    await ejecutarDesdePantalla(operaciones.guardarCargasDelMes, {
+      liquidacionId,
       cargas: texto("cargas"),
       vencimientoCargas: texto("vencimientoCargas"),
       fechaPago: texto("fechaPago"),
@@ -105,17 +110,14 @@ export async function guardarNetoDePersona(
 ): Promise<EstadoFormulario> {
   const valor = formulario.get("neto");
   const escrito = { neto: typeof valor === "string" ? valor : "" };
-  const actor = await comoAdministrador();
-  if (actor === null) {
-    return { escrito, errores: {}, error: pantallaDeCodigo("AUT-0003") };
-  }
-  try {
-    await guardarNeto(actor, liquidacionId, personalId, escrito.neto);
-  } catch (error) {
-    if (error instanceof ErrorDeSueldos) {
-      return { escrito, errores: { neto: error.message } };
-    }
-    throw error;
+  const resultado = await ejecutarDesdePantalla(
+    operaciones.guardarNetoDePersona,
+    { liquidacionId, personalId, neto: escrito.neto },
+  );
+  if (!resultado.ok) {
+    return resultado.codigo === "ENTRADA"
+      ? { escrito, errores: resultado.errores ?? {} }
+      : { escrito, errores: {}, error: pantallaDeCodigo(resultado.codigo) };
   }
   await volverEnElLugar(ruta, { conParametros: true });
   return { escrito, errores: {}, hecho: true };

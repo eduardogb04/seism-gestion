@@ -11,11 +11,14 @@
 
 import { redirect } from "next/navigation.js";
 import { pantallaDeCodigo } from "../../../casos-uso/sesion/errores.ts";
-import { armado } from "../../../infraestructura/arranque/armado.ts";
+import * as operaciones from "../../../server/operaciones/catalogo.ts";
 import type { EstadoFormulario } from "../../_ui/formulario-abm.tsx";
+import { ejecutarDesdePantalla } from "../../_ui/operacion-desde-pantalla.ts";
 import { volverEnElLugar } from "../../_ui/volver-en-el-lugar.ts";
-import { conActorDeSesion } from "../../(auth)/sesion-actual.ts";
 import { escritoEn } from "../_abm/escrito.ts";
+
+/** Un campo mal escrito en una acción sin formulario: lo que contestaba el caso de uso, `DOM-0009`. */
+const CODIGO_DE_ENTRADA = "DOM-0009";
 
 export async function agregarClienteAlGrupo(
   grupoId: string,
@@ -30,18 +33,20 @@ export async function agregarClienteAlGrupo(
       errores: { clienteId: "Elegí el cliente que querés agregar." },
     };
   }
-  const resultado = await conActorDeSesion((actor) =>
-    armado().clientesDeGrupo.agregarClienteAGrupo(
-      actor,
-      grupoId,
-      clienteId,
-      false,
-    ),
+  const resultado = await ejecutarDesdePantalla(
+    operaciones.agregarClienteAlGrupo,
+    { grupoId, clienteId },
   );
   if (!resultado.ok) {
-    return { escrito, errores: {}, error: pantallaDeCodigo(resultado.codigo) };
+    return {
+      escrito,
+      errores: {},
+      error: pantallaDeCodigo(
+        resultado.codigo === "ENTRADA" ? CODIGO_DE_ENTRADA : resultado.codigo,
+      ),
+    };
   }
-  if (!resultado.valor.ok) {
+  if (!resultado.valor.agregado) {
     redirect(`/catalogo/grupos/${grupoId}?mover=${clienteId}`);
   }
   await volverEnElLugar(`/catalogo/grupos/${grupoId}`);
@@ -54,19 +59,17 @@ export async function moverClienteAlGrupo(
   clienteId: string,
   _previo: EstadoFormulario,
 ): Promise<EstadoFormulario> {
-  const resultado = await conActorDeSesion((actor) =>
-    armado().clientesDeGrupo.agregarClienteAGrupo(
-      actor,
-      grupoId,
-      clienteId,
-      true,
-    ),
+  const resultado = await ejecutarDesdePantalla(
+    operaciones.moverClienteAlGrupo,
+    { grupoId, clienteId },
   );
   if (!resultado.ok) {
     return {
       escrito: {},
       errores: {},
-      error: pantallaDeCodigo(resultado.codigo),
+      error: pantallaDeCodigo(
+        resultado.codigo === "ENTRADA" ? CODIGO_DE_ENTRADA : resultado.codigo,
+      ),
     };
   }
   // Vuelve navegando: la ventana es de un cliente que ya cambió de grupo.
@@ -79,14 +82,17 @@ export async function sacarClienteDelGrupo(
   clienteId: string,
   _previo: EstadoFormulario,
 ): Promise<EstadoFormulario> {
-  const resultado = await conActorDeSesion((actor) =>
-    armado().clientesDeGrupo.sacarClienteDeGrupo(actor, grupoId, clienteId),
+  const resultado = await ejecutarDesdePantalla(
+    operaciones.sacarClienteDelGrupo,
+    { grupoId, clienteId },
   );
   if (!resultado.ok) {
     return {
       escrito: {},
       errores: {},
-      error: pantallaDeCodigo(resultado.codigo),
+      error: pantallaDeCodigo(
+        resultado.codigo === "ENTRADA" ? CODIGO_DE_ENTRADA : resultado.codigo,
+      ),
     };
   }
   // Vuelve navegando: la ventana es de un cliente que ya cambió de grupo.

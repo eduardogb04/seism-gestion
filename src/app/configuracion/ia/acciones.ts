@@ -7,29 +7,29 @@
  */
 
 import { redirect } from "next/navigation.js";
-import { guardarConfiguracionIa } from "../../../server/ia/panel.ts";
-import { accesoDeAdministrador } from "../../(auth)/sesion-actual.ts";
+import * as operaciones from "../../../server/operaciones/configuracion.ts";
+import { ejecutarDesdePantalla } from "../../_ui/operacion-desde-pantalla.ts";
 
 const RUTA = "/configuracion/ia";
 
 export async function guardarIa(formulario: FormData): Promise<void> {
-  const acceso = await accesoDeAdministrador();
-  if (acceso.tipo !== "permitido") {
-    redirect(
-      `${RUTA}?error=${encodeURIComponent("Solo un administrador puede cambiar esto.")}`,
-    );
-  }
-  const modelo = formulario.get("modelo");
-  const modeloAsistente = formulario.get("modeloAsistente");
-  const tope = formulario.get("tope");
-  const cuit = formulario.get("cuit");
-  const error = await guardarConfiguracionIa(
-    acceso.sesion.usuario.id,
-    typeof modelo === "string" ? modelo : "",
-    typeof modeloAsistente === "string" ? modeloAsistente : "",
-    typeof tope === "string" ? tope : "",
-    typeof cuit === "string" ? cuit : "",
-  );
+  const texto = (campo: string) => {
+    const valor = formulario.get(campo);
+    return typeof valor === "string" ? valor : "";
+  };
+  const resultado = await ejecutarDesdePantalla(operaciones.guardarIa, {
+    modelo: texto("modelo"),
+    modeloAsistente: texto("modeloAsistente"),
+    tope: texto("tope"),
+    cuit: texto("cuit"),
+  });
+  const error = resultado.ok
+    ? null
+    : resultado.codigo === "ENTRADA"
+      ? (resultado.errores?._ ?? resultado.mensaje)
+      : resultado.codigo === "AUT-0003"
+        ? "Solo un administrador puede cambiar esto."
+        : resultado.mensaje;
   redirect(
     error === null
       ? `${RUTA}?guardado=1`

@@ -10,6 +10,7 @@ import { nombreDeFuente } from "../../casos-uso/abm/cambio.ts";
 import {
   type CampoAbm,
   type CamposAbm,
+  MARCADA,
   nombreDeMoneda,
 } from "../../casos-uso/abm/definicion.ts";
 
@@ -18,7 +19,7 @@ const ausente = (valor: unknown) =>
 
 const texto = (maximo: number) => z.string().max(maximo);
 const numero = z.union([z.number(), z.string().max(30)]);
-const siNo = z.union([z.boolean(), z.enum(["on", "true", "false", ""])]);
+const siNo = z.union([z.boolean(), z.enum(["si", "on", "true", "false", ""])]);
 const id = z.string().max(64);
 const dia = z.string().max(10);
 
@@ -107,10 +108,14 @@ export function escritoDeCampos(
     if (valor === undefined || valor === null) {
       continue;
     }
-    if (typeof valor === "boolean") {
-      if (valor) {
-        escrito[clave] = "on";
+    if (typeof valor === "boolean" || valor === "false") {
+      if (valor === true) {
+        escrito[clave] = MARCADA;
       }
+      continue;
+    }
+    if (valor === "on" || valor === "true") {
+      escrito[clave] = MARCADA;
       continue;
     }
     escrito[clave] = Array.isArray(valor) ? valor.join("\n") : String(valor);

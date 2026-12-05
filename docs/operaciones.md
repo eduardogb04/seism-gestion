@@ -206,7 +206,7 @@ Da de alta un cliente desde el alta de un servicio, con los mismos campos y vali
 | localidad | string | no | máx. largo 500 |
 | provincia | `ciudad_autonoma_de_buenos_aires` \| `buenos_aires` \| `catamarca` \| `chaco` \| `chubut` \| `cordoba` \| `corrientes` \| `entre_rios` \| `formosa` \| `jujuy` \| `la_pampa` \| `la_rioja` \| `mendoza` \| `misiones` \| `neuquen` \| `rio_negro` \| `salta` \| `san_juan` \| `san_luis` \| `santa_cruz` \| `santa_fe` \| `santiago_del_estero` \| `tierra_del_fuego` \| `tucuman` | no |  |
 | codigoPostal | string | no | máx. largo 500 |
-| esCliente | boolean o `on` \| `true` \| `false` \| `` | no |  |
+| esCliente | boolean o `si` \| `on` \| `true` \| `false` \| `` | no |  |
 | nombreCorto | string | no | máx. largo 500 |
 | grupoId | string | no | máx. largo 64 |
 | contactoNombre | string | no | máx. largo 500 |
@@ -655,3 +655,1297 @@ Lista las facturas con saldo por cobrar (lo que muestra «Por cobrar»), por ven
 | direccion | `asc` \| `desc` | no |  |
 | cliente | string | no | máx. largo 64 |
 | vencidos | boolean o string | no |  |
+
+### grupos.crear
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Da de alta un registro de Grupos. Los campos obligatorios y sus reglas son los del formulario de la pantalla. Devuelve el id del registro creado.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| nombre | string | no | máx. largo 500 |
+| observaciones | string | no | máx. largo 5000 |
+
+### grupos.editar
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Cambia un registro de Grupos por su id. Se envían todos los campos, como en el formulario de edición de la pantalla. Devuelve el id.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| nombre | string | no | máx. largo 500 |
+| observaciones | string | no | máx. largo 5000 |
+| id | string | sí | máx. largo 64 |
+
+### grupos.dar_de_baja
+
+Tipo: destructiva. Usa la IA del sistema: no.
+
+Da de baja un registro de Grupos por su id (baja lógica). No se puede si otro registro lo usa. Pedir confirmación antes.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| id | string | sí | máx. largo 64 |
+
+### grupos.listar
+
+Tipo: lectura. Usa la IA del sistema: no.
+
+Lista los registros de Grupos, con búsqueda, orden, página y los filtros de la pantalla. Devuelve las columnas del listado, el total y las filas con su id.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| buscar | string | no | máx. largo 100 |
+| orden | string | no | máx. largo 40 |
+| direccion | `asc` \| `desc` | no |  |
+| pagina | integer o string | no |  |
+| mes | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
+| desde | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
+| hasta | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
+
+### grupos.ver
+
+Tipo: lectura. Usa la IA del sistema: no.
+
+Muestra un registro de Grupos por su id, con los valores de los campos como los muestra el formulario de edición.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| id | string | sí | máx. largo 64 |
+
+### clientes.crear
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Da de alta un registro de Clientes y proveedores. Los campos obligatorios y sus reglas son los del formulario de la pantalla. Devuelve el id del registro creado.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| razonSocial | string | no | máx. largo 500 |
+| cuit | string | no | máx. largo 500 |
+| condicionIva | `responsable_inscripto` \| `monotributo` \| `exento` \| `consumidor_final` \| `no_alcanzado` | no |  |
+| domicilio | string | no | máx. largo 500 |
+| localidad | string | no | máx. largo 500 |
+| provincia | `ciudad_autonoma_de_buenos_aires` \| `buenos_aires` \| `catamarca` \| `chaco` \| `chubut` \| `cordoba` \| `corrientes` \| `entre_rios` \| `formosa` \| `jujuy` \| `la_pampa` \| `la_rioja` \| `mendoza` \| `misiones` \| `neuquen` \| `rio_negro` \| `salta` \| `san_juan` \| `san_luis` \| `santa_cruz` \| `santa_fe` \| `santiago_del_estero` \| `tierra_del_fuego` \| `tucuman` | no |  |
+| codigoPostal | string | no | máx. largo 500 |
+| esCliente | boolean o `si` \| `on` \| `true` \| `false` \| `` | no |  |
+| nombreCorto | string | no | máx. largo 500 |
+| grupoId | string | no | máx. largo 64 |
+| contactoNombre | string | no | máx. largo 500 |
+| contactoTelefono | string | no | máx. largo 500 |
+| contactoEmail | string | no | máx. largo 500 |
+| emailFacturacion | string | no | máx. largo 500 |
+| observaciones | string | no | máx. largo 5000 |
+
+### clientes.editar
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Cambia un registro de Clientes y proveedores por su id. Se envían todos los campos, como en el formulario de edición de la pantalla. Devuelve el id.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| razonSocial | string | no | máx. largo 500 |
+| cuit | string | no | máx. largo 500 |
+| condicionIva | `responsable_inscripto` \| `monotributo` \| `exento` \| `consumidor_final` \| `no_alcanzado` | no |  |
+| domicilio | string | no | máx. largo 500 |
+| localidad | string | no | máx. largo 500 |
+| provincia | `ciudad_autonoma_de_buenos_aires` \| `buenos_aires` \| `catamarca` \| `chaco` \| `chubut` \| `cordoba` \| `corrientes` \| `entre_rios` \| `formosa` \| `jujuy` \| `la_pampa` \| `la_rioja` \| `mendoza` \| `misiones` \| `neuquen` \| `rio_negro` \| `salta` \| `san_juan` \| `san_luis` \| `santa_cruz` \| `santa_fe` \| `santiago_del_estero` \| `tierra_del_fuego` \| `tucuman` | no |  |
+| codigoPostal | string | no | máx. largo 500 |
+| esCliente | boolean o `si` \| `on` \| `true` \| `false` \| `` | no |  |
+| nombreCorto | string | no | máx. largo 500 |
+| grupoId | string | no | máx. largo 64 |
+| contactoNombre | string | no | máx. largo 500 |
+| contactoTelefono | string | no | máx. largo 500 |
+| contactoEmail | string | no | máx. largo 500 |
+| emailFacturacion | string | no | máx. largo 500 |
+| observaciones | string | no | máx. largo 5000 |
+| id | string | sí | máx. largo 64 |
+
+### clientes.dar_de_baja
+
+Tipo: destructiva. Usa la IA del sistema: no.
+
+Da de baja un registro de Clientes y proveedores por su id (baja lógica). No se puede si otro registro lo usa. Pedir confirmación antes.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| id | string | sí | máx. largo 64 |
+
+### clientes.listar
+
+Tipo: lectura. Usa la IA del sistema: no.
+
+Lista los registros de Clientes y proveedores, con búsqueda, orden, página y los filtros de la pantalla. Devuelve las columnas del listado, el total y las filas con su id.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| buscar | string | no | máx. largo 100 |
+| orden | string | no | máx. largo 40 |
+| direccion | `asc` \| `desc` | no |  |
+| pagina | integer o string | no |  |
+| mes | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
+| desde | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
+| hasta | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
+
+### clientes.ver
+
+Tipo: lectura. Usa la IA del sistema: no.
+
+Muestra un registro de Clientes y proveedores por su id, con los valores de los campos como los muestra el formulario de edición.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| id | string | sí | máx. largo 64 |
+
+### proveedores.crear
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Da de alta un registro de Proveedores. Los campos obligatorios y sus reglas son los del formulario de la pantalla. Devuelve el id del registro creado.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| razonSocial | string | no | máx. largo 500 |
+| nombreCorto | string | no | máx. largo 500 |
+| cuit | string | no | máx. largo 500 |
+| rubro | string | no | máx. largo 500 |
+| contacto | string | no | máx. largo 500 |
+| email | string | no | máx. largo 500 |
+| telefono | string | no | máx. largo 500 |
+| condicionIva | `responsable_inscripto` \| `monotributo` \| `exento` \| `consumidor_final` \| `no_alcanzado` | no |  |
+| clienteId | string | no | máx. largo 64 |
+| observaciones | string | no | máx. largo 5000 |
+| paraRevisar | boolean o `si` \| `on` \| `true` \| `false` \| `` | no |  |
+
+### proveedores.editar
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Cambia un registro de Proveedores por su id. Se envían todos los campos, como en el formulario de edición de la pantalla. Devuelve el id.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| razonSocial | string | no | máx. largo 500 |
+| nombreCorto | string | no | máx. largo 500 |
+| cuit | string | no | máx. largo 500 |
+| rubro | string | no | máx. largo 500 |
+| contacto | string | no | máx. largo 500 |
+| email | string | no | máx. largo 500 |
+| telefono | string | no | máx. largo 500 |
+| condicionIva | `responsable_inscripto` \| `monotributo` \| `exento` \| `consumidor_final` \| `no_alcanzado` | no |  |
+| clienteId | string | no | máx. largo 64 |
+| observaciones | string | no | máx. largo 5000 |
+| paraRevisar | boolean o `si` \| `on` \| `true` \| `false` \| `` | no |  |
+| id | string | sí | máx. largo 64 |
+
+### proveedores.dar_de_baja
+
+Tipo: destructiva. Usa la IA del sistema: no.
+
+Da de baja un registro de Proveedores por su id (baja lógica). No se puede si otro registro lo usa. Pedir confirmación antes.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| id | string | sí | máx. largo 64 |
+
+### proveedores.listar
+
+Tipo: lectura. Usa la IA del sistema: no.
+
+Lista los registros de Proveedores, con búsqueda, orden, página y los filtros de la pantalla. Devuelve las columnas del listado, el total y las filas con su id.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| buscar | string | no | máx. largo 100 |
+| orden | string | no | máx. largo 40 |
+| direccion | `asc` \| `desc` | no |  |
+| pagina | integer o string | no |  |
+| mes | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
+| desde | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
+| hasta | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
+
+### proveedores.ver
+
+Tipo: lectura. Usa la IA del sistema: no.
+
+Muestra un registro de Proveedores por su id, con los valores de los campos como los muestra el formulario de edición.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| id | string | sí | máx. largo 64 |
+
+### sitios.crear
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Da de alta un registro de Sitios. Los campos obligatorios y sus reglas son los del formulario de la pantalla. Devuelve el id del registro creado.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| clienteId | string | no | máx. largo 64 |
+| nombre | string | no | máx. largo 500 |
+| provincia | `ciudad_autonoma_de_buenos_aires` \| `buenos_aires` \| `catamarca` \| `chaco` \| `chubut` \| `cordoba` \| `corrientes` \| `entre_rios` \| `formosa` \| `jujuy` \| `la_pampa` \| `la_rioja` \| `mendoza` \| `misiones` \| `neuquen` \| `rio_negro` \| `salta` \| `san_juan` \| `san_luis` \| `santa_cruz` \| `santa_fe` \| `santiago_del_estero` \| `tierra_del_fuego` \| `tucuman` | no |  |
+| localidad | string | no | máx. largo 500 |
+| direccion | string | no | máx. largo 500 |
+| latitud | number o string | no |  |
+| longitud | number o string | no |  |
+| cantidadTanques | number o string | no |  |
+| capacidadTotalLitros | number o string | no |  |
+| observaciones | string | no | máx. largo 5000 |
+
+### sitios.editar
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Cambia un registro de Sitios por su id. Se envían todos los campos, como en el formulario de edición de la pantalla. Devuelve el id.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| clienteId | string | no | máx. largo 64 |
+| nombre | string | no | máx. largo 500 |
+| provincia | `ciudad_autonoma_de_buenos_aires` \| `buenos_aires` \| `catamarca` \| `chaco` \| `chubut` \| `cordoba` \| `corrientes` \| `entre_rios` \| `formosa` \| `jujuy` \| `la_pampa` \| `la_rioja` \| `mendoza` \| `misiones` \| `neuquen` \| `rio_negro` \| `salta` \| `san_juan` \| `san_luis` \| `santa_cruz` \| `santa_fe` \| `santiago_del_estero` \| `tierra_del_fuego` \| `tucuman` | no |  |
+| localidad | string | no | máx. largo 500 |
+| direccion | string | no | máx. largo 500 |
+| latitud | number o string | no |  |
+| longitud | number o string | no |  |
+| cantidadTanques | number o string | no |  |
+| capacidadTotalLitros | number o string | no |  |
+| observaciones | string | no | máx. largo 5000 |
+| id | string | sí | máx. largo 64 |
+
+### sitios.dar_de_baja
+
+Tipo: destructiva. Usa la IA del sistema: no.
+
+Da de baja un registro de Sitios por su id (baja lógica). No se puede si otro registro lo usa. Pedir confirmación antes.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| id | string | sí | máx. largo 64 |
+
+### sitios.listar
+
+Tipo: lectura. Usa la IA del sistema: no.
+
+Lista los registros de Sitios, con búsqueda, orden, página y los filtros de la pantalla. Devuelve las columnas del listado, el total y las filas con su id.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| buscar | string | no | máx. largo 100 |
+| orden | string | no | máx. largo 40 |
+| direccion | `asc` \| `desc` | no |  |
+| pagina | integer o string | no |  |
+| mes | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
+| desde | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
+| hasta | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
+
+### sitios.ver
+
+Tipo: lectura. Usa la IA del sistema: no.
+
+Muestra un registro de Sitios por su id, con los valores de los campos como los muestra el formulario de edición.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| id | string | sí | máx. largo 64 |
+
+### camiones.crear
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Da de alta un registro de Camiones. Los campos obligatorios y sus reglas son los del formulario de la pantalla. Devuelve el id del registro creado.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| clienteId | string | no | máx. largo 64 |
+| tipo | `semi_con_cisterna` \| `chasis` \| `otro` | no |  |
+| patenteTractor | string | no | máx. largo 500 |
+| marcaTractor | string | no | máx. largo 500 |
+| anioTractor | number o string | no |  |
+| patenteCisterna | string | no | máx. largo 500 |
+| marcaCisterna | string | no | máx. largo 500 |
+| anioCisterna | number o string | no |  |
+| capacidadLitros | number o string | no |  |
+| observaciones | string | no | máx. largo 5000 |
+
+### camiones.editar
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Cambia un registro de Camiones por su id. Se envían todos los campos, como en el formulario de edición de la pantalla. Devuelve el id.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| clienteId | string | no | máx. largo 64 |
+| tipo | `semi_con_cisterna` \| `chasis` \| `otro` | no |  |
+| patenteTractor | string | no | máx. largo 500 |
+| marcaTractor | string | no | máx. largo 500 |
+| anioTractor | number o string | no |  |
+| patenteCisterna | string | no | máx. largo 500 |
+| marcaCisterna | string | no | máx. largo 500 |
+| anioCisterna | number o string | no |  |
+| capacidadLitros | number o string | no |  |
+| observaciones | string | no | máx. largo 5000 |
+| id | string | sí | máx. largo 64 |
+
+### camiones.dar_de_baja
+
+Tipo: destructiva. Usa la IA del sistema: no.
+
+Da de baja un registro de Camiones por su id (baja lógica). No se puede si otro registro lo usa. Pedir confirmación antes.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| id | string | sí | máx. largo 64 |
+
+### camiones.listar
+
+Tipo: lectura. Usa la IA del sistema: no.
+
+Lista los registros de Camiones, con búsqueda, orden, página y los filtros de la pantalla. Devuelve las columnas del listado, el total y las filas con su id.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| buscar | string | no | máx. largo 100 |
+| orden | string | no | máx. largo 40 |
+| direccion | `asc` \| `desc` | no |  |
+| pagina | integer o string | no |  |
+| mes | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
+| desde | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
+| hasta | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
+
+### camiones.ver
+
+Tipo: lectura. Usa la IA del sistema: no.
+
+Muestra un registro de Camiones por su id, con los valores de los campos como los muestra el formulario de edición.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| id | string | sí | máx. largo 64 |
+
+### tipos_de_servicio.crear
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Da de alta un registro de Tipos de servicio. Los campos obligatorios y sus reglas son los del formulario de la pantalla. Devuelve el id del registro creado.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| nombre | string | no | máx. largo 500 |
+| descripcion | string | no | máx. largo 5000 |
+| modalidad | `puntual` \| `recurrente` | no |  |
+| vencimientoMeses | number o string | no |  |
+| vencimientoMesesAntiguos | number o string | no |  |
+| antiguedadCorteAnios | number o string | no |  |
+| activo | boolean o `si` \| `on` \| `true` \| `false` \| `` | no |  |
+
+### tipos_de_servicio.editar
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Cambia un registro de Tipos de servicio por su id. Se envían todos los campos, como en el formulario de edición de la pantalla. Devuelve el id.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| nombre | string | no | máx. largo 500 |
+| descripcion | string | no | máx. largo 5000 |
+| modalidad | `puntual` \| `recurrente` | no |  |
+| vencimientoMeses | number o string | no |  |
+| vencimientoMesesAntiguos | number o string | no |  |
+| antiguedadCorteAnios | number o string | no |  |
+| activo | boolean o `si` \| `on` \| `true` \| `false` \| `` | no |  |
+| id | string | sí | máx. largo 64 |
+
+### tipos_de_servicio.dar_de_baja
+
+Tipo: destructiva. Usa la IA del sistema: no.
+
+Da de baja un registro de Tipos de servicio por su id (baja lógica). No se puede si otro registro lo usa. Pedir confirmación antes.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| id | string | sí | máx. largo 64 |
+
+### tipos_de_servicio.listar
+
+Tipo: lectura. Usa la IA del sistema: no.
+
+Lista los registros de Tipos de servicio, con búsqueda, orden, página y los filtros de la pantalla. Devuelve las columnas del listado, el total y las filas con su id.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| buscar | string | no | máx. largo 100 |
+| orden | string | no | máx. largo 40 |
+| direccion | `asc` \| `desc` | no |  |
+| pagina | integer o string | no |  |
+| mes | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
+| desde | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
+| hasta | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
+
+### tipos_de_servicio.ver
+
+Tipo: lectura. Usa la IA del sistema: no.
+
+Muestra un registro de Tipos de servicio por su id, con los valores de los campos como los muestra el formulario de edición.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| id | string | sí | máx. largo 64 |
+
+### centros_de_costo.crear
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Da de alta un registro de Centros de costo. Los campos obligatorios y sus reglas son los del formulario de la pantalla. Devuelve el id del registro creado.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| nombre | string | no | máx. largo 500 |
+| clase | `proyecto` \| `gestion_administrativa` \| `fuera_de_rentabilidad` | no |  |
+| descripcion | string | no | máx. largo 5000 |
+| activo | boolean o `si` \| `on` \| `true` \| `false` \| `` | no |  |
+
+### centros_de_costo.editar
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Cambia un registro de Centros de costo por su id. Se envían todos los campos, como en el formulario de edición de la pantalla. Devuelve el id.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| nombre | string | no | máx. largo 500 |
+| clase | `proyecto` \| `gestion_administrativa` \| `fuera_de_rentabilidad` | no |  |
+| descripcion | string | no | máx. largo 5000 |
+| activo | boolean o `si` \| `on` \| `true` \| `false` \| `` | no |  |
+| id | string | sí | máx. largo 64 |
+
+### centros_de_costo.dar_de_baja
+
+Tipo: destructiva. Usa la IA del sistema: no.
+
+Da de baja un registro de Centros de costo por su id (baja lógica). No se puede si otro registro lo usa. Pedir confirmación antes.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| id | string | sí | máx. largo 64 |
+
+### centros_de_costo.listar
+
+Tipo: lectura. Usa la IA del sistema: no.
+
+Lista los registros de Centros de costo, con búsqueda, orden, página y los filtros de la pantalla. Devuelve las columnas del listado, el total y las filas con su id.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| buscar | string | no | máx. largo 100 |
+| orden | string | no | máx. largo 40 |
+| direccion | `asc` \| `desc` | no |  |
+| pagina | integer o string | no |  |
+| mes | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
+| desde | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
+| hasta | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
+
+### centros_de_costo.ver
+
+Tipo: lectura. Usa la IA del sistema: no.
+
+Muestra un registro de Centros de costo por su id, con los valores de los campos como los muestra el formulario de edición.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| id | string | sí | máx. largo 64 |
+
+### cuentas.crear
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Da de alta un registro de Cuentas. Los campos obligatorios y sus reglas son los del formulario de la pantalla. Devuelve el id del registro creado.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| nombre | string | no | máx. largo 500 |
+| tipo | `banco` \| `efectivo` | no |  |
+| moneda | `ARS` \| `USD` | no |  |
+| observaciones | string | no | máx. largo 5000 |
+| activa | boolean o `si` \| `on` \| `true` \| `false` \| `` | no |  |
+
+### cuentas.editar
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Cambia un registro de Cuentas por su id. Se envían todos los campos, como en el formulario de edición de la pantalla. Devuelve el id.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| nombre | string | no | máx. largo 500 |
+| tipo | `banco` \| `efectivo` | no |  |
+| moneda | `ARS` \| `USD` | no |  |
+| observaciones | string | no | máx. largo 5000 |
+| activa | boolean o `si` \| `on` \| `true` \| `false` \| `` | no |  |
+| id | string | sí | máx. largo 64 |
+
+### cuentas.dar_de_baja
+
+Tipo: destructiva. Usa la IA del sistema: no.
+
+Da de baja un registro de Cuentas por su id (baja lógica). No se puede si otro registro lo usa. Pedir confirmación antes.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| id | string | sí | máx. largo 64 |
+
+### cuentas.listar
+
+Tipo: lectura. Usa la IA del sistema: no.
+
+Lista los registros de Cuentas, con búsqueda, orden, página y los filtros de la pantalla. Devuelve las columnas del listado, el total y las filas con su id.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| buscar | string | no | máx. largo 100 |
+| orden | string | no | máx. largo 40 |
+| direccion | `asc` \| `desc` | no |  |
+| pagina | integer o string | no |  |
+| mes | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
+| desde | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
+| hasta | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
+
+### cuentas.ver
+
+Tipo: lectura. Usa la IA del sistema: no.
+
+Muestra un registro de Cuentas por su id, con los valores de los campos como los muestra el formulario de edición.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| id | string | sí | máx. largo 64 |
+
+### egresos.crear
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Da de alta un registro de Egresos. Los campos obligatorios y sus reglas son los del formulario de la pantalla. Devuelve el id del registro creado.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| fecha | string | no | máx. largo 10 |
+| concepto | string | no | máx. largo 500 |
+| centroCostoId | string | no | máx. largo 64 |
+| servicioId | string | no | máx. largo 64 |
+| proveedorId | string | no | máx. largo 64 |
+| tipoComprobante | `factura_a` \| `factura_b` \| `factura_c` \| `nc_a` \| `nc_b` \| `nc_c` \| `nd_a` \| `nd_b` \| `nd_c` \| `ticket` \| `recibo` \| `liquidacion` \| `sin_comprobante` | no |  |
+| puntoVenta | number o string | no |  |
+| numeroComprobanteFiscal | number o string | no |  |
+| numeroComprobante | string | no | máx. largo 500 |
+| periodoFiscal | string | no | máx. largo 500 |
+| importe | number o string | no |  |
+| importeMoneda | string | no | máx. largo 10 |
+| cambio | number o string | no |  |
+| cambioFuente | string | no | máx. largo 20 |
+| vencimiento | string | no | máx. largo 10 |
+| observaciones | string | no | máx. largo 5000 |
+
+### egresos.editar
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Cambia un registro de Egresos por su id. Se envían todos los campos, como en el formulario de edición de la pantalla. Devuelve el id.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| fecha | string | no | máx. largo 10 |
+| concepto | string | no | máx. largo 500 |
+| centroCostoId | string | no | máx. largo 64 |
+| servicioId | string | no | máx. largo 64 |
+| proveedorId | string | no | máx. largo 64 |
+| tipoComprobante | `factura_a` \| `factura_b` \| `factura_c` \| `nc_a` \| `nc_b` \| `nc_c` \| `nd_a` \| `nd_b` \| `nd_c` \| `ticket` \| `recibo` \| `liquidacion` \| `sin_comprobante` | no |  |
+| puntoVenta | number o string | no |  |
+| numeroComprobanteFiscal | number o string | no |  |
+| numeroComprobante | string | no | máx. largo 500 |
+| periodoFiscal | string | no | máx. largo 500 |
+| importe | number o string | no |  |
+| importeMoneda | string | no | máx. largo 10 |
+| cambio | number o string | no |  |
+| cambioFuente | string | no | máx. largo 20 |
+| vencimiento | string | no | máx. largo 10 |
+| observaciones | string | no | máx. largo 5000 |
+| id | string | sí | máx. largo 64 |
+
+### egresos.dar_de_baja
+
+Tipo: destructiva. Usa la IA del sistema: no.
+
+Da de baja un registro de Egresos por su id (baja lógica). No se puede si otro registro lo usa. Pedir confirmación antes.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| id | string | sí | máx. largo 64 |
+
+### egresos.ver
+
+Tipo: lectura. Usa la IA del sistema: no.
+
+Muestra un registro de Egresos por su id, con los valores de los campos como los muestra el formulario de edición.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| id | string | sí | máx. largo 64 |
+
+### gastos_recurrentes.crear
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Da de alta un registro de Gastos recurrentes. Los campos obligatorios y sus reglas son los del formulario de la pantalla. Devuelve el id del registro creado.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| concepto | string | no | máx. largo 500 |
+| categoria | `servicio` \| `alquiler_equipo` \| `alquiler_vehiculo` \| `alquiler_oficina` \| `seguro` \| `impuesto` \| `abono` \| `otro` | no |  |
+| proveedorId | string | no | máx. largo 64 |
+| centroCostoId | string | no | máx. largo 64 |
+| servicioId | string | no | máx. largo 64 |
+| importe | number o string | no |  |
+| importeMoneda | string | no | máx. largo 10 |
+| importeEstimado | boolean o `si` \| `on` \| `true` \| `false` \| `` | no |  |
+| frecuencia | `mensual` \| `bimestral` \| `trimestral` \| `anual` | no |  |
+| diaDeVencimiento | number o string | no |  |
+| desde | string | no | máx. largo 10 |
+| hasta | string | no | máx. largo 10 |
+| activo | boolean o `si` \| `on` \| `true` \| `false` \| `` | no |  |
+| observaciones | string | no | máx. largo 5000 |
+
+### gastos_recurrentes.editar
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Cambia un registro de Gastos recurrentes por su id. Se envían todos los campos, como en el formulario de edición de la pantalla. Devuelve el id.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| concepto | string | no | máx. largo 500 |
+| categoria | `servicio` \| `alquiler_equipo` \| `alquiler_vehiculo` \| `alquiler_oficina` \| `seguro` \| `impuesto` \| `abono` \| `otro` | no |  |
+| proveedorId | string | no | máx. largo 64 |
+| centroCostoId | string | no | máx. largo 64 |
+| servicioId | string | no | máx. largo 64 |
+| importe | number o string | no |  |
+| importeMoneda | string | no | máx. largo 10 |
+| importeEstimado | boolean o `si` \| `on` \| `true` \| `false` \| `` | no |  |
+| frecuencia | `mensual` \| `bimestral` \| `trimestral` \| `anual` | no |  |
+| diaDeVencimiento | number o string | no |  |
+| desde | string | no | máx. largo 10 |
+| hasta | string | no | máx. largo 10 |
+| activo | boolean o `si` \| `on` \| `true` \| `false` \| `` | no |  |
+| observaciones | string | no | máx. largo 5000 |
+| id | string | sí | máx. largo 64 |
+
+### gastos_recurrentes.dar_de_baja
+
+Tipo: destructiva. Usa la IA del sistema: no.
+
+Da de baja un registro de Gastos recurrentes por su id (baja lógica). No se puede si otro registro lo usa. Pedir confirmación antes.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| id | string | sí | máx. largo 64 |
+
+### gastos_recurrentes.listar
+
+Tipo: lectura. Usa la IA del sistema: no.
+
+Lista los registros de Gastos recurrentes, con búsqueda, orden, página y los filtros de la pantalla. Devuelve las columnas del listado, el total y las filas con su id.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| buscar | string | no | máx. largo 100 |
+| orden | string | no | máx. largo 40 |
+| direccion | `asc` \| `desc` | no |  |
+| pagina | integer o string | no |  |
+| mes | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
+| desde | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
+| hasta | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
+
+### gastos_recurrentes.ver
+
+Tipo: lectura. Usa la IA del sistema: no.
+
+Muestra un registro de Gastos recurrentes por su id, con los valores de los campos como los muestra el formulario de edición.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| id | string | sí | máx. largo 64 |
+
+### personal.crear
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Da de alta un registro de Personal. Los campos obligatorios y sus reglas son los del formulario de la pantalla. Devuelve el id del registro creado.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| nombre | string | no | máx. largo 500 |
+| cuil | string | no | máx. largo 500 |
+| puesto | string | no | máx. largo 500 |
+| fechaIngreso | string | no | máx. largo 10 |
+| modalidad | `relacion_de_dependencia` \| `monotributo` \| `eventual` | no |  |
+| activo | boolean o `si` \| `on` \| `true` \| `false` \| `` | no |  |
+| observaciones | string | no | máx. largo 5000 |
+
+### personal.editar
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Cambia un registro de Personal por su id. Se envían todos los campos, como en el formulario de edición de la pantalla. Devuelve el id.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| nombre | string | no | máx. largo 500 |
+| cuil | string | no | máx. largo 500 |
+| puesto | string | no | máx. largo 500 |
+| fechaIngreso | string | no | máx. largo 10 |
+| modalidad | `relacion_de_dependencia` \| `monotributo` \| `eventual` | no |  |
+| activo | boolean o `si` \| `on` \| `true` \| `false` \| `` | no |  |
+| observaciones | string | no | máx. largo 5000 |
+| id | string | sí | máx. largo 64 |
+
+### personal.dar_de_baja
+
+Tipo: destructiva. Usa la IA del sistema: no.
+
+Da de baja un registro de Personal por su id (baja lógica). No se puede si otro registro lo usa. Pedir confirmación antes.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| id | string | sí | máx. largo 64 |
+
+### personal.listar
+
+Tipo: lectura. Usa la IA del sistema: no.
+
+Lista los registros de Personal, con búsqueda, orden, página y los filtros de la pantalla. Devuelve las columnas del listado, el total y las filas con su id.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| buscar | string | no | máx. largo 100 |
+| orden | string | no | máx. largo 40 |
+| direccion | `asc` \| `desc` | no |  |
+| pagina | integer o string | no |  |
+| mes | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
+| desde | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
+| hasta | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
+
+### personal.ver
+
+Tipo: lectura. Usa la IA del sistema: no.
+
+Muestra un registro de Personal por su id, con los valores de los campos como los muestra el formulario de edición.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| id | string | sí | máx. largo 64 |
+
+### plantillas_de_hitos.crear
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Da de alta un registro de Plantillas de hitos. Los campos obligatorios y sus reglas son los del formulario de la pantalla. Devuelve el id del registro creado.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| nombre | string | no | máx. largo 500 |
+| tipoServicioId | string | no | máx. largo 64 |
+| hitos | lista de string o string | no |  |
+
+### plantillas_de_hitos.editar
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Cambia un registro de Plantillas de hitos por su id. Se envían todos los campos, como en el formulario de edición de la pantalla. Devuelve el id.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| nombre | string | no | máx. largo 500 |
+| tipoServicioId | string | no | máx. largo 64 |
+| hitos | lista de string o string | no |  |
+| id | string | sí | máx. largo 64 |
+
+### plantillas_de_hitos.dar_de_baja
+
+Tipo: destructiva. Usa la IA del sistema: no.
+
+Da de baja un registro de Plantillas de hitos por su id (baja lógica). No se puede si otro registro lo usa. Pedir confirmación antes.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| id | string | sí | máx. largo 64 |
+
+### plantillas_de_hitos.listar
+
+Tipo: lectura. Usa la IA del sistema: no.
+
+Lista los registros de Plantillas de hitos, con búsqueda, orden, página y los filtros de la pantalla. Devuelve las columnas del listado, el total y las filas con su id.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| buscar | string | no | máx. largo 100 |
+| orden | string | no | máx. largo 40 |
+| direccion | `asc` \| `desc` | no |  |
+| pagina | integer o string | no |  |
+| mes | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
+| desde | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
+| hasta | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
+
+### plantillas_de_hitos.ver
+
+Tipo: lectura. Usa la IA del sistema: no.
+
+Muestra un registro de Plantillas de hitos por su id, con los valores de los campos como los muestra el formulario de edición.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| id | string | sí | máx. largo 64 |
+
+### plantillas_de_recursos.crear
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Da de alta un registro de Plantillas de recursos. Los campos obligatorios y sus reglas son los del formulario de la pantalla. Devuelve el id del registro creado.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| nombre | string | no | máx. largo 500 |
+| tipoServicioId | string | no | máx. largo 64 |
+| recursos | lista de string o string | no |  |
+
+### plantillas_de_recursos.editar
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Cambia un registro de Plantillas de recursos por su id. Se envían todos los campos, como en el formulario de edición de la pantalla. Devuelve el id.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| nombre | string | no | máx. largo 500 |
+| tipoServicioId | string | no | máx. largo 64 |
+| recursos | lista de string o string | no |  |
+| id | string | sí | máx. largo 64 |
+
+### plantillas_de_recursos.dar_de_baja
+
+Tipo: destructiva. Usa la IA del sistema: no.
+
+Da de baja un registro de Plantillas de recursos por su id (baja lógica). No se puede si otro registro lo usa. Pedir confirmación antes.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| id | string | sí | máx. largo 64 |
+
+### plantillas_de_recursos.listar
+
+Tipo: lectura. Usa la IA del sistema: no.
+
+Lista los registros de Plantillas de recursos, con búsqueda, orden, página y los filtros de la pantalla. Devuelve las columnas del listado, el total y las filas con su id.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| buscar | string | no | máx. largo 100 |
+| orden | string | no | máx. largo 40 |
+| direccion | `asc` \| `desc` | no |  |
+| pagina | integer o string | no |  |
+| mes | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
+| desde | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
+| hasta | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
+
+### plantillas_de_recursos.ver
+
+Tipo: lectura. Usa la IA del sistema: no.
+
+Muestra un registro de Plantillas de recursos por su id, con los valores de los campos como los muestra el formulario de edición.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| id | string | sí | máx. largo 64 |
+
+### grupos.agregar_cliente
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Agrega un cliente a un grupo económico. Si el cliente ya está en otro grupo no lo mueve: devuelve agregado en falso y el nombre del grupo actual; para moverlo, usar grupos.mover_cliente después de confirmar.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| grupoId | string | sí | máx. largo 64 |
+| clienteId | string | sí | máx. largo 64 |
+
+### grupos.mover_cliente
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Mueve un cliente al grupo indicado, aunque ya esté en otro. Usar después de que la persona confirmó el movimiento.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| grupoId | string | sí | máx. largo 64 |
+| clienteId | string | sí | máx. largo 64 |
+
+### grupos.sacar_cliente
+
+Tipo: destructiva. Usa la IA del sistema: no.
+
+Saca a un cliente de un grupo económico. Pedir confirmación antes.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| grupoId | string | sí | máx. largo 64 |
+| clienteId | string | sí | máx. largo 64 |
+
+### grupos.ver_clientes
+
+Tipo: lectura. Usa la IA del sistema: no.
+
+Muestra un grupo económico con sus clientes y los clientes que se le pueden agregar (con el grupo que tienen hoy).
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| grupoId | string | sí | máx. largo 64 |
+
+### camiones.editar_inspeccion
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Corrige la fecha, el resultado (aprobado u observado) y las observaciones de una inspección de un camión, por el id de la inspección.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| fecha | string | no | máx. largo 10 |
+| resultado | `aprobado` \| `observado` | no |  |
+| observaciones | string | no | máx. largo 500 |
+| id | string | sí | máx. largo 64 |
+
+### camiones.cotizar_renovacion
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Crea un servicio en estado Creado para renovar las inspecciones por vencer o vencidas de un camión (las cuatro si no hay ninguna). Devuelve el id del servicio creado.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| camionId | string | sí | máx. largo 64 |
+
+### camiones.ver_ficha
+
+Tipo: lectura. Usa la IA del sistema: no.
+
+Muestra la ficha de un camión con sus inspecciones y el estado de cada reloj de vencimiento.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| camionId | string | sí | máx. largo 64 |
+
+### egresos.registrar_pago
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Registra un pago de un egreso: fecha (aaaa-mm-dd), importe en la moneda del egreso, id de la cuenta desde la que se paga y observaciones opcionales. No puede superar el saldo. Devuelve ok.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| egresoId | string | sí | máx. largo 64 |
+| fecha | string | no | máx. largo 10 |
+| importe | number o string | no |  |
+| cuentaId | string | no | máx. largo 64 |
+| observaciones | string | no | máx. largo 5000 |
+
+### egresos.anular_pago
+
+Tipo: destructiva. Usa la IA del sistema: no.
+
+Anula un pago de un egreso por el id del pago: el saldo del egreso vuelve a subir. Pedir confirmación antes.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| pagoId | string | sí | máx. largo 64 |
+
+### egresos.guardar_detalle_fiscal
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Guarda el detalle fiscal de un egreso: tipo de comprobante, punto de venta, número, período fiscal (aaaa-mm) y el desglose en líneas (concepto, jurisdicción si corresponde e importe). Reemplaza el desglose anterior.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| egresoId | string | sí | máx. largo 64 |
+| tipoComprobante | string | no | máx. largo 40 |
+| puntoVenta | number o string | no |  |
+| numeroComprobanteFiscal | number o string | no |  |
+| periodoFiscal | string | no | máx. largo 7 |
+| lineas | lista de object | no | máx. elementos 100 |
+
+### egresos.aplicar_atajo_fiscal
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Completa el desglose fiscal de un egreso desde su total con un atajo (factura A al 21 %, factura A al 10,5 % o sin crédito fiscal). Reemplaza el desglose que había.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| egresoId | string | sí | máx. largo 64 |
+| atajo | `factura_a_21` \| `factura_a_105` \| `sin_credito` | sí |  |
+
+### egresos.listar
+
+Tipo: lectura. Usa la IA del sistema: no.
+
+Lista los egresos del período con búsqueda, orden y página, como la pantalla de Egresos. Cada fila trae si tiene saldo por pagar, si le falta el detalle fiscal y el gasto recurrente que lo generó. Genera antes los egresos de los gastos recurrentes que ya tocan.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| buscar | string | no | máx. largo 100 |
+| orden | string | no | máx. largo 40 |
+| direccion | `asc` \| `desc` | no |  |
+| pagina | integer o string | no |  |
+| mes | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
+| desde | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
+| hasta | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
+| proveedorId | string | no | máx. largo 64 |
+| centroCostoId | string | no | máx. largo 64 |
+
+### egresos.ver_pagos
+
+Tipo: lectura. Usa la IA del sistema: no.
+
+Muestra un egreso con su saldo, sus pagos y las cuentas desde las que se puede pagar.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| egresoId | string | sí | máx. largo 64 |
+
+### egresos.ver_detalle_fiscal
+
+Tipo: lectura. Usa la IA del sistema: no.
+
+Muestra el detalle fiscal de un egreso: comprobante, período, líneas del desglose, crédito fiscal y avisos.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| egresoId | string | sí | máx. largo 64 |
+
+### egresos.por_pagar
+
+Tipo: lectura. Usa la IA del sistema: no.
+
+Lista los egresos con saldo por pagar, por vencimiento, con lo vencido arriba y los saldos por moneda. Admite incluir los ya pagados, filtrar por proveedor o solo vencidos.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| pagados | `si` \| `` | no |  |
+| vencidos | `1` \| `` | no |  |
+| proveedor | string | no | máx. largo 64 |
+| orden | string | no | máx. largo 40 |
+| direccion | `asc` \| `desc` | no |  |
+| pagina | integer o string | no |  |
+
+### egresos.pagado
+
+Tipo: lectura. Usa la IA del sistema: no.
+
+Lista los pagos hechos en el período (mes, o desde y hasta en aaaa-mm), en una moneda, con su total.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| mes | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
+| desde | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
+| hasta | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
+| moneda | string | no | máx. largo 10 |
+
+### sueldos.liquidar_mes
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Arma el borrador de la liquidación de un mes (aaaa-mm), mensual o SAC, copiando personas y netos de la última registrada del mismo tipo. Solo para administradores.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| periodo | string | sí | máx. largo 10 |
+| tipo | `mensual` \| `sac` | sí |  |
+
+### sueldos.registrar_liquidacion
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Registra una liquidación en borrador: crea los egresos agregados de sueldos y de cargas sociales, sin nombres. Solo para administradores.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| liquidacionId | string | sí | máx. largo 64 |
+
+### sueldos.volver_a_borrador
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Vuelve a borrador una liquidación registrada y da de baja sus egresos. No se puede si alguno ya tiene pagos. Solo para administradores.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| liquidacionId | string | sí | máx. largo 64 |
+
+### sueldos.guardar_cargas_del_mes
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Guarda en una liquidación en borrador las cargas del mes (importe en pesos), su vencimiento y la fecha de pago de los sueldos (aaaa-mm-dd). Solo para administradores.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| liquidacionId | string | sí | máx. largo 64 |
+| cargas | string | sí | máx. largo 30 |
+| vencimientoCargas | string | sí | máx. largo 10 |
+| fechaPago | string | sí | máx. largo 10 |
+
+### sueldos.guardar_neto_de_persona
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Guarda el neto de una persona en una liquidación en borrador (importe en pesos); vacío lo quita. Solo para administradores.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| liquidacionId | string | sí | máx. largo 64 |
+| personalId | string | sí | máx. largo 64 |
+| neto | string | sí | máx. largo 30 |
+
+### sueldos.ver_mes
+
+Tipo: lectura. Usa la IA del sistema: no.
+
+Muestra la liquidación de un mes (aaaa-mm; por defecto el actual), mensual o SAC: estado, neto de cada persona, total, cargas y fechas. Devuelve null si no hay liquidación. Solo para administradores.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| mes | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
+| tipo | `mensual` \| `sac` | no |  |
+
+### configuracion.guardar_impuestos
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Guarda la configuración de Impuestos: régimen (local o convenio multilateral), jurisdicción local, coeficiente (entre 0 y 1) y alícuota (en %) de cada jurisdicción, y el saldo a favor inicial de IVA con el mes desde el que rige (aaaa-mm). Reemplaza la configuración anterior. Solo para administradores.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| regimen | `local` \| `convenio_multilateral` | sí |  |
+| jurisdiccionLocal | string | no | máx. largo 40 |
+| jurisdicciones | lista de object | sí | máx. elementos 50 |
+| saldoInicialIva | number o string | no |  |
+| saldoDesde | string | no | máx. largo 7 |
+
+### configuracion.guardar_ia
+
+Tipo: escritura. Usa la IA del sistema: sí.
+
+Guarda el modelo de IA de las lecturas, el del asistente, el tope de gasto y el CUIT de la configuración de IA del sistema. Solo para administradores. Es configuración de la IA del sistema: no se publica por MCP.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| modelo | string | sí | máx. largo 200 |
+| modeloAsistente | string | sí | máx. largo 200 |
+| tope | string | sí | máx. largo 50 |
+| cuit | string | sí | máx. largo 50 |
+
+### configuracion.ver_impuestos
+
+Tipo: lectura. Usa la IA del sistema: no.
+
+Muestra la configuración de Impuestos: régimen, jurisdicciones con su coeficiente y alícuota, y el saldo inicial de IVA. Solo para administradores.
+
+Sin campos de entrada.
+
+### impuestos.ver
+
+Tipo: lectura. Usa la IA del sistema: no.
+
+Muestra lo de Impuestos de un mes (aaaa-mm; por defecto el mes anterior): libros de IVA de ventas y compras, posición de IVA, Ingresos Brutos, retenciones sufridas y lo que falta revisar, en pesos. Solo para administradores.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| mes | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
+
+### reportes.enviar
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Manda un reporte sobre el sistema: tipo (problema, sugerencia o duda), el texto, la urgencia si es un problema, la pantalla desde la que se manda y su contexto. Puede llevar una captura de imagen. Lo puede mandar cualquier persona con sesión.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| tipo | string | sí | máx. largo 20 |
+| texto | string | sí | máx. largo 20000 |
+| urgencia | string o null | no |  |
+| ruta | string | sí | máx. largo 500 |
+| tituloPantalla | string | sí | máx. largo 200 |
+| contexto | cualquiera | no |  |
+
+### reportes.responder
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Cambia el estado (nuevo, visto, en_curso, resuelto o descartado) y la respuesta de un reporte, por su id. Solo para administradores.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| id | string | sí | máx. largo 64 |
+| estado | string | sí | máx. largo 20 |
+| respuesta | string | no | máx. largo 20000 |
+
+### reportes.listar
+
+Tipo: lectura. Usa la IA del sistema: no.
+
+Lista los reportes de todas las personas, los más nuevos primero. Sin estado, solo los pendientes (nuevo y visto); con estado todos, sin filtrar. Admite filtrar por tipo y por persona. Solo para administradores. No marca nada como visto.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| estado | `nuevo` \| `visto` \| `en_curso` \| `resuelto` \| `descartado` \| `todos` | no |  |
+| tipo | `problema` \| `sugerencia` \| `duda` | no |  |
+| usuarioId | string | no | máx. largo 64 |
+
+### reportes.listar_mios
+
+Tipo: lectura. Usa la IA del sistema: no.
+
+Lista los reportes que mandó la persona que consulta, con su estado y la respuesta si la hay.
+
+Sin campos de entrada.
+
+### documentos.listar
+
+Tipo: lectura. Usa la IA del sistema: no.
+
+Lista los documentos subidos al sistema en un período (mes, o desde y hasta en aaaa-mm), con búsqueda por nombre y filtros por procedencia, cliente y servicio. Cada uno trae su procedencia (cotización, orden de compra, factura, cobro, egreso o alcance), servicio, cliente y quién lo subió. Son 30 por página.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| buscar | string | no | máx. largo 100 |
+| procedencia | `cotizacion` \| `orden` \| `factura` \| `cobro` \| `egreso` \| `alcance` | no |  |
+| cliente | string | no | máx. largo 64 |
+| servicio | string | no | máx. largo 64 |
+| pagina | integer o string | no |  |
+| mes | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
+| desde | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
+| hasta | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
+
+### inicio.resumen
+
+Tipo: lectura. Usa la IA del sistema: no.
+
+Muestra lo que hay en el Inicio: el tablero del mes (plata pendiente y números del período), los avisos del calendario de la persona y el embudo de servicios por etapa con los que están quietos. Genera antes los egresos de los gastos recurrentes que ya tocan.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| mes | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
+| desde | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
+| hasta | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
+| moneda | string | no | máx. largo 10 |

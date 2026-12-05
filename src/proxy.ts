@@ -58,6 +58,12 @@ export function proxy(request: NextRequest): NextResponse {
   if (pathname.startsWith("/api/") || request.headers.has("next-action")) {
     return NextResponse.json({ error: "AUT-0002" }, { status: 401 });
   }
+  // La pantalla de consentimiento del conector de IA (O5) vuelve a sí misma después del login.
+  if (pathname === "/oauth/autorizar" && request.method === "GET") {
+    const destino = new URL("/ingresar/iniciar", request.url);
+    destino.searchParams.set("volver", `${pathname}${request.nextUrl.search}`);
+    return NextResponse.redirect(destino, 307);
+  }
   return NextResponse.redirect(
     new URL("/ingresar", request.url),
     request.method === "GET" || request.method === "HEAD" ? 307 : 303,

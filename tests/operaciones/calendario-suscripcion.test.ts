@@ -57,7 +57,7 @@ const { GET } = await import(
   "../../src/app/calendario/suscripcion/[token]/route.ts"
 );
 const pedir = (token: string) =>
-  GET(new Request("http://x/calendario/suscripcion/" + token), {
+  GET(new Request(`http://x/calendario/suscripcion/${token}`), {
     params: Promise.resolve({ token }),
   });
 

@@ -2236,3 +2236,53 @@ Dice en qué estado está una subida pedida con documentos.pedir_subida (pendien
 | Campo | Tipo | Obligatorio | Restricciones |
 |---|---|---|---|
 | subidaId | string | sí | formato uuid |
+
+### datos.describir
+
+Tipo: lectura. Usa la IA del sistema: no.
+
+Devuelve el diccionario de datos en castellano: las entidades que se pueden consultar con sus campos (tipo, significado, filtros y orden permitidos), las medidas y dimensiones de datos.resumir con su definición exacta, y los operadores válidos. Pedilo primero, antes de consultar o resumir. Solo muestra lo que el rol de quien llama ve en pantalla.
+
+Sin campos de entrada.
+
+### datos.resumir
+
+Tipo: lectura. Usa la IA del sistema: no.
+
+Calcula una medida de plata o de servicios (facturado, cobrado, por_cobrar, egresos, pagado, por_pagar, margen o cantidad_de_servicios) entre dos fechas, agrupada por hasta dos dimensiones y con filtros opcionales. Las cuentas las hace el sistema con las reglas de las pantallas: no las rehagas. Las monedas no se mezclan. Devuelve las filas, los totales por moneda y generadoEl, la fecha y hora para mostrar «datos al ...» en el tablero. Pedí datos.describir antes para ver las definiciones.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| medida | `facturado` \| `cobrado` \| `por_cobrar` \| `egresos` \| `pagado` \| `por_pagar` \| `margen` \| `cantidad_de_servicios` | sí |  |
+| agrupar_por | lista de `cliente` \| `grupo` \| `tipo_de_servicio` \| `responsable` \| `etapa` \| `mes` \| `moneda` | no | máx. elementos 2 |
+| desde | string | sí | patrón ^\d{4}-\d{2}-\d{2}$ |
+| hasta | string | sí | patrón ^\d{4}-\d{2}-\d{2}$ |
+| moneda | `ARS` \| `USD` | no |  |
+| filtros | object | no |  |
+
+### datos.consultar
+
+Tipo: lectura. Usa la IA del sistema: no.
+
+Trae el detalle fila por fila de una entidad (servicios, cotizaciones, ordenes_de_compra, facturas, cobros, ajustes, egresos, pagos, vencimientos, clientes, proveedores o camiones), con los campos, filtros y orden que pidas, paginado (hasta 500 por página). Solo acepta campos y operadores del diccionario (datos.describir). No trae lo dado de baja. Para totales de plata usá datos.resumir.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| entidad | `servicios` \| `cotizaciones` \| `ordenes_de_compra` \| `facturas` \| `cobros` \| `ajustes` \| `egresos` \| `pagos` \| `vencimientos` \| `clientes` \| `proveedores` \| `camiones` | sí |  |
+| campos | lista de string | no | máx. elementos 60 |
+| filtros | lista de object | no | máx. elementos 20 |
+| orden | object | no |  |
+| pagina | integer | no | mín. 1, máx. 100000 |
+| porPagina | integer | no | mín. 1, máx. 500 |
+
+### datos.exportar
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Genera un archivo CSV (UTF-8, separado por punto y coma, para Excel) con el detalle de una entidad (consulta, sin paginar, hasta 50.000 filas) o con un resumen (resumen), y devuelve un enlace de descarga de un solo uso que vence a los 15 minutos. Pasá exactamente una de las dos: consulta o resumen. Queda registrado en la auditoría. Hoy solo existe el formato csv.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| formato | `csv` | sí |  |
+| consulta | object | no |  |
+| resumen | object | no |  |

@@ -161,16 +161,17 @@ model Usuario {
   eliminadoEn    DateTime?     @map("eliminado_en") @db.Timestamptz(3)
   eliminadoPor   Json?         @map("eliminado_por") @db.JsonB
 
-  sesiones               Sesion[]
-  configuracionesTocadas Configuracion[]
-  serviciosACargo        Servicio[]
-  recordatorios          Recordatorio[]
-  reportes               Reporte[]
-  asistenteMensajes      AsistenteMensaje[]
-  asistentePropuestas    AsistentePropuesta[]
-  asistenteAdjuntos      AsistenteAdjunto[]
-  subidas                Subida[]
+  sesiones                Sesion[]
+  configuracionesTocadas  Configuracion[]
+  serviciosACargo         Servicio[]
+  recordatorios           Recordatorio[]
+  reportes                Reporte[]
+  asistenteMensajes       AsistenteMensaje[]
+  asistentePropuestas     AsistentePropuesta[]
+  asistenteAdjuntos       AsistenteAdjunto[]
+  subidas                 Subida[]
   calendarioSuscripciones CalendarioSuscripcion[]
+  exportaciones           Exportacion[]
 
   @@map("usuarios")
 }
@@ -1487,4 +1488,31 @@ model CalendarioSuscripcion {
 
   @@index([usuarioId])
   @@map("calendario_suscripciones")
+}
+
+// Exportaciones de datos para las IAs (O7): un archivo CSV en el almacén con enlace de un solo uso.
+enum EstadoExportacion {
+  lista
+  descargada
+  vencida
+
+  @@map("estado_exportacion")
+}
+
+model Exportacion {
+  id           String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  usuarioId    String            @map("usuario_id") @db.Uuid
+  usuario      Usuario           @relation(fields: [usuarioId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  tokenHash    String            @map("token_hash")
+  referencia   String?
+  formato      String
+  filas        Int
+  estado       EstadoExportacion @default(lista)
+  expiraEn     DateTime          @map("expira_en") @db.Timestamptz(3)
+  creadoEn     DateTime          @map("creado_en") @db.Timestamptz(3)
+  descargadaEn DateTime?         @map("descargada_en") @db.Timestamptz(3)
+
+  @@index([usuarioId])
+  @@index([estado, expiraEn])
+  @@map("exportaciones")
 }

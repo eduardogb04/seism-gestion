@@ -6,6 +6,7 @@
 import { OPERACIONES_DE_CALENDARIO } from "./calendario.ts";
 import { OPERACIONES_DE_CATALOGO } from "./catalogo.ts";
 import { OPERACIONES_DE_CONFIGURACION } from "./configuracion.ts";
+import { OPERACIONES_DE_DATOS } from "./datos.ts";
 import { OPERACIONES_DE_DOCUMENTOS } from "./documentos.ts";
 import { OPERACIONES_DE_EGRESOS } from "./egresos.ts";
 import { OPERACIONES_DE_INICIO } from "./inicio.ts";
@@ -28,6 +29,7 @@ export const OPERACIONES: readonly Operacion[] = [
   ...OPERACIONES_DE_DOCUMENTOS,
   ...OPERACIONES_DE_INICIO,
   ...OPERACIONES_DE_SUBIDAS,
+  ...OPERACIONES_DE_DATOS,
 ];
 
 export function operacionPorNombre(nombre: string): Operacion | undefined {

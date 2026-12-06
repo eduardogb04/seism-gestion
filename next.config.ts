@@ -66,6 +66,19 @@ export default function configuracion(fase: string): NextConfig {
       serverActions: { bodySizeLimit: "101mb" },
       proxyClientMaxBodySize: "101mb",
     },
+    // Ninguna pantalla se puede meter en un iframe ajeno (la de consentimiento del
+    // conector de IA, sobre todo: evita que otro sitio engañe el clic en «Permitir»).
+    headers: async () => [
+      {
+        source: "/:ruta*",
+        headers: [
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "same-origin" },
+        ],
+      },
+    ],
     // Usuarios se mudó a Configuración (R14): las rutas viejas siguen llevando.
     redirects: () =>
       Promise.resolve([

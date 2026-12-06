@@ -65,11 +65,13 @@ export default async function Autorizar({ searchParams }: Props) {
       </PantallaDeIngreso>
     );
   }
-  const { cliente } = valido.valor;
+  const { cliente, redirectUri } = valido.valor;
+  // El nombre lo elige quien registra el cliente: lo que no se puede inventar es a dónde vuelve.
+  const destino = new URL(redirectUri).host;
   return (
     <PantallaDeIngreso
       titulo="Conectar una IA"
-      bajada={`${cliente.nombre} quiere acceder a SeisM Gestión como ${sesion.usuario.email}. Va a poder hacer lo mismo que vos en el sistema, con tus permisos.`}
+      bajada={`«${cliente.nombre}» quiere acceder a SeisM Gestión como ${sesion.usuario.email}. Va a poder hacer lo mismo que vos en el sistema, con tus permisos. Al permitir, vuelve a ${destino}: si no reconocés esa dirección, cancelá.`}
       pie="Podés desconectarla cuando quieras desde Configuración, en Mis conexiones de IA."
     >
       <form action={decidirConexion} className="flex flex-col gap-3">

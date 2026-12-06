@@ -10,12 +10,16 @@ import {
 export const dynamic = "force-dynamic";
 
 const permitido = crearLimiteDeRegistros();
+/** Tope total por hora, sin importar la IP: que nadie llene la tabla rotando direcciones. */
+const permitidoEnTotal = crearLimiteDeRegistros(300);
 
 export async function POST(request: Request): Promise<Response> {
+  // La última dirección la agrega nuestro proxy; las anteriores las puede inventar el cliente.
   const ip =
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    request.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() ||
     "desconocida";
-  if (!permitido(ip, new Date())) {
+  const ahora = new Date();
+  if (!permitidoEnTotal("total", ahora) || !permitido(ip, ahora)) {
     return errorOauth(
       "slow_down",
       "Demasiados registros desde esta dirección.",

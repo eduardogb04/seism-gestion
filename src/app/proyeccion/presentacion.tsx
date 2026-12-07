@@ -29,7 +29,7 @@ export function GraficoDeProyeccion({
   // Visx recibe coordenadas relativas. Los textos conservan todos los centavos.
   const series: Serie[] = fuentes.map(([nombre, campo, tipo]) => ({
     nombre,
-    tipo,
+    linea: tipo === "lineas",
     puntos: semanas.map((s) => ({
       etiqueta: diaCorto(s.desde),
       valor: Number((s[campo] * ESCALA) / tope),

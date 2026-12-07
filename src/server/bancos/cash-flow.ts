@@ -1,3 +1,8 @@
+import {
+  actividad,
+  resumirSemanas,
+  sumarSaldos,
+} from "../../dominio/bancos/cash-flow.ts";
 import { type Rango, saldoAFecha } from "../../dominio/bancos/libro.ts";
 import { armado } from "../../infraestructura/arranque/armado.ts";
 import { diaAnterior } from "./comun.ts";
@@ -6,16 +11,6 @@ import {
   type RegistroBancario,
   registrosBancarios,
 } from "./lecturas.ts";
-
-function actividad(registros: readonly RegistroBancario[]) {
-  let entradas = 0n;
-  let salidas = 0n;
-  for (const { centavos } of registros) {
-    if (centavos > 0n) entradas += centavos;
-    else salidas -= centavos;
-  }
-  return { entradas, salidas };
-}
 
 function porCategoria(registros: readonly RegistroBancario[]) {
   const categorias = agrupar(registros, (r) => r.categoria);
@@ -56,21 +51,22 @@ export async function leerCashFlow(rango: Rango) {
   const apertura = diaAnterior(rango.desde);
   const cierre = diaAnterior(rango.hasta);
   return (["ARS", "USD"] as const).map((moneda) => {
-    const filas = cuentas
+    const historias = cuentas
       .filter((c) => c.moneda === moneda)
-      .map((c) => {
-        const historia = (porCuenta.get(c.id) ?? []).filter(
+      .map((cuenta) => ({
+        cuenta,
+        inicial: inicialDe(cuenta),
+        asientos: (porCuenta.get(cuenta.id) ?? []).filter(
           (r) => r.moneda === moneda,
-        );
-        const inicial = inicialDe(c);
-        return {
-          id: c.id,
-          nombre: c.nombre,
-          inicial: saldoAFecha(inicial, historia, apertura),
-          final: saldoAFecha(inicial, historia, cierre),
-          ...actividad(historia.filter((r) => r.fecha >= rango.desde)),
-        };
-      });
+        ),
+      }));
+    const filas = historias.map(({ cuenta, inicial, asientos }) => ({
+      id: cuenta.id,
+      nombre: cuenta.nombre,
+      inicial: saldoAFecha(inicial, asientos, apertura),
+      final: saldoAFecha(inicial, asientos, cierre),
+      ...actividad(asientos.filter((r) => r.fecha >= rango.desde)),
+    }));
     const ids = new Set(filas.map((f) => f.id));
     const delPeriodo = registros.filter(
       (r) =>
@@ -86,16 +82,12 @@ export async function leerCashFlow(rango: Rango) {
         transferencias.get(r.origenId)?.length !== 2 ||
         r.clase !== "transferencia",
     );
-    const totalDe = (campo: "inicial" | "final") =>
-      filas.some((f) => f[campo] === null)
-        ? null
-        : filas.reduce((suma, f) => suma + (f[campo] ?? 0n), 0n);
     return {
       moneda,
       filas,
       total: {
-        inicial: totalDe("inicial"),
-        final: totalDe("final"),
+        inicial: sumarSaldos(filas.map((f) => f.inicial)),
+        final: sumarSaldos(filas.map((f) => f.final)),
         ...actividad(netas),
       },
       clientes: porCategoria(netas.filter((r) => r.clase === "cobro")),
@@ -103,6 +95,8 @@ export async function leerCashFlow(rango: Rango) {
       movimientos: porCategoria(
         delPeriodo.filter((r) => r.clase !== "cobro" && r.clase !== "pago"),
       ),
+      semanas:
+        filas.length === 0 ? [] : resumirSemanas(rango, netas, historias),
     };
   });
 }

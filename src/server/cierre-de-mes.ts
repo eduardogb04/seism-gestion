@@ -6,6 +6,7 @@ import {
 import {
   armarFaltantes,
   type Faltante,
+  faltantesDeBancos,
   nombreDeComprobante,
 } from "../dominio/impuestos/cierre.ts";
 import { enlaceDeVencimiento } from "../dominio/impuestos/obligaciones.ts";
@@ -73,7 +74,7 @@ export async function prepararCierre(datos: ImpuestosDelMes) {
     gte: fechaFiscal(`${mes}-01`),
     lt: fechaFiscal(`${desplazarMes(mes, 1)}-01`),
   };
-  const [egresos, facturas, cobros, vencimientos] = await Promise.all([
+  const [egresos, facturas, cobros, vencimientos, cuentas] = await Promise.all([
     prisma.egreso.findMany({
       where: { eliminadoEn: null, fecha },
       include: { proveedor: true, comprobante: { select: DOCUMENTO } },
@@ -115,6 +116,26 @@ export async function prepararCierre(datos: ImpuestosDelMes) {
       where: { periodo: mes, presentadoEn: null },
       include: { obligacion: true },
       orderBy: [{ fecha: "asc" }, { id: "asc" }],
+    }),
+    prisma.cuenta.findMany({
+      where: { activa: true, eliminadoEn: null, lotesExtracto: { some: {} } },
+      select: {
+        id: true,
+        nombre: true,
+        _count: {
+          select: {
+            lineasExtracto: {
+              where: {
+                fecha,
+                eliminadoEn: null,
+                estado: { in: ["pendiente", "posible_repetida"] },
+                vinculos: { none: { conciliacion: { eliminadoEn: null } } },
+              },
+            },
+          },
+        },
+      },
+      orderBy: [{ nombre: "asc" }, { id: "asc" }],
     }),
   ]);
 
@@ -204,7 +225,18 @@ export async function prepararCierre(datos: ImpuestosDelMes) {
   }
 
   return {
-    faltantes: armarFaltantes(paraRevisar(datos.paraRevisar), faltantes),
+    faltantes: armarFaltantes(
+      paraRevisar(datos.paraRevisar),
+      faltantes,
+      faltantesDeBancos(
+        mes,
+        cuentas.map(({ id, nombre, _count }) => ({
+          id,
+          nombre,
+          pendientes: _count.lineasExtracto,
+        })),
+      ),
+    ),
     adjuntos,
     soloLibros:
       adjuntos.reduce((suma, { documento }) => suma + documento.tamano, 0) >

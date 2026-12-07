@@ -1,8 +1,31 @@
 import { describe, expect, it } from "vitest";
 import {
   armarFaltantes,
+  faltantesDeBancos,
   nombreDeComprobante,
 } from "../../src/dominio/impuestos/cierre.ts";
+
+it("el cierre lista una advertencia por cuenta con líneas sin conciliar", () => {
+  expect(
+    faltantesDeBancos("2026-11", [
+      { id: "uno", nombre: "Banco Ficticio", pendientes: 2 },
+      { id: "dos", nombre: "Caja Ficticia", pendientes: 0 },
+      { id: "tres", nombre: "Banco de Prueba", pendientes: 1 },
+    ]),
+  ).toEqual([
+    {
+      motivo: "Conciliación bancaria",
+      texto: "2 líneas del extracto de Banco Ficticio sin conciliar en 2026-11",
+      enlace: "/catalogo/cuentas/uno?tab=conciliar",
+    },
+    {
+      motivo: "Conciliación bancaria",
+      texto: "1 línea del extracto de Banco de Prueba sin conciliar en 2026-11",
+      enlace: "/catalogo/cuentas/tres?tab=conciliar",
+    },
+  ]);
+});
+
 import {
   importeSugerido,
   periodosDelAnio,

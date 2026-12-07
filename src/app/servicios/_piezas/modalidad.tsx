@@ -103,7 +103,7 @@ function PanelDeModalidad({
       return (
         <>
           <p className="mt-0 mb-2 text-[13px] text-texto-2">
-            Los hitos son solo avance: las facturas se cargan libres.
+            Los hitos pueden cobrarse (importe o porcentaje): al tildar uno se ofrece emitir su factura, pero las facturas se cargan siempre a mano.
           </p>
           {hitos}
           {puedeElegir && !elegida ? (

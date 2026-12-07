@@ -27,6 +27,7 @@ import {
   VERSION_PROMPT_COMPROBANTE,
   VERSION_PROMPT_RETENCION,
 } from "../../casos-uso/ia/lectura-comprobante.ts";
+import { PERFIL_COTIZACION } from "../../casos-uso/ia/lectura-cotizacion.ts";
 import {
   codigoDeError,
   pantallaDeCodigo,
@@ -125,14 +126,16 @@ function mimeDe(bytes: Uint8Array): AdjuntoIa["mime"] | null {
   return null;
 }
 
-function adjuntosDe(
+/** Las imágenes recibidas revisadas por sus bytes (hasta `maximo` páginas), o el mensaje de por qué no. */
+export function adjuntosDe(
   imagenes: readonly ImagenRecibida[],
+  maximo: number = MAXIMO_IMAGENES,
 ): readonly AdjuntoIa[] | string {
   if (imagenes.length === 0) {
     return "No llegó ninguna imagen para leer.";
   }
-  if (imagenes.length > MAXIMO_IMAGENES) {
-    return `Se leen hasta ${MAXIMO_IMAGENES} páginas por vez.`;
+  if (imagenes.length > maximo) {
+    return `Se leen hasta ${maximo} páginas por vez.`;
   }
   const adjuntos: AdjuntoIa[] = [];
   for (const { bytes } of imagenes) {
@@ -153,7 +156,7 @@ async function lecturasDeLaHora(usuarioId: string): Promise<number> {
   return armado().prisma.usoIa.count({
     where: {
       pedidoPor: usuarioId,
-      perfil: { in: [PERFIL_COMPROBANTE, PERFIL_RETENCION] },
+      perfil: { in: [PERFIL_COMPROBANTE, PERFIL_RETENCION, PERFIL_COTIZACION] },
       en: { gte: new Date(Date.now() - 60 * 60 * 1000) },
     },
   });
@@ -167,7 +170,7 @@ async function configuracion(clave: string): Promise<string | null> {
 }
 
 /** Un mensaje para la persona a partir de un error del catálogo; lo inesperado sigue de largo. */
-function rechazoDe(error: unknown): Rechazo {
+export function rechazoDe(error: unknown): Rechazo {
   const codigo = codigoDeError(error);
   if (codigo === null) {
     throw error;
@@ -177,7 +180,7 @@ function rechazoDe(error: unknown): Rechazo {
 }
 
 /** Controles previos comunes: la IA está activa y la persona no pasó su límite. */
-async function previos(sesion: Sesion): Promise<Rechazo | null> {
+export async function previos(sesion: Sesion): Promise<Rechazo | null> {
   if (!armado().ia.disponible) {
     return {
       ok: false,
@@ -193,7 +196,7 @@ async function previos(sesion: Sesion): Promise<Rechazo | null> {
 }
 
 /** Importe para escribir en un formulario: coma decimal y sin miles (`12345,60`). */
-function paraFormulario(centavos: bigint): string {
+export function paraFormulario(centavos: bigint): string {
   const absoluto = centavos < 0n ? -centavos : centavos;
   const decimales = String(absoluto % 100n).padStart(2, "0");
   return `${centavos < 0n ? "-" : ""}${absoluto / 100n},${decimales}`;

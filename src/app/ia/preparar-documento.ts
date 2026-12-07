@@ -87,7 +87,10 @@ export function esPdf(archivo: File): boolean {
   return archivo.type === "application/pdf" || /\.pdf$/i.test(archivo.name);
 }
 
-async function dePdf(archivo: File): Promise<DocumentoPreparado> {
+async function dePdf(
+  archivo: File,
+  maximoDePaginas: number,
+): Promise<DocumentoPreparado> {
   const pdfjs = await import("pdfjs-dist");
   pdfjs.GlobalWorkerOptions.workerSrc = new URL(
     "pdfjs-dist/build/pdf.worker.min.mjs",
@@ -101,7 +104,7 @@ async function dePdf(archivo: File): Promise<DocumentoPreparado> {
   try {
     for (
       let numero = 1;
-      numero <= Math.min(pdf.numPages, MAXIMO_DE_PAGINAS);
+      numero <= Math.min(pdf.numPages, maximoDePaginas);
       numero += 1
     ) {
       const pagina = await pdf.getPage(numero);
@@ -135,6 +138,10 @@ async function deImagen(archivo: File): Promise<DocumentoPreparado> {
   return { imagenes: [await aJpeg(lienzo)], textoQr: buscarQr(lienzo) };
 }
 
-export function prepararDocumento(archivo: File): Promise<DocumentoPreparado> {
-  return esPdf(archivo) ? dePdf(archivo) : deImagen(archivo);
+/** `maximoDePaginas`: de un PDF se dibujan hasta esas páginas (2 para un comprobante; una cotización lleva más). */
+export function prepararDocumento(
+  archivo: File,
+  maximoDePaginas: number = MAXIMO_DE_PAGINAS,
+): Promise<DocumentoPreparado> {
+  return esPdf(archivo) ? dePdf(archivo, maximoDePaginas) : deImagen(archivo);
 }

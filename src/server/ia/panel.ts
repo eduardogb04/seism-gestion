@@ -185,6 +185,7 @@ async function conversacionesRecientes(): Promise<ConversacionReciente[]> {
 const TAREAS: Readonly<Record<string, string>> = {
   "lectura-comprobante": "Lectura de facturas",
   "lectura-retencion": "Lectura de certificados",
+  "lectura-cotizacion": "Lectura de cotizaciones",
   asistente: "Asistente (chat)",
 };
 

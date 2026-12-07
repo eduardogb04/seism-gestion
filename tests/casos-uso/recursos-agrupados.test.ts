@@ -27,6 +27,8 @@ async function textoDe(
     plantillasDeRecursos: [],
     planificable: true,
     tildable: false,
+    facturable: false,
+    avisoDeCobros: null,
   };
   const flujo = await renderToReadableStream(
     createElement(RecursosAgrupados, {

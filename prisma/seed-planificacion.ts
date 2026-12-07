@@ -63,6 +63,7 @@ export async function sembrarPlanificacion(
     const nuevoId = () => identificadorDesde<string>(generadorId.generar());
     const hitos = crearRepositorioHitosPrisma(tx);
     const sinRealizar = { realizadoEn: null, realizadoPor: null };
+    const sinCobro = { cobro: null };
     for (const [orden, hito] of [
       {
         texto: "Entrega del informe de arranque",
@@ -74,7 +75,13 @@ export async function sembrarPlanificacion(
       await hitos.crear(
         actor,
         crearAuditable(
-          { id: nuevoId(), servicioId: servicio.id, orden: orden + 1, ...hito },
+          {
+            id: nuevoId(),
+            servicioId: servicio.id,
+            orden: orden + 1,
+            ...sinCobro,
+            ...hito,
+          },
           actor,
           ahora,
         ),

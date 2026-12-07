@@ -4,6 +4,7 @@
  * auditoría); los días pasan como en Egresos.
  */
 
+import type { CobroDeHito } from "../../dominio/servicios/hitos-cobrables.ts";
 import type {
   DatosHito,
   DatosRecurso,
@@ -28,14 +29,61 @@ type Auditoria =
   | "eliminadoEn"
   | "eliminadoPor";
 
+/** Las columnas de lo que se cobra → el cobro (el CHECK de la tabla garantiza que van coherentes). */
+function cobroDeFila(
+  fila: Pick<
+    FilaHito,
+    "cobrable" | "importeCentavos" | "importeMoneda" | "porcentaje"
+  >,
+): CobroDeHito | null {
+  if (!fila.cobrable) {
+    return null;
+  }
+  if (fila.porcentaje !== null) {
+    return {
+      tipo: "porcentaje",
+      centesimas: Math.round(Number(fila.porcentaje) * 100),
+    };
+  }
+  return fila.importeCentavos === null || fila.importeMoneda === null
+    ? null
+    : {
+        tipo: "importe",
+        centavos: fila.importeCentavos,
+        moneda: fila.importeMoneda === "USD" ? "USD" : "ARS",
+      };
+}
+
+function columnasDeCobro(cobro: CobroDeHito | null) {
+  return {
+    cobrable: cobro !== null,
+    importeCentavos: cobro?.tipo === "importe" ? cobro.centavos : null,
+    importeMoneda: cobro?.tipo === "importe" ? cobro.moneda : null,
+    porcentaje:
+      cobro?.tipo === "porcentaje"
+        ? new Prisma.Decimal((cobro.centesimas / 100).toFixed(2))
+        : null,
+  };
+}
+
 const pasoDeHito = {
   aDatos({
     realizadoEn,
     realizadoPor,
+    cobrable,
+    importeCentavos,
+    importeMoneda,
+    porcentaje,
     ...resto
   }: Omit<FilaHito, Auditoria>): DatosHito {
     return {
       ...resto,
+      cobro: cobroDeFila({
+        cobrable,
+        importeCentavos,
+        importeMoneda,
+        porcentaje,
+      }),
       realizadoEn: diaONada(realizadoEn),
       realizadoPor: realizadoPor === null ? null : actorDesdeJson(realizadoPor),
     };
@@ -44,10 +92,12 @@ const pasoDeHito = {
   aFila({
     realizadoEn,
     realizadoPor,
+    cobro,
     ...resto
   }: DatosHito): Omit<FilaHito, Auditoria> {
     return {
       ...resto,
+      ...columnasDeCobro(cobro),
       realizadoEn: fechaONada(realizadoEn),
       realizadoPor: realizadoPor === null ? null : actorAJson(realizadoPor),
     };

@@ -5,6 +5,7 @@
  */
 
 import { z } from "zod";
+import { errorDeSumaDePlantilla } from "../../dominio/servicios/hitos-cobrables.ts";
 import type { DefinicionAbm } from "./definicion.ts";
 import { obligatorio } from "./validaciones.ts";
 
@@ -21,14 +22,25 @@ export const PLANTILLAS_DE_HITOS: DefinicionAbm<"PlantillaHitos"> = {
       entidad: "TipoServicio",
       mostrar: "nombre",
     },
-    hitos: { tipo: "lista", etiqueta: "Hitos", elemento: "hito" },
+    // Un hito se cobra si termina en «· 30 %» (solo porcentaje): «Firma del contrato · 30 %».
+    hitos: {
+      tipo: "lista",
+      etiqueta: "Hitos (para que se cobre, terminá con «· 30 %»)",
+      elemento: "hito",
+    },
   },
   validacion: z.object({
     nombre: obligatorio("el nombre", 80),
     tipoServicioId: z.string().nullable(),
     hitos: z
       .array(obligatorio("el hito", 200))
-      .min(1, "Agregá al menos un hito."),
+      .min(1, "Agregá al menos un hito.")
+      .superRefine((textos, contexto) => {
+        const error = errorDeSumaDePlantilla(textos);
+        if (error !== null) {
+          contexto.addIssue({ code: "custom", message: error });
+        }
+      }),
   }),
   unicos: ["nombre"],
   busqueda: ["nombre"],

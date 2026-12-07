@@ -425,6 +425,8 @@ model PlantillaHitosItem {
   plantilla   PlantillaHitos @relation(fields: [plantillaId], references: [id], onDelete: Restrict)
   orden       Int
   texto       String
+  // H1: si el hito se cobra, qué porcentaje del total (solo %, sin importe fijo).
+  porcentaje  Decimal?       @db.Decimal(5, 2)
 
   @@index([plantillaId])
   @@map("plantillas_hitos_items")
@@ -717,19 +719,25 @@ model ServicioSuceso {
 // guardan el día y el autor (`realizado_en`, `realizado_por`); destildar los
 // vuelve a null. No facturan. La baja es lógica.
 model ServicioHito {
-  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  servicioId     String    @map("servicio_id") @db.Uuid
-  servicio       Servicio  @relation(fields: [servicioId], references: [id], onDelete: Restrict)
-  texto          String
-  orden          Int
-  realizadoEn    DateTime? @map("realizado_en") @db.Date
-  realizadoPor   Json?     @map("realizado_por") @db.JsonB
-  creadoEn       DateTime  @map("creado_en") @db.Timestamptz(3)
-  creadoPor      Json      @map("creado_por") @db.JsonB
-  actualizadoEn  DateTime  @map("actualizado_en") @db.Timestamptz(3)
-  actualizadoPor Json      @map("actualizado_por") @db.JsonB
-  eliminadoEn    DateTime? @map("eliminado_en") @db.Timestamptz(3)
-  eliminadoPor   Json?     @map("eliminado_por") @db.JsonB
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  servicioId      String    @map("servicio_id") @db.Uuid
+  servicio        Servicio  @relation(fields: [servicioId], references: [id], onDelete: Restrict)
+  texto           String
+  orden           Int
+  // H1: un hito que se cobra lleva un importe fijo o un porcentaje, nunca los dos
+  // (CHECK `servicios_hitos_cobro_coherente`, solo en la migración).
+  cobrable        Boolean   @default(false)
+  importeCentavos BigInt?   @map("importe_centavos")
+  importeMoneda   String?   @map("importe_moneda")
+  porcentaje      Decimal?  @db.Decimal(5, 2)
+  realizadoEn     DateTime? @map("realizado_en") @db.Date
+  realizadoPor    Json?     @map("realizado_por") @db.JsonB
+  creadoEn        DateTime  @map("creado_en") @db.Timestamptz(3)
+  creadoPor       Json      @map("creado_por") @db.JsonB
+  actualizadoEn   DateTime  @map("actualizado_en") @db.Timestamptz(3)
+  actualizadoPor  Json      @map("actualizado_por") @db.JsonB
+  eliminadoEn     DateTime? @map("eliminado_en") @db.Timestamptz(3)
+  eliminadoPor    Json?     @map("eliminado_por") @db.JsonB
 
   @@index([servicioId])
   @@map("servicios_hitos")

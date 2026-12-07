@@ -15,6 +15,7 @@ import { Enlace } from "../../_ui/enlace-next.ts";
 import { ErrorEnPantalla } from "../../_ui/error-en-pantalla.tsx";
 import { FormularioAbm } from "../../_ui/formulario-abm.tsx";
 import { Ventana } from "../../_ui/ventana.tsx";
+import { LectorDeCotizacion } from "../../ia/lector-de-cotizacion.tsx";
 import { anularCotizacion, cargarCotizacion } from "../acciones.ts";
 import { Importe } from "./_molde/panel-de-etapa.tsx";
 import { Persona } from "./_molde/persona.tsx";
@@ -28,6 +29,7 @@ export async function VentanaDeCarga({
 }) {
   const { campos, escrito } =
     await armado().cotizaciones.formulario(servicioId);
+  const { hitos } = await armado().planificacion.ver(servicioId);
   return (
     <Ventana titulo="Nueva cotización" rutaAlCerrar={rutaAlCerrar}>
       <FormularioAbm
@@ -38,7 +40,9 @@ export async function VentanaDeCarga({
         archivo={{ nombre: "archivo", etiqueta: "Documento", accept: ACEPTA }}
         enviar={{ texto: "Cargar", variante: "primario" }}
         rutaAlCancelar={rutaAlCerrar}
-      />
+      >
+        <LectorDeCotizacion hitosExistentes={hitos.length} />
+      </FormularioAbm>
     </Ventana>
   );
 }

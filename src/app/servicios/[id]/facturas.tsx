@@ -40,7 +40,7 @@ function importeDeHito(
 ): { readonly importe: string; readonly moneda: string } | undefined {
   const { importe, moneda } = parametros;
   return typeof importe === "string" &&
-    /^d{1,3}(.d{3})*,d{2}$|^d+,d{2}$/.test(importe) &&
+    /^\d{1,3}(\.\d{3})*,\d{2}$|^\d+,\d{2}$/.test(importe) &&
     (moneda === "ARS" || moneda === "USD")
     ? { importe, moneda }
     : undefined;
@@ -56,7 +56,9 @@ async function VentanaDeCarga({
   readonly rutaAlCerrar: string;
   readonly anticipo: boolean;
   /** H1: «Emitir factura por este hito» trae el importe y la moneda del hito; la persona los puede cambiar. */
-  readonly deHito?: { readonly importe: string; readonly moneda: string } | undefined;
+  readonly deHito?:
+    | { readonly importe: string; readonly moneda: string }
+    | undefined;
 }) {
   const formulario = await armado().facturas.formulario(servicioId, anticipo);
   const { campos, interno } = formulario;

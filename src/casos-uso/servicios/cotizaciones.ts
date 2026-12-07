@@ -98,7 +98,7 @@ function leerHitosDeCotizacion(
   }
   const nuevos: HitoNuevo[] = [];
   for (const [lugar, hito] of hitos.entries()) {
-    const texto = hito.texto.replace(/s+/g, " ").trim();
+    const texto = hito.texto.replace(/\s+/g, " ").trim();
     if (texto === "" || texto.length > 200) {
       return {
         ok: false,

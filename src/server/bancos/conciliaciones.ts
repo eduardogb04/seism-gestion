@@ -47,26 +47,30 @@ async function candidatos(
     readonly registros: readonly string[];
   },
 ) {
-  const [lineas, registros, vinculados] = await Promise.all([
-    tx.extractoLinea.findMany({
-      where: {
-        cuentaId,
-        moneda,
-        eliminadoEn: null,
-        estado: "pendiente",
-        vinculos: libres,
-        ...(seleccion ? { id: { in: [...seleccion.lineas] } } : {}),
-      },
-    }),
-    registrosBancarios(tx, [cuentaId], undefined, seleccion?.registros),
-    tx.conciliacionVinculo.findMany({
-      where: {
-        registro: { not: null },
-        conciliacion: { cuentaId, eliminadoEn: null },
-      },
-      select: { registro: true },
-    }),
-  ]);
+  // En serie: dentro de una transacción, pg no admite consultas en paralelo.
+  const lineas = await tx.extractoLinea.findMany({
+    where: {
+      cuentaId,
+      moneda,
+      eliminadoEn: null,
+      estado: "pendiente",
+      vinculos: libres,
+      ...(seleccion ? { id: { in: [...seleccion.lineas] } } : {}),
+    },
+  });
+  const registros = await registrosBancarios(
+    tx,
+    [cuentaId],
+    undefined,
+    seleccion?.registros,
+  );
+  const vinculados = await tx.conciliacionVinculo.findMany({
+    where: {
+      registro: { not: null },
+      conciliacion: { cuentaId, eliminadoEn: null },
+    },
+    select: { registro: true },
+  });
   const ocupados = new Set(vinculados.map((v) => v.registro));
   return {
     lineas: lineas.map((l) => ({

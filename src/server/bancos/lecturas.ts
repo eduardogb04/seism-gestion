@@ -81,32 +81,31 @@ export async function registrosBancarios(
               .map((clave) => clave.slice(tipo.length + 1)),
           },
         };
-  const [pagos, cobros, movimientos] = await Promise.all([
-    tx.pago.findMany({
-      where: { ...vigente, cuentaId, fecha, ...ids("pago"), egreso: vigente },
-      include: { egreso: { include: { centroCosto: true } } },
-    }),
-    tx.cobro.findMany({
-      where: { ...vigente, cuentaId, fecha, ...ids("cobro"), factura: vigente },
-      include: {
-        factura: { include: { servicio: { include: { cliente: true } } } },
-      },
-    }),
-    tx.movimientoCuenta.findMany({
-      where: {
-        ...vigente,
-        ...ids("movimiento"),
-        OR: [
-          { cuentaSalidaId: cuentaId, fechaSalida: fecha },
-          { cuentaEntradaId: cuentaId, fechaEntrada: fecha },
-        ],
-      },
-      include: {
-        cuentaSalida: { select: { nombre: true } },
-        cuentaEntrada: { select: { nombre: true } },
-      },
-    }),
-  ]);
+  // En serie: dentro de una transacción, pg no admite consultas en paralelo.
+  const pagos = await tx.pago.findMany({
+    where: { ...vigente, cuentaId, fecha, ...ids("pago"), egreso: vigente },
+    include: { egreso: { include: { centroCosto: true } } },
+  });
+  const cobros = await tx.cobro.findMany({
+    where: { ...vigente, cuentaId, fecha, ...ids("cobro"), factura: vigente },
+    include: {
+      factura: { include: { servicio: { include: { cliente: true } } } },
+    },
+  });
+  const movimientos = await tx.movimientoCuenta.findMany({
+    where: {
+      ...vigente,
+      ...ids("movimiento"),
+      OR: [
+        { cuentaSalidaId: cuentaId, fechaSalida: fecha },
+        { cuentaEntradaId: cuentaId, fechaEntrada: fecha },
+      ],
+    },
+    include: {
+      cuentaSalida: { select: { nombre: true } },
+      cuentaEntrada: { select: { nombre: true } },
+    },
+  });
   const resultado: RegistroBancario[] = [];
   for (const p of pagos) {
     const registro = `pago:${p.id}`;

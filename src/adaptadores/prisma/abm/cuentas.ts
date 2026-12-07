@@ -53,11 +53,17 @@ export function crearRepositorioCuentasPrisma(
         if (movimientos !== null && accion === "eliminar")
           throw nuevoError(catalogo.DOM_0049, {});
         if (actual.moneda !== moneda) {
-          const usos = await Promise.all([
-            tx.pago.count({ where: { cuentaId: id, eliminadoEn: null } }),
-            tx.cobro.count({ where: { cuentaId: id, eliminadoEn: null } }),
-            tx.loteExtracto.count({ where: { cuentaId: id } }),
-          ]);
+          // En serie: dentro de una transacción, pg no admite consultas en paralelo.
+          const usos: number[] = [];
+          usos.push(
+            await tx.pago.count({ where: { cuentaId: id, eliminadoEn: null } }),
+          );
+          usos.push(
+            await tx.cobro.count({
+              where: { cuentaId: id, eliminadoEn: null },
+            }),
+          );
+          usos.push(await tx.loteExtracto.count({ where: { cuentaId: id } }));
           if (
             actual.saldoInicialFecha !== null ||
             movimientos !== null ||

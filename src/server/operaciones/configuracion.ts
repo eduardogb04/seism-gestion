@@ -5,6 +5,11 @@
  */
 
 import { z } from "zod";
+import {
+  guardarAvisosActivos,
+  guardarPreferenciaDeResumen,
+  mandarMailDePrueba,
+} from "../correo.ts";
 import { guardarConfiguracionIa } from "../ia/panel.ts";
 import {
   type ConfiguracionImpuestos,
@@ -191,7 +196,56 @@ export const verImpuestos = definirOperacion({
   },
 });
 
+export const guardarAvisosPorMail = definirOperacion({
+  nombre: "configuracion.guardar_avisos_por_mail",
+  descripcion:
+    "Prende o apaga el interruptor general de los avisos por mail (el resumen diario de las 8:00). Está apagado por defecto. Solo para administradores.",
+  tipo: "escritura",
+  usaIa: false,
+  entrada: z.object({ activo: z.boolean() }).strict(),
+  async ejecutar(llamador, { activo }) {
+    exigirAdministrador(llamador);
+    await guardarAvisosActivos(llamador.actor.usuarioId, activo);
+    return { ok: true as const };
+  },
+});
+
+export const mandarMailDePruebaOp = definirOperacion({
+  nombre: "configuracion.mandar_mail_de_prueba",
+  descripcion:
+    "Manda un mail de prueba al administrador que lo pide, para comprobar que los avisos por mail funcionan. Queda en el registro de envíos. Solo para administradores.",
+  tipo: "escritura",
+  usaIa: false,
+  entrada: z.object({}).strict(),
+  async ejecutar(llamador) {
+    exigirAdministrador(llamador);
+    const salio = await mandarMailDePrueba(llamador.actor.usuarioId);
+    if (!salio) {
+      throw rechazoDeMensaje(
+        "El mail de prueba no salió: mirá el estado en el registro de envíos.",
+      );
+    }
+    return { ok: true as const };
+  },
+});
+
+export const guardarResumenPorMail = definirOperacion({
+  nombre: "configuracion.guardar_resumen_por_mail",
+  descripcion:
+    "Activa o desactiva, para la persona que llama, la casilla «Recibir el resumen diario por mail». Cada persona cambia solo la suya.",
+  tipo: "escritura",
+  usaIa: false,
+  entrada: z.object({ recibir: z.boolean() }).strict(),
+  async ejecutar(llamador, { recibir }) {
+    await guardarPreferenciaDeResumen(llamador.actor.usuarioId, recibir);
+    return { ok: true as const };
+  },
+});
+
 export const OPERACIONES_DE_CONFIGURACION: readonly Operacion[] = [
+  guardarAvisosPorMail,
+  mandarMailDePruebaOp,
+  guardarResumenPorMail,
   guardarImpuestos,
   guardarIa,
   verConfiguracionDeImpuestos,

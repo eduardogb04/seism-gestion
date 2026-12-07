@@ -10,6 +10,7 @@ const MIGRADOS = [
   "src/app/catalogo/_abm/acciones.ts",
   "src/app/catalogo/camiones/[id]/acciones.ts",
   "src/app/catalogo/grupos/acciones.ts",
+  "src/app/configuracion/avisos-por-mail/acciones.ts",
   "src/app/configuracion/ia/acciones.ts",
   "src/app/configuracion/impuestos/acciones.ts",
   "src/app/egresos/acciones.ts",

@@ -2094,6 +2094,34 @@ Muestra la liquidación de un mes (aaaa-mm; por defecto el actual), mensual o SA
 | mes | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
 | tipo | `mensual` \| `sac` | no |  |
 
+### configuracion.guardar_avisos_por_mail
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Prende o apaga el interruptor general de los avisos por mail (el resumen diario de las 8:00). Está apagado por defecto. Solo para administradores.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| activo | boolean | sí |  |
+
+### configuracion.mandar_mail_de_prueba
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Manda un mail de prueba al administrador que lo pide, para comprobar que los avisos por mail funcionan. Queda en el registro de envíos. Solo para administradores.
+
+Sin campos de entrada.
+
+### configuracion.guardar_resumen_por_mail
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Activa o desactiva, para la persona que llama, la casilla «Recibir el resumen diario por mail». Cada persona cambia solo la suya.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| recibir | boolean | sí |  |
+
 ### configuracion.guardar_impuestos
 
 Tipo: escritura. Usa la IA del sistema: no.

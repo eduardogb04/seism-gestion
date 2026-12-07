@@ -29,8 +29,11 @@ function archivosBajo(carpeta: string): string[] {
 
 // Mis conexiones de IA (O5) es de cualquier usuario con sesión: va con las que piden `sesionExigida()`.
 const CONEXIONES_IA = path.join(RAIZ, "configuracion", "conexiones-ia");
+// Avisos por mail (M1) también: la casilla es de cada persona; lo del administrador lo exige la operación.
+const AVISOS_POR_MAIL = path.join(RAIZ, "configuracion", "avisos-por-mail");
 const DE_ADMINISTRACION = archivosBajo(path.join(RAIZ, "configuracion")).filter(
-  (ruta) => !ruta.startsWith(CONEXIONES_IA),
+  (ruta) =>
+    !ruta.startsWith(CONEXIONES_IA) && !ruta.startsWith(AVISOS_POR_MAIL),
 );
 const DE_SALUD = archivosBajo(path.join(RAIZ, "salud"));
 const PROTEGIDOS = [...DE_ADMINISTRACION, ...DE_SALUD];

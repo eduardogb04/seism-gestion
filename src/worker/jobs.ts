@@ -12,6 +12,8 @@ export type Job = {
   readonly nombre: string;
   /** Cuándo corre, en sintaxis cron. */
   readonly cron: string;
+  /** La zona horaria del cron (por defecto la del proceso). */
+  readonly zona?: string;
   readonly ejecutar: () => Promise<void>;
 };
 
@@ -57,9 +59,27 @@ export const limpiarSubidasVencidas: Job = {
   },
 };
 
+/**
+ * Todos los días a las 8:00 (hora de Argentina) manda el resumen diario por mail
+ * a quien lo tiene activado y tiene algo en su campana (M1). Apagado hasta que
+ * el administrador prende el interruptor en Configuración → Avisos por mail.
+ */
+export const resumenDiarioPorMail: Job = {
+  nombre: "resumen-diario-por-mail",
+  cron: "0 8 * * *",
+  zona: "America/Argentina/Buenos_Aires",
+  ejecutar: async () => {
+    const { correrResumenDiarioAhora } = await import(
+      "../infraestructura/arranque/correo-resumen.ts"
+    );
+    await correrResumenDiarioAhora();
+  },
+};
+
 /** Los jobs que levanta `src/worker/index.ts`. */
 export const JOBS: readonly Job[] = [
   latido,
   borrarReportesDescartados,
   limpiarSubidasVencidas,
+  resumenDiarioPorMail,
 ];

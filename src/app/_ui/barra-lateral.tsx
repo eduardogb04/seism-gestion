@@ -5,6 +5,7 @@ import {
   ChevronsUpDown,
   ListChecks,
   LogOut,
+  Mail,
   Menu,
   MessageCircleQuestion,
   Monitor,
@@ -432,6 +433,15 @@ export function BarraLateral({
                     className="size-4"
                   />
                   Reportar un problema o sugerencia
+                </DropdownMenu.Item>
+                <DropdownMenu.Item asChild className={ITEM_MENU}>
+                  <Link
+                    href="/configuracion/avisos-por-mail"
+                    className="no-underline"
+                  >
+                    <Mail aria-hidden="true" className="size-4" />
+                    Avisos por mail
+                  </Link>
                 </DropdownMenu.Item>
                 <DropdownMenu.Item asChild className={ITEM_MENU}>
                   <Link href="/reportes/mios" className="no-underline">

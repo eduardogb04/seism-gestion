@@ -12,6 +12,7 @@
     "build": "next build",
     "worker": "node src/worker/index.ts",
     "reportes": "node scripts/reportes-a-markdown.ts",
+    "correo:resumen": "node scripts/correo-resumen.ts",
     "lint": "biome check . && node scripts/sin-error-crudo.ts && node scripts/sin-marcas-conflicto.ts",
     "test": "vitest run --project dominio --project casos-uso",
     "test:dominio": "node scripts/test-dominio.ts",

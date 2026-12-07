@@ -12,6 +12,7 @@ import {
   Layers,
   ListChecks,
   type LucideIcon,
+  Mail,
   MapPin,
   Percent,
   Plug,
@@ -220,6 +221,12 @@ export const GRUPOS: readonly Grupo[] = [
         ruta: "/salud",
         Icono: Activity,
         soloAdministrador: true,
+        subgrupo: "Sistema",
+      },
+      {
+        texto: "Avisos por mail",
+        ruta: "/configuracion/avisos-por-mail",
+        Icono: Mail,
         subgrupo: "Sistema",
       },
       {

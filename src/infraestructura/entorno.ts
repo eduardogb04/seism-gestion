@@ -102,6 +102,10 @@ export const esquemaVariables = z.object({
   IA: opcional(z.enum(["doble", "openrouter"])),
   /** La llave de OpenRouter: **secreta**, solo en el `.env` del servidor. */
   OPENROUTER_API_KEY: opcional(z.string()),
+  /** Quién manda los avisos por mail: `doble` (en memoria y en el log, por defecto) o `resend`. */
+  CORREO: opcional(z.enum(["doble", "resend"])),
+  /** La clave de Resend: **secreta**, solo en el `.env` del servidor. */
+  RESEND_API_KEY: opcional(z.string()),
 });
 
 /** Dónde se guardan los documentos (F0-27). */
@@ -159,8 +163,15 @@ const esquemaGeneral = esquemaVariables.superRefine((entorno, ctx) => {
   }
 });
 
-/** Lo que exige `IA=openrouter`. */
+/** Lo que exige `IA=openrouter` y `CORREO=resend`. */
 const esquemaConIa = esquemaGeneral.superRefine((entorno, ctx) => {
+  if (entorno.CORREO === "resend" && entorno.RESEND_API_KEY === undefined) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["RESEND_API_KEY"],
+      message: "Hace falta con CORREO=resend.",
+    });
+  }
   if (entorno.IA === "openrouter" && entorno.OPENROUTER_API_KEY === undefined) {
     ctx.addIssue({
       code: "custom",

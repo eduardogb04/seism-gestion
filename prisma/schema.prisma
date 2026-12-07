@@ -160,6 +160,8 @@ model Usuario {
   actualizadoPor Json          @map("actualizado_por") @db.JsonB
   eliminadoEn    DateTime?     @map("eliminado_en") @db.Timestamptz(3)
   eliminadoPor   Json?         @map("eliminado_por") @db.JsonB
+  // Si recibe el resumen diario por mail (M1); sí por defecto.
+  resumenPorMail Boolean       @default(true) @map("resumen_por_mail")
 
   sesiones                Sesion[]
   configuracionesTocadas  Configuracion[]
@@ -172,6 +174,7 @@ model Usuario {
   subidas                 Subida[]
   calendarioSuscripciones CalendarioSuscripcion[]
   exportaciones           Exportacion[]
+  correosEnviados         CorreoEnviado[]
 
   @@map("usuarios")
 }
@@ -1516,4 +1519,24 @@ model Exportacion {
   @@index([usuarioId])
   @@index([estado, expiraEn])
   @@map("exportaciones")
+}
+
+// Registro de los mails mandados (M1): quién, a qué dirección, con qué asunto y cómo
+// salió. Nunca el cuerpo. Se borra lo de más de 90 días.
+model CorreoEnviado {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  en            DateTime @db.Timestamptz(3)
+  usuarioId     String?  @map("usuario_id") @db.Uuid
+  usuario       Usuario? @relation(fields: [usuarioId], references: [id], onDelete: SetNull, onUpdate: Restrict)
+  destinatario  String
+  asunto        String
+  // resumen_diario | prueba
+  tipo          String
+  // enviado | error
+  estado        String
+  idProveedor   String?  @map("id_proveedor")
+  error         String?
+
+  @@index([en])
+  @@map("correos_enviados")
 }

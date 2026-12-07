@@ -41,8 +41,14 @@ export function iniciarPlanificador(
 
   const programados = jobs.map(
     (job) =>
-      new Cron(job.cron, { name: job.nombre, protect: true }, () =>
-        correr(job),
+      new Cron(
+        job.cron,
+        {
+          name: job.nombre,
+          protect: true,
+          ...(job.zona === undefined ? {} : { timezone: job.zona }),
+        },
+        () => correr(job),
       ),
   );
 

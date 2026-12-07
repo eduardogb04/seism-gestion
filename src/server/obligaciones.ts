@@ -64,9 +64,10 @@ export function mostrarImporteFiscal(
   return importe === null ? "—" : formatearImporte(importe);
 }
 
-type Vencimiento = NonNullable<Awaited<ReturnType<typeof leerVencimiento>>>;
-
-export async function sugerenciaDelVencimiento(v: Vencimiento) {
+export async function sugerenciaDelVencimiento(v: {
+  readonly periodo: string;
+  readonly obligacion: { readonly tipo: string };
+}) {
   const tipo = v.obligacion.tipo;
   if (tipo !== "iibb" && tipo !== "iva") return null;
   const mes = await leerImpuestosDelMes(v.periodo);

@@ -202,13 +202,16 @@ export async function registrosBancarios(
   );
 }
 
-export async function saldosHoy(ids: readonly string[]) {
-  const prisma = armado().prisma;
-  const hoy = hoyBancario();
-  const [cuentas, registros] = await Promise.all([
-    prisma.cuenta.findMany({ where: { id: { in: [...ids] }, ...vigente } }),
-    registrosBancarios(prisma, ids),
-  ]);
+export async function saldosHoy(
+  ids: readonly string[],
+  hoy = hoyBancario(),
+  prisma: BaseBancos = armado().prisma,
+) {
+  if (ids.length === 0) return {};
+  const cuentas = await prisma.cuenta.findMany({
+    where: { id: { in: [...ids] }, ...vigente },
+  });
+  const registros = await registrosBancarios(prisma, ids);
   return Object.fromEntries(
     cuentas.map((cuenta) => [
       cuenta.id,

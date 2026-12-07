@@ -89,6 +89,7 @@ export const GRUPOS: readonly Grupo[] = [
         tambien: ["/egresos"],
       },
       { texto: "Cash flow", ruta: "/cash-flow", Icono: Activity },
+      { texto: "Proyección", ruta: "/proyeccion", Icono: TrendingUp },
       // Pestañas de las dos de arriba (encabezado de Plata).
       {
         texto: "Ingresos",

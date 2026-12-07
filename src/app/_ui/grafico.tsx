@@ -13,9 +13,11 @@ import { Bar, LinePath } from "@visx/shape";
 
 export type Serie = {
   readonly nombre: string;
+  readonly tipo?: "barras" | "lineas";
   readonly puntos: readonly {
     readonly etiqueta: string;
     readonly valor: number;
+    readonly texto?: string;
   }[];
 };
 
@@ -40,10 +42,12 @@ export function Grafico({
   tipo,
   titulo,
   series,
+  formatoDeEje = (valor) => NUMERO.format(valor),
 }: {
   readonly tipo: "barras" | "lineas";
   readonly titulo: string;
   readonly series: readonly Serie[];
+  readonly formatoDeEje?: (valor: number) => string;
 }) {
   const etiquetas = [
     ...new Set(series.flatMap(({ puntos }) => puntos.map((p) => p.etiqueta))),
@@ -64,13 +68,21 @@ export function Grafico({
     range: [alto, 0],
     nice: true,
   });
+  const dibujadas = series.map((serie, posicion) => ({
+    serie,
+    posicion,
+    tipo: serie.tipo ?? tipo,
+  }));
+  const barras = dibujadas.filter((serie) => serie.tipo === "barras");
   const porSerie = scaleBand<number>({
-    domain: series.map((_, posicion) => posicion),
+    domain: barras.map(({ posicion }) => posicion),
     range: [0, x.bandwidth()],
     padding: 0.1,
   });
-  const valorDe = (serie: Serie, etiqueta: string) =>
-    serie.puntos.find((p) => p.etiqueta === etiqueta)?.valor;
+  const puntoDe = (serie: Serie, etiqueta: string) =>
+    serie.puntos.find((p) => p.etiqueta === etiqueta);
+  const textoDe = (punto: Serie["puntos"][number]) =>
+    punto.texto ?? NUMERO.format(punto.valor);
   const mitad = (etiqueta: string) => (x(etiqueta) ?? 0) + x.bandwidth() / 2;
 
   return (
@@ -92,41 +104,43 @@ export function Grafico({
               className="stroke-borde"
             />
           ))}
-          {tipo === "barras"
-            ? series.flatMap((serie, posicion) =>
-                etiquetas.flatMap((etiqueta) => {
-                  const valor = valorDe(serie, etiqueta);
-                  if (valor === undefined) {
-                    return [];
-                  }
-                  return [
-                    <Bar
-                      key={`${serie.nombre}-${etiqueta}`}
-                      x={(x(etiqueta) ?? 0) + (porSerie(posicion) ?? 0)}
-                      y={Math.min(y(valor), y(0))}
-                      width={porSerie.bandwidth()}
-                      height={Math.abs(y(valor) - y(0))}
-                      className={colorDe(posicion).relleno}
-                    >
-                      <title>{`${serie.nombre}, ${etiqueta}: ${NUMERO.format(valor)}`}</title>
-                    </Bar>,
-                  ];
-                }),
-              )
-            : series.map((serie, posicion) => (
-                <LinePath
-                  key={serie.nombre}
-                  data={[...serie.puntos]}
-                  x={(punto) => mitad(punto.etiqueta)}
-                  y={(punto) => y(punto.valor)}
-                  strokeWidth={2}
-                  className={`fill-none ${colorDe(posicion).trazo}`}
-                />
-              ))}
+          {barras.flatMap(({ serie, posicion }) =>
+            etiquetas.flatMap((etiqueta) => {
+              const punto = puntoDe(serie, etiqueta);
+              if (punto === undefined) {
+                return [];
+              }
+              const { valor } = punto;
+              return [
+                <Bar
+                  key={`${serie.nombre}-${etiqueta}`}
+                  x={(x(etiqueta) ?? 0) + (porSerie(posicion) ?? 0)}
+                  y={Math.min(y(valor), y(0))}
+                  width={porSerie.bandwidth()}
+                  height={Math.abs(y(valor) - y(0))}
+                  className={colorDe(posicion).relleno}
+                >
+                  <title>{`${serie.nombre}, ${etiqueta}: ${textoDe(punto)}`}</title>
+                </Bar>,
+              ];
+            }),
+          )}
+          {dibujadas
+            .filter((serie) => serie.tipo === "lineas")
+            .map(({ serie, posicion }) => (
+              <LinePath
+                key={serie.nombre}
+                data={[...serie.puntos]}
+                x={(punto) => mitad(punto.etiqueta)}
+                y={(punto) => y(punto.valor)}
+                strokeWidth={2}
+                className={`fill-none ${colorDe(posicion).trazo}`}
+              />
+            ))}
           <AxisLeft
             scale={y}
             numTicks={4}
-            tickFormat={(valor) => NUMERO.format(Number(valor))}
+            tickFormat={(valor) => formatoDeEje(Number(valor))}
             stroke="currentColor"
             tickStroke="currentColor"
             axisClassName="text-borde-control"
@@ -178,10 +192,10 @@ export function Grafico({
             <tr key={etiqueta}>
               <th scope="row">{etiqueta}</th>
               {series.map((serie) => {
-                const valor = valorDe(serie, etiqueta);
+                const punto = puntoDe(serie, etiqueta);
                 return (
                   <td key={serie.nombre}>
-                    {valor === undefined ? "" : NUMERO.format(valor)}
+                    {punto === undefined ? "" : textoDe(punto)}
                   </td>
                 );
               })}

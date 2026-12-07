@@ -1,6 +1,12 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
+import { operacionesDelAsistente } from "../../src/server/asistente/operaciones.ts";
+import { verProyeccion } from "../../src/server/operaciones/proyeccion.ts";
+import {
+  OPERACIONES,
+  operacionPorNombre,
+} from "../../src/server/operaciones/registro.ts";
 
 /** Migrados al registro: cada acción exportada llama a `ejecutarDesdePantalla(`. */
 const MIGRADOS = [
@@ -75,3 +81,16 @@ for (const archivo of MIGRADOS) {
     }
   });
 }
+
+it("publica Proyección para MCP y el asistente como lectura con selector de moneda", () => {
+  expect(operacionPorNombre("proyeccion.ver")).toBe(verProyeccion);
+  expect(verProyeccion).toMatchObject({ tipo: "lectura", usaIa: false });
+  expect(operacionesDelAsistente(OPERACIONES)).toContain(verProyeccion);
+  expect(verProyeccion.entrada.parse({})).toEqual({ moneda: "ARS" });
+  expect(verProyeccion.entrada.parse({ moneda: "USD" })).toEqual({
+    moneda: "USD",
+  });
+  expect(verProyeccion.entrada.safeParse({ moneda: "EUR" }).success).toBe(
+    false,
+  );
+});

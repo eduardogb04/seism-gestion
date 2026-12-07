@@ -2260,6 +2260,16 @@ Da de alta un egreso con el formulario habitual, registra el pago de la línea d
 | cuentaId | string | sí | formato uuid |
 | lineaId | string | sí | formato uuid |
 
+### proyeccion.ver
+
+Tipo: lectura. Usa la IA del sistema: no.
+
+Muestra la proyección de caja para las próximas 13 semanas en ARS (por defecto) o USD. Incluye saldo de hoy, entradas, salidas, neto, saldo al cierre y el detalle con sus avisos. Los importes se expresan en centavos de la moneda elegida.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| moneda | `ARS` \| `USD` | no |  |
+
 ### impuestos.guardar_obligacion
 
 Tipo: escritura. Usa la IA del sistema: no.

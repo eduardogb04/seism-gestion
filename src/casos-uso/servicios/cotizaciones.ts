@@ -31,6 +31,7 @@ import {
   type Moneda,
 } from "../../dominio/compartido/importe.ts";
 import { formatearISO } from "../../dominio/compartido/reloj.ts";
+import { leerCobro } from "../../dominio/servicios/hitos-cobrables.ts";
 import type { DatosCotizacion } from "../../puertos/repositorios/cotizaciones.ts";
 import type { Transaccional } from "../../puertos/repositorios/transaccion.ts";
 import {
@@ -54,6 +55,7 @@ import {
 } from "../documentos/documentos.ts";
 import { exigirRol } from "../usuarios/reglas.ts";
 import { cambiarPorCausa, exigirEtapa } from "./ciclo.ts";
+import { agregarHitosAlServicio, type HitoNuevo } from "./planificacion.ts";
 import {
   ROLES_QUE_ESCRIBEN_SERVICIOS,
   servicioVigente,
@@ -71,6 +73,62 @@ const MENSAJE_FORMULARIO_VIEJO =
 type Dependencias = DependenciasDeAdjuntos & {
   readonly transaccional: Transaccional;
 };
+
+/** Un hito que se crea junto con la cotización (H1), como lo escribe quien lo propone: el cobro es importe **o** porcentaje. */
+export type HitoDeCotizacion = {
+  readonly texto: string;
+  readonly importe?: string | undefined;
+  readonly moneda?: string | undefined;
+  readonly porcentaje?: string | undefined;
+};
+
+const MAXIMO_DE_HITOS = 30;
+
+/** Los hitos escritos a los que se crean; los errores van al campo `hitos`. */
+function leerHitosDeCotizacion(
+  hitos: readonly HitoDeCotizacion[],
+):
+  | { readonly ok: true; readonly nuevos: readonly HitoNuevo[] }
+  | { readonly ok: false; readonly mensaje: string } {
+  if (hitos.length > MAXIMO_DE_HITOS) {
+    return {
+      ok: false,
+      mensaje: `Se cargan hasta ${MAXIMO_DE_HITOS} hitos por vez.`,
+    };
+  }
+  const nuevos: HitoNuevo[] = [];
+  for (const [lugar, hito] of hitos.entries()) {
+    const texto = hito.texto.replace(/\s+/g, " ").trim();
+    if (texto === "" || texto.length > 200) {
+      return {
+        ok: false,
+        mensaje: `El hito ${lugar + 1} tiene que tener un texto de hasta 200 caracteres.`,
+      };
+    }
+    const importe = (hito.importe ?? "").trim();
+    const porcentaje = (hito.porcentaje ?? "").trim();
+    if (importe !== "" && porcentaje !== "") {
+      return {
+        ok: false,
+        mensaje: `El hito «${texto}» lleva importe o porcentaje, no los dos.`,
+      };
+    }
+    const cobro = leerCobro({
+      cobro: importe !== "" ? "importe" : porcentaje !== "" ? "porcentaje" : "",
+      importe,
+      moneda: hito.moneda ?? null,
+      porcentaje,
+    });
+    if (!cobro.ok) {
+      return {
+        ok: false,
+        mensaje: `Hito «${texto}»: ${Object.values(cobro.errores)[0] ?? "revisá lo que se cobra."}`,
+      };
+    }
+    nuevos.push({ texto, cobro: cobro.cobro });
+  }
+  return { ok: true, nuevos };
+}
 
 type ResultadoDeCotizacion =
   | { readonly ok: true; readonly id: string; readonly version: number }
@@ -110,12 +168,16 @@ export type CasosUsoCotizaciones = {
   listar(servicioId: string): Promise<readonly CotizacionListada[]>;
   /** El formulario de la próxima: trae el motivo si ya hubo una. */
   formulario(servicioId: string): Promise<FormularioDeCotizacion>;
-  /** `archivo` es `null` si no se eligió ninguno. */
+  /**
+   * `archivo` es `null` si no se eligió ninguno. `hitos` (H1) se suman al final de los
+   * que ya tiene el servicio, que nunca se tocan.
+   */
   crear(
     actor: Actor,
     servicioId: string,
     escrito: Escrito,
     archivo: ArchivoSubido | null,
+    hitos?: readonly HitoDeCotizacion[],
   ): Promise<ResultadoDeCotizacion>;
   /** La anula (baja lógica, con su documento); su versión no se reutiliza. */
   marcarEliminado(actor: Actor, id: string): Promise<void>;
@@ -232,7 +294,7 @@ export function crearCasosUsoCotizaciones({
       });
     },
 
-    crear(actor, servicioId, escrito, archivo) {
+    crear(actor, servicioId, escrito, archivo, hitos = []) {
       return transaccional.ejecutar(async (repos) => {
         await exigirRol(
           repos.usuarios,
@@ -254,12 +316,14 @@ export function crearCasosUsoCotizaciones({
           escrito,
         );
         const adjunto = validarArchivo(archivo);
-        if (!validado.ok || !adjunto.ok) {
+        const nuevos = leerHitosDeCotizacion(hitos);
+        if (!validado.ok || !adjunto.ok || !nuevos.ok) {
           return {
             ok: false,
             errores: {
               ...(validado.ok ? {} : validado.errores),
               ...(adjunto.ok ? {} : { archivo: adjunto.mensaje }),
+              ...(nuevos.ok ? {} : { hitos: nuevos.mensaje }),
             },
           };
         }
@@ -277,6 +341,14 @@ export function crearCasosUsoCotizaciones({
             actor,
             reloj,
           ),
+        );
+        await agregarHitosAlServicio(
+          actor,
+          repos,
+          reloj,
+          generadorId,
+          servicioId,
+          nuevos.nuevos,
         );
         await cambiarPorCausa(
           actor,

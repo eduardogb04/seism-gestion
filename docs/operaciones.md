@@ -310,7 +310,7 @@ Reemplaza los sitios que abarca un servicio. Todos tienen que ser sitios vigente
 
 Tipo: escritura. Usa la IA del sistema: no.
 
-Carga una cotización de un servicio con su documento (obligatorio, va como archivo adjunto): fecha, importe con su moneda y vigencia en días. Desde la segunda versión pide el motivo de la revisión. Devuelve su id y su versión.
+Carga una cotización de un servicio con su documento (obligatorio, va como archivo adjunto): fecha, importe con su moneda y vigencia en días. Desde la segunda versión pide el motivo de la revisión. Opcionalmente crea con ella los hitos del servicio (texto y, si se cobran, un importe con su moneda o un porcentaje, nunca los dos); los hitos que ya tiene no se tocan. Devuelve su id y su versión.
 
 | Campo | Tipo | Obligatorio | Restricciones |
 |---|---|---|---|
@@ -321,6 +321,15 @@ Carga una cotización de un servicio con su documento (obligatorio, va como arch
 | vigenciaDias | number o string | no |  |
 | motivo | string | no | máx. largo 5000 |
 | observaciones | string | no | máx. largo 5000 |
+| hitos | lista de object | no | máx. elementos 30 |
+
+### servicios.leer_cotizacion
+
+Tipo: lectura. Usa la IA del sistema: sí.
+
+Lee una cotización (páginas como imágenes) con la IA del sistema y propone la fecha, el importe, la vigencia y los hitos con lo que se cobra en cada uno. No guarda nada: la persona revisa y carga la cotización. Usa la IA del sistema: no se publica por MCP.
+
+Sin campos de entrada.
 
 ### servicios.anular_cotizacion
 
@@ -716,6 +725,10 @@ Agrega un hito (un paso a cumplir) al final de la lista de un servicio. Pide el 
 | Campo | Tipo | Obligatorio | Restricciones |
 |---|---|---|---|
 | texto | string | no | máx. largo 500 |
+| cobro | `importe` \| `porcentaje` | no |  |
+| cobroMoneda | `ARS` \| `USD` | no |  |
+| cobroImporte | string | no | máx. largo 500 |
+| cobroPorcentaje | string | no | máx. largo 500 |
 | servicioId | string | sí | máx. largo 64 |
 
 ### servicios.editar_hito
@@ -727,6 +740,10 @@ Cambia el texto de un hito que todavía no está realizado. Pide el id del hito.
 | Campo | Tipo | Obligatorio | Restricciones |
 |---|---|---|---|
 | texto | string | no | máx. largo 500 |
+| cobro | `importe` \| `porcentaje` | no |  |
+| cobroMoneda | `ARS` \| `USD` | no |  |
+| cobroImporte | string | no | máx. largo 500 |
+| cobroPorcentaje | string | no | máx. largo 500 |
 | hitoId | string | sí | máx. largo 64 |
 
 ### servicios.quitar_hito

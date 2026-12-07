@@ -6,19 +6,23 @@
  * antes se reemplazan por los nuevos en la misma escritura.
  */
 
+import {
+  partirHitoDePlantilla,
+  unirHitoDePlantilla,
+} from "../../../dominio/servicios/hitos-cobrables.ts";
 import type { DatosAbm } from "../../../puertos/repositorios/abm.ts";
-import type {
-  PlantillaHitos as FilaPlantilla,
+import {
+  type PlantillaHitos as FilaPlantilla,
   Prisma,
 } from "../generado/client.ts";
 import { type Conversion, enColumna, type TablaAbm } from "./repositorio.ts";
 
 type FilaConItems = FilaPlantilla & {
-  items: { orden: number; texto: string }[];
+  items: { orden: number; texto: string; porcentaje: Prisma.Decimal | null }[];
 };
 
 const ITEMS = {
-  select: { orden: true, texto: true },
+  select: { orden: true, texto: true, porcentaje: true },
   orderBy: { orden: "asc" },
 } as const;
 
@@ -28,11 +32,27 @@ export const CONVERSION_PLANTILLA: Conversion<
 > = {
   aDatos: ({ items, ...resto }) => ({
     ...resto,
-    hitos: items.map(({ texto }) => texto),
+    // El porcentaje de un ítem se escribe al final del texto: «Firma · 30 %».
+    hitos: items.map(({ texto, porcentaje }) =>
+      unirHitoDePlantilla(
+        texto,
+        porcentaje === null ? null : Math.round(Number(porcentaje) * 100),
+      ),
+    ),
   }),
   aFila: ({ hitos, ...resto }) => ({
     ...resto,
-    items: hitos.map((texto, posicion) => ({ orden: posicion + 1, texto })),
+    items: hitos.map((escrito, posicion) => {
+      const { texto, centesimas } = partirHitoDePlantilla(escrito);
+      return {
+        orden: posicion + 1,
+        texto,
+        porcentaje:
+          centesimas === null
+            ? null
+            : new Prisma.Decimal((centesimas / 100).toFixed(2)),
+      };
+    }),
   }),
   texto: (columna) => columna,
   marcada: (columna) => columna,

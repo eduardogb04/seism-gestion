@@ -6,6 +6,7 @@
  */
 
 import type { Actor } from "../../dominio/compartido/actor.ts";
+import type { CobroDeHito } from "../../dominio/servicios/hitos-cobrables.ts";
 import type { RegistroDe, RepositorioDe } from "./abm.ts";
 
 export type DatosHito = {
@@ -17,6 +18,8 @@ export type DatosHito = {
   readonly realizadoEn: string | null;
   /** Quién lo tildó; `null` si no está realizado. */
   readonly realizadoPor: Actor | null;
+  /** H1: lo que se cobra al tildarlo (importe o porcentaje); `null` si no se cobra. */
+  readonly cobro: CobroDeHito | null;
 };
 
 export type Hito = RegistroDe<DatosHito>;

@@ -17,8 +17,12 @@ import {
   leerComprobanteDeEgreso,
   type Rechazo,
 } from "../../server/ia/leer-comprobante.ts";
+import type { LecturaDeCotizacion } from "../../server/ia/leer-cotizacion.ts";
+import { leerCotizacion } from "../../server/operaciones/servicios.ts";
+import { ejecutarDesdePantalla } from "../_ui/operacion-desde-pantalla.ts";
 import { conActorDeSesion } from "../(auth)/sesion-actual.ts";
 import { sesionActual } from "../(auth)/sesion-de-cookie.ts";
+import { archivosPorFila } from "../catalogo/_abm/escrito.ts";
 
 async function imagenesDe(formulario: FormData): Promise<ImagenRecibida[]> {
   const imagenes: ImagenRecibida[] = [];
@@ -83,4 +87,23 @@ export async function leerCertificado(
   return conPersona((sesion) =>
     leerCertificadoDeRetencion({ sesion, imagenes, facturaId }),
   );
+}
+
+/**
+ * «Leer con IA» de la ventana de cotización (H1): las páginas llegan como
+ * `pagina.<n>.archivo` y la lectura corre por el registro de operaciones
+ * (`servicios.leer_cotizacion`). No guarda nada.
+ */
+export async function leerCotizacionConIa(
+  formulario: FormData,
+): Promise<LecturaDeCotizacion | Rechazo> {
+  const resultado = await ejecutarDesdePantalla(
+    leerCotizacion,
+    {},
+    null,
+    await archivosPorFila(formulario, "pagina"),
+  );
+  return resultado.ok
+    ? resultado.valor
+    : { ok: false, mensaje: resultado.mensaje };
 }

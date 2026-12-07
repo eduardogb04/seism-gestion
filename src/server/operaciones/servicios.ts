@@ -31,6 +31,11 @@ import {
   CAMPOS_DE_VENCIMIENTO,
 } from "../../casos-uso/servicios/vencimientos.ts";
 import { armado } from "../../infraestructura/arranque/armado.ts";
+import type { Rechazo } from "../ia/leer-comprobante.ts";
+import {
+  type LecturaDeCotizacion,
+  leerCotizacionDeServicio,
+} from "../ia/leer-cotizacion.ts";
 import {
   filtrosDe,
   listadoDeServicios as listadoDeLaPantalla,
@@ -321,7 +326,7 @@ export const guardarSitiosDeServicio = definirOperacion({
 export const cargarCotizacion = definirOperacion({
   nombre: "servicios.cargar_cotizacion",
   descripcion:
-    "Carga una cotización de un servicio con su documento (obligatorio, va como archivo adjunto): fecha, importe con su moneda y vigencia en días. Desde la segunda versión pide el motivo de la revisión. Devuelve su id y su versión.",
+    "Carga una cotización de un servicio con su documento (obligatorio, va como archivo adjunto): fecha, importe con su moneda y vigencia en días. Desde la segunda versión pide el motivo de la revisión. Opcionalmente crea con ella los hitos del servicio (texto y, si se cobran, un importe con su moneda o un porcentaje, nunca los dos); los hitos que ya tiene no se tocan. Devuelve su id y su versión.",
   tipo: "escritura",
   usaIa: false,
   adjunto: "opcional",
@@ -334,18 +339,60 @@ export const cargarCotizacion = definirOperacion({
       vigenciaDias: numero,
       motivo: texto(),
       observaciones: texto(),
+      hitos: z
+        .array(
+          z
+            .object({
+              texto: z.string().max(200),
+              importe: z.string().max(40).optional(),
+              moneda: z.string().max(10).optional(),
+              porcentaje: z.string().max(10).optional(),
+            })
+            .strict(),
+        )
+        .max(30)
+        .optional(),
     })
     .strict(),
-  async ejecutar({ actor }, { servicioId, ...datos }, archivo) {
+  async ejecutar({ actor }, { servicioId, hitos, ...datos }, archivo) {
     const cargada = aprobado(
       await armado().cotizaciones.crear(
         actor,
         servicioId,
         escritoDe(datos),
         archivo,
+        hitos,
       ),
     );
     return { id: cargada.id, version: cargada.version };
+  },
+});
+
+/**
+ * Lee una cotización con la IA del sistema (H1): recibe las páginas como imágenes
+ * (una por fila, hasta cinco) y devuelve los campos de la cotización y los hitos
+ * propuestos. No guarda nada. Usa la IA: no se publica por MCP ni al asistente.
+ */
+export const leerCotizacion = definirOperacion({
+  nombre: "servicios.leer_cotizacion",
+  descripcion:
+    "Lee una cotización (páginas como imágenes) con la IA del sistema y propone la fecha, el importe, la vigencia y los hitos con lo que se cobra en cada uno. No guarda nada: la persona revisa y carga la cotización. Usa la IA del sistema: no se publica por MCP.",
+  tipo: "lectura",
+  usaIa: true,
+  adjuntosPorFila: true,
+  entrada: z.object({}).strict(),
+  async ejecutar(
+    { actor, rol },
+    _entrada,
+    _adjunto,
+    porFila,
+  ): Promise<LecturaDeCotizacion | Rechazo> {
+    return leerCotizacionDeServicio({
+      sesion: { usuarioId: actor.usuarioId, rol },
+      imagenes: Object.entries(porFila)
+        .sort(([a], [b]) => Number(a) - Number(b))
+        .map(([, { bytes }]) => ({ bytes })),
+    });
   },
 });
 
@@ -1432,6 +1479,7 @@ export const OPERACIONES_DE_SERVICIOS: readonly Operacion[] = [
   cambiarEstadoDeServicio,
   guardarSitiosDeServicio,
   cargarCotizacion,
+  leerCotizacion,
   anularCotizacion,
   cargarDocumentoDeAlcance,
   cargarOrdenDeCompra,

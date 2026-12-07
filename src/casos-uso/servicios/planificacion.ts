@@ -21,12 +21,27 @@ import {
 import { catalogo } from "../../dominio/compartido/errores/catalogo.ts";
 import { nuevoError } from "../../dominio/compartido/errores/error-sistema.ts";
 import { identificadorDesde } from "../../dominio/compartido/identificador.ts";
+import {
+  crearImporte,
+  formatearImporte,
+  formatearMonto,
+} from "../../dominio/compartido/importe.ts";
 import { formatearISO, type Reloj } from "../../dominio/compartido/reloj.ts";
 import {
   admiteCarga,
+  admiteFactura,
   type Carga,
   cicloServicio,
 } from "../../dominio/servicios/estados.ts";
+import {
+  avisoDeSumaDeHitos,
+  type BaseDeHitos,
+  type CobroDeHito,
+  leerCobro,
+  montoDeHito,
+  partirHitoDePlantilla,
+  textoDePorcentaje,
+} from "../../dominio/servicios/hitos-cobrables.ts";
 import type { GeneradorId } from "../../puertos/generador-id.ts";
 import type { RegistroDe } from "../../puertos/repositorios/abm.ts";
 import type {
@@ -56,6 +71,7 @@ import {
 import { obligatorio, opcional } from "../abm/validaciones.ts";
 import { exigirRol } from "../usuarios/reglas.ts";
 import { exigirEtapa, historialDe } from "./ciclo.ts";
+import { totalConAmpliaciones } from "./ordenes-de-compra.ts";
 import {
   agregarRecursosDeLineas,
   ROLES_QUE_ESCRIBEN_SERVICIOS,
@@ -79,6 +95,20 @@ export type DetalleDePlanificacion = {
   readonly hitos: readonly {
     readonly id: string;
     readonly texto: string;
+    /** H1: lo que se cobra (`null` si no se cobra). */
+    readonly cobro: {
+      /** `USD 1.200,00` o `30 %`. */
+      readonly etiqueta: string;
+      /** El importe en plata, si se sabe (un porcentaje sin OC ni cotización no lo tiene). */
+      readonly monto: string | null;
+      /** Para la factura de este hito: el monto escrito (`1.200,00`) y su moneda. */
+      readonly paraFactura: {
+        readonly importe: string;
+        readonly moneda: string;
+      } | null;
+    } | null;
+    /** Lo guardado, tal cual, para editarlo en el lugar. */
+    readonly escrito: Readonly<Record<string, string>>;
     /** `null` si todavía no se hizo. */
     readonly realizado: {
       /** dd/mm/aaaa. */
@@ -116,6 +146,10 @@ export type DetalleDePlanificacion = {
   readonly planificable: boolean;
   /** ¿Admite tildar hitos? */
   readonly tildable: boolean;
+  /** H1: ¿se puede emitir ya una factura por un hito hecho? (la etapa y la modalidad lo admiten). */
+  readonly facturable: boolean;
+  /** H1: en «por hitos», la suma de lo que se cobra no cierra con la OC (o la cotización); un aviso suave. */
+  readonly avisoDeCobros: string | null;
 };
 
 export type CasosUsoPlanificacion = {
@@ -180,9 +214,91 @@ export type CasosUsoPlanificacion = {
 
 export const CAMPOS_DE_HITO: CamposAbm = [
   ["texto", { tipo: "texto", etiqueta: "Hito" }],
+  [
+    "cobro",
+    {
+      tipo: "opcion",
+      etiqueta: "Se cobra",
+      opciones: [
+        { valor: "importe", etiqueta: "Por importe" },
+        { valor: "porcentaje", etiqueta: "Por porcentaje" },
+      ],
+      opcional: true,
+    },
+  ],
+  [
+    "cobroMoneda",
+    {
+      tipo: "opcion",
+      etiqueta: "Moneda",
+      opciones: [
+        { valor: "ARS", etiqueta: "ARS" },
+        { valor: "USD", etiqueta: "USD" },
+      ],
+      opcional: true,
+    },
+  ],
+  ["cobroImporte", { tipo: "texto", etiqueta: "Importe", opcional: true }],
+  [
+    "cobroPorcentaje",
+    { tipo: "texto", etiqueta: "Porcentaje", opcional: true },
+  ],
 ];
 
-const VALIDACION_DE_HITO = z.object({ texto: obligatorio("el hito", 200) });
+const VALIDACION_DE_HITO = z.object({
+  texto: obligatorio("el hito", 200),
+  cobro: z.string().nullable(),
+  cobroMoneda: z.string().nullable(),
+  cobroImporte: z.string().nullable(),
+  cobroPorcentaje: z.string().nullable(),
+});
+
+/** Texto y cobro de un hito escrito: los errores por campo, o los datos. */
+function leerHito(escrito: Escrito):
+  | {
+      readonly ok: true;
+      readonly texto: string;
+      readonly cobro: CobroDeHito | null;
+    }
+  | { readonly ok: false; readonly errores: ErroresPorCampo } {
+  const validado = validarEscrito(CAMPOS_DE_HITO, VALIDACION_DE_HITO, escrito);
+  if (!validado.ok) {
+    return validado;
+  }
+  const { texto, cobro, cobroMoneda, cobroImporte, cobroPorcentaje } =
+    validado.datos;
+  const leido = leerCobro({
+    cobro,
+    moneda: cobroMoneda,
+    importe: cobroImporte,
+    porcentaje: cobroPorcentaje,
+  });
+  return leido.ok
+    ? { ok: true, texto, cobro: leido.cobro }
+    : { ok: false, errores: leido.errores };
+}
+
+/** Lo que se muestra de lo que se cobra: `USD 1.200,00` o `30 %`. */
+function etiquetaDeCobro(cobro: CobroDeHito): string {
+  return cobro.tipo === "importe"
+    ? formatearImporte(crearImporte(cobro.centavos, cobro.moneda))
+    : `${textoDePorcentaje(cobro.centesimas)} %`;
+}
+
+/** El hito como se edita en el lugar. */
+function escritoDeHito(texto: string, cobro: CobroDeHito | null) {
+  return {
+    texto,
+    cobro: cobro?.tipo ?? "",
+    cobroMoneda: cobro?.tipo === "importe" ? cobro.moneda : "ARS",
+    cobroImporte:
+      cobro?.tipo === "importe"
+        ? formatearMonto(crearImporte(cobro.centavos, cobro.moneda))
+        : "",
+    cobroPorcentaje:
+      cobro?.tipo === "porcentaje" ? textoDePorcentaje(cobro.centesimas) : "",
+  };
+}
 
 const TIPOS_DE_RECURSO: readonly OpcionAbm[] = [
   { valor: "persona", etiqueta: "Persona" },
@@ -283,6 +399,57 @@ async function plantillasOfrecidas(
   );
 }
 
+/** Un hito nuevo: su texto y, si se cobra, cuánto. */
+export type HitoNuevo = {
+  readonly texto: string;
+  readonly cobro: CobroDeHito | null;
+};
+
+/** Crea los hitos al final de los que ya tiene el servicio; nunca toca los existentes. */
+export async function agregarHitosAlServicio(
+  actor: Actor,
+  repos: RepositoriosEnTransaccion,
+  reloj: Reloj,
+  generadorId: GeneradorId,
+  servicioId: string,
+  nuevos: readonly HitoNuevo[],
+): Promise<void> {
+  const ultimo = (await repos.hitos.listarDe(servicioId)).at(-1);
+  for (const [posicion, { texto, cobro }] of nuevos.entries()) {
+    await repos.hitos.crear(
+      actor,
+      crearAuditable(
+        {
+          texto,
+          servicioId,
+          orden: (ultimo?.valor.orden ?? 0) + posicion + 1,
+          realizadoEn: null,
+          realizadoPor: null,
+          cobro,
+          id: identificadorDesde<string>(generadorId.generar()),
+        },
+        actor,
+        reloj,
+      ),
+    );
+  }
+}
+
+/** La base de los porcentajes: la orden de compra vigente con sus ampliaciones o, si no hay, la cotización vigente. */
+async function baseDeHitos(
+  repos: RepositoriosEnTransaccion,
+  servicioId: string,
+): Promise<BaseDeHitos | null> {
+  const orden = await repos.ordenesCompra.vigenteDe(servicioId);
+  if (orden !== undefined) {
+    return { importe: await totalConAmpliaciones(repos, orden), de: "orden" };
+  }
+  const [vigente] = await repos.cotizaciones.listarDe(servicioId);
+  return vigente === undefined
+    ? null
+    : { importe: vigente.valor.importe, de: "cotizacion" };
+}
+
 /** Rol, servicio tomado y etapa: lo que toda escritura exige antes de mirar lo escrito. */
 export async function prepararEscritura(
   repos: RepositoriosEnTransaccion,
@@ -308,30 +475,20 @@ export function crearCasosUsoPlanificacion({
   const nuevoId = () => identificadorDesde<string>(generadorId.generar());
 
   /** Crea los hitos al final de los que ya tiene el servicio. */
-  async function agregarHitos(
+  function agregarHitos(
     actor: Actor,
     repos: RepositoriosEnTransaccion,
     servicioId: string,
-    textos: readonly string[],
+    nuevos: readonly HitoNuevo[],
   ): Promise<void> {
-    const ultimo = (await repos.hitos.listarDe(servicioId)).at(-1);
-    for (const [posicion, texto] of textos.entries()) {
-      await repos.hitos.crear(
-        actor,
-        crearAuditable(
-          {
-            texto,
-            servicioId,
-            orden: (ultimo?.valor.orden ?? 0) + posicion + 1,
-            realizadoEn: null,
-            realizadoPor: null,
-            id: nuevoId(),
-          },
-          actor,
-          reloj,
-        ),
-      );
-    }
+    return agregarHitosAlServicio(
+      actor,
+      repos,
+      reloj,
+      generadorId,
+      servicioId,
+      nuevos,
+    );
   }
 
   /** El hito con otro lugar en la lista. */
@@ -366,20 +523,42 @@ export function crearCasosUsoPlanificacion({
         const planificable = admiteCarga(estado, "planificacion");
         const quien = await nombresDeActores(repos);
         const recursos = await repos.recursos.listarDe(servicioId);
+        const base = await baseDeHitos(repos, servicioId);
+        const listaDeHitos = await repos.hitos.listarDe(servicioId);
+        const modalidad = servicio.valor.modalidadFacturacion;
         return {
-          hitos: (await repos.hitos.listarDe(servicioId)).map(
-            ({ valor: hito }) => ({
-              id: hito.id,
-              texto: hito.texto,
-              realizado:
-                hito.realizadoEn === null || hito.realizadoPor === null
-                  ? null
-                  : {
-                      fecha: diaConBarras(hito.realizadoEn),
-                      autor: quien(hito.realizadoPor),
-                    },
-            }),
-          ),
+          hitos: listaDeHitos.map(({ valor: hito }) => ({
+            id: hito.id,
+            texto: hito.texto,
+            cobro:
+              hito.cobro === null
+                ? null
+                : (() => {
+                    const monto = montoDeHito(hito.cobro, base);
+                    return {
+                      etiqueta: etiquetaDeCobro(hito.cobro),
+                      monto:
+                        monto === null || hito.cobro.tipo === "importe"
+                          ? null
+                          : formatearImporte(monto),
+                      paraFactura:
+                        monto === null
+                          ? null
+                          : {
+                              importe: formatearMonto(monto),
+                              moneda: monto.moneda,
+                            },
+                    };
+                  })(),
+            escrito: escritoDeHito(hito.texto, hito.cobro),
+            realizado:
+              hito.realizadoEn === null || hito.realizadoPor === null
+                ? null
+                : {
+                    fecha: diaConBarras(hito.realizadoEn),
+                    autor: quien(hito.realizadoPor),
+                  },
+          })),
           recursos: recursos.map(({ valor: recurso }) => ({
             id: recurso.id,
             tipo:
@@ -410,6 +589,14 @@ export function crearCasosUsoPlanificacion({
             : [],
           planificable,
           tildable: admiteCarga(estado, "tildarHito"),
+          facturable: modalidad !== null && admiteFactura(estado, modalidad),
+          avisoDeCobros:
+            modalidad === "por_hitos"
+              ? avisoDeSumaDeHitos(
+                  listaDeHitos.map(({ valor }) => valor.cobro),
+                  base,
+                )
+              : null,
         };
       });
     },
@@ -417,15 +604,13 @@ export function crearCasosUsoPlanificacion({
     crearHito(actor, servicioId, escrito) {
       return transaccional.ejecutar(async (repos) => {
         await prepararEscritura(repos, actor, servicioId, "planificacion");
-        const validado = validarEscrito(
-          CAMPOS_DE_HITO,
-          VALIDACION_DE_HITO,
-          escrito,
-        );
-        if (!validado.ok) {
-          return validado;
+        const leido = leerHito(escrito);
+        if (!leido.ok) {
+          return leido;
         }
-        await agregarHitos(actor, repos, servicioId, [validado.datos.texto]);
+        await agregarHitos(actor, repos, servicioId, [
+          { texto: leido.texto, cobro: leido.cobro },
+        ]);
         return { ok: true };
       });
     },
@@ -440,17 +625,13 @@ export function crearCasosUsoPlanificacion({
           "planificacion",
         );
         exigirNoRealizado(actual.valor);
-        const validado = validarEscrito(
-          CAMPOS_DE_HITO,
-          VALIDACION_DE_HITO,
-          escrito,
-        );
-        if (!validado.ok) {
-          return validado;
+        const leido = leerHito(escrito);
+        if (!leido.ok) {
+          return leido;
         }
         const cambiado = marcarActualizado(
           actual,
-          { ...actual.valor, texto: validado.datos.texto },
+          { ...actual.valor, texto: leido.texto, cobro: leido.cobro },
           actor,
           reloj,
         );
@@ -505,7 +686,21 @@ export function crearCasosUsoPlanificacion({
           "PlantillaHitos",
           plantillaId,
         );
-        await agregarHitos(actor, repos, servicioId, plantilla.valor.hitos);
+        await agregarHitos(
+          actor,
+          repos,
+          servicioId,
+          plantilla.valor.hitos.map((escrito) => {
+            const { texto, centesimas } = partirHitoDePlantilla(escrito);
+            return {
+              texto,
+              cobro:
+                centesimas === null
+                  ? null
+                  : ({ tipo: "porcentaje", centesimas } as const),
+            };
+          }),
+        );
       });
     },
 

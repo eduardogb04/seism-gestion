@@ -34,19 +34,42 @@ import { VentanasDeCobro } from "./cobros.tsx";
 import { FacturasYCobros } from "./facturas-y-cobros.tsx";
 import { IvaEnVivo } from "./iva-en-vivo.tsx";
 
+/** El importe y la moneda que trae el enlace «Emitir factura por este hito»; lo que no tiene la forma esperada se ignora. */
+function importeDeHito(
+  parametros: Readonly<Record<string, string | string[] | undefined>>,
+): { readonly importe: string; readonly moneda: string } | undefined {
+  const { importe, moneda } = parametros;
+  return typeof importe === "string" &&
+    /^\d{1,3}(\.\d{3})*,\d{2}$|^\d+,\d{2}$/.test(importe) &&
+    (moneda === "ARS" || moneda === "USD")
+    ? { importe, moneda }
+    : undefined;
+}
+
 async function VentanaDeCarga({
   servicioId,
   rutaAlCerrar,
   anticipo,
+  deHito,
 }: {
   readonly servicioId: string;
   readonly rutaAlCerrar: string;
   readonly anticipo: boolean;
+  /** H1: «Emitir factura por este hito» trae el importe y la moneda del hito; la persona los puede cambiar. */
+  readonly deHito?:
+    | { readonly importe: string; readonly moneda: string }
+    | undefined;
 }) {
-  const { campos, escrito, interno } = await armado().facturas.formulario(
-    servicioId,
-    anticipo,
-  );
+  const formulario = await armado().facturas.formulario(servicioId, anticipo);
+  const { campos, interno } = formulario;
+  const escrito =
+    deHito === undefined
+      ? formulario.escrito
+      : {
+          ...formulario.escrito,
+          importe: deHito.importe,
+          importeMoneda: deHito.moneda,
+        };
   return (
     <Ventana
       titulo={
@@ -209,6 +232,9 @@ export async function Facturas({
           servicioId={servicioId}
           rutaAlCerrar={ruta}
           anticipo={false}
+          {...(importeDeHito(parametros) === undefined
+            ? {}
+            : { deHito: importeDeHito(parametros) })}
         />
       ) : null}
       {ofrecerAnticipo && typeof parametros.anticipo === "string" ? (

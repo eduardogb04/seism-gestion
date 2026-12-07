@@ -172,6 +172,16 @@ export async function darDeBajaServicio(
   );
 }
 
+/** Los hitos del campo oculto de la ventana de cotización (`[]` si no hay o no se entiende). */
+function hitosDelFormulario(crudo: string | undefined): unknown[] {
+  try {
+    const leido: unknown = JSON.parse(crudo ?? "[]");
+    return Array.isArray(leido) ? leido : [];
+  } catch {
+    return [];
+  }
+}
+
 /** Cargar una cotización con su documento: vuelve a la pantalla del servicio. */
 export async function cargarCotizacion(
   servicioId: string,
@@ -181,11 +191,17 @@ export async function cargarCotizacion(
   const archivo = await archivoSubidoEn(formulario);
   const escrito = escritoEn(formulario);
   const op = operaciones.cargarCotizacion;
+  // H1: los hitos que la persona dejó tildados viajan como JSON en un campo oculto.
+  const hitos = hitosDelFormulario(escrito.hitos);
   return terminar(
     escrito,
     await ejecutarDesdePantalla(
       op,
-      { ...soloCamposDe(op.entrada, escrito), servicioId },
+      {
+        ...soloCamposDe(op.entrada, escrito),
+        servicioId,
+        ...(hitos.length === 0 ? {} : { hitos }),
+      },
       archivo,
     ),
     () => `${RUTA}/${servicioId}`,

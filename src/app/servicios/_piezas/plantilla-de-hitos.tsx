@@ -51,7 +51,14 @@ export function PlantillaDeHitos({
   enSeccion,
   servicioId,
   clienteId,
-  detalle: { hitos, plantillas, planificable, tildable },
+  detalle: {
+    hitos,
+    plantillas,
+    planificable,
+    tildable,
+    facturable,
+    avisoDeCobros,
+  },
   acciones,
   ruta,
   puedeEscribir,
@@ -71,6 +78,15 @@ export function PlantillaDeHitos({
   const puedeTildar = puedeEscribir && tildable;
   return (
     <Parte enSeccion={enSeccion} titulo="Hitos">
+      {avisoDeCobros === null ? null : (
+        <p
+          data-aviso-de-cobros
+          className="mt-0 mb-2 text-[13px] text-aviso"
+          role="status"
+        >
+          {avisoDeCobros}
+        </p>
+      )}
       {hitos.length === 0 ? (
         <p className="m-0 text-[13px] text-texto-3">
           Todavía no hay hitos cargados.
@@ -81,6 +97,16 @@ export function PlantillaDeHitos({
             <FilaDeHito
               key={hito.id}
               texto={hito.texto}
+              cobro={hito.cobro}
+              escrito={hito.escrito}
+              emitirFactura={
+                hito.cobro?.paraFactura != null &&
+                hito.realizado !== null &&
+                facturable &&
+                puedeEscribir
+                  ? `${ruta}?factura=1&importe=${encodeURIComponent(hito.cobro.paraFactura.importe)}&moneda=${hito.cobro.paraFactura.moneda}`
+                  : null
+              }
               realizado={
                 hito.realizado === null
                   ? null

@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { connection } from "next/server.js";
 import { nombreDelPeriodo } from "../../casos-uso/compartido/para-pantallas.ts";
+import { ultimoCierre } from "../../server/cierre-de-mes.ts";
 import { desplazarMes, leerImpuestosDelMes } from "../../server/impuestos.ts";
 import { hoyISO } from "../_inicio/formato.ts";
 import { Boton, clasesDeBoton } from "../_ui/boton.tsx";
@@ -29,6 +30,7 @@ import {
 } from "./pestanas-chicas.tsx";
 import { PestanaCompras, PestanaVentas } from "./pestanas-libros.tsx";
 import { esPestana, PESTANAS, rutaDe, rutaDeExporte } from "./ruta.ts";
+import { VentanaDeCierre } from "./ventana-de-cierre.tsx";
 
 type Props = {
   readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -59,7 +61,10 @@ export default async function Impuestos({ searchParams }: Props) {
     : desplazarMes(hoyISO().slice(0, 7), -1);
   const verPedido = unico(parametros.ver);
   const ver = esPestana(verPedido) ? verPedido : "resumen";
-  const datos = await leerImpuestosDelMes(mes);
+  const [datos, cierre] = await Promise.all([
+    leerImpuestosDelMes(mes),
+    ultimoCierre(mes),
+  ]);
 
   return (
     <Marco email={email} rol={rol} rutaActual="/impuestos">
@@ -75,6 +80,19 @@ export default async function Impuestos({ searchParams }: Props) {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
+            <Enlace
+              href={`/impuestos/obligaciones?anio=${mes.slice(0, 4)}`}
+              className={clasesDeBoton("secundario")}
+            >
+              Obligaciones fiscales
+            </Enlace>
+            <Enlace
+              href={`${rutaDe(mes, ver)}&cerrar=1`}
+              scroll={false}
+              className={clasesDeBoton("primario")}
+            >
+              Cerrar mes
+            </Enlace>
             <a
               href={rutaDeExporte(mes, "excel")}
               download
@@ -105,6 +123,35 @@ export default async function Impuestos({ searchParams }: Props) {
           Libro IVA Digital: archivo para que el contador lo importe en el Libro
           IVA Digital; validalo con él la primera vez.
         </p>
+
+        {cierre === null ? null : (
+          <section className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-tarjeta border border-borde bg-superficie p-3 text-sm">
+            <span role={parametros.cerrado === "1" ? "status" : undefined}>
+              Cerrado el{" "}
+              {new Intl.DateTimeFormat("es-AR", {
+                timeZone: "America/Argentina/Buenos_Aires",
+                dateStyle: "short",
+                timeStyle: "short",
+              }).format(cierre.cerradoEn)}{" "}
+              por {cierre.cerradoPor.nombre ?? cierre.cerradoPor.email}
+            </span>
+            <span className="text-texto-3">
+              Faltantes: {cierre.cantidadFaltantes}
+            </span>
+            <a
+              href={`/documentos/${cierre.documentoId}`}
+              className={clasesDeBoton("secundario")}
+            >
+              Descargar último paquete
+            </a>
+            {cierre.soloLibros ? (
+              <p className="m-0 w-full text-texto-3">
+                Los adjuntos superan 200 MB. El paquete contiene enlaces a los
+                comprobantes.
+              </p>
+            ) : null}
+          </section>
+        )}
 
         <nav className="flex flex-wrap items-center gap-2" aria-label="Mes">
           <Enlace
@@ -156,6 +203,9 @@ export default async function Impuestos({ searchParams }: Props) {
         {ver === "iibb" ? <PestanaIibb datos={datos} /> : null}
         {ver === "retenciones" ? <PestanaRetenciones datos={datos} /> : null}
       </main>
+      {parametros.cerrar === "1" ? (
+        <VentanaDeCierre datos={datos} ver={ver} />
+      ) : null}
     </Marco>
   );
 }

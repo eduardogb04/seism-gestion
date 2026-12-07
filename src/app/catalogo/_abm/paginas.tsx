@@ -119,6 +119,7 @@ export async function ContenidoDeVentana<E extends EntidadAbm>({
   rutaAlCerrar,
   preseleccion,
   antesDelAlta,
+  accionDeAlta,
 }: {
   readonly definicion: DefinicionAbm<E>;
   readonly pedida: VentanaPedida;
@@ -128,6 +129,9 @@ export async function ContenidoDeVentana<E extends EntidadAbm>({
   readonly preseleccion: Escrito;
   /** Algo para mostrar sobre el formulario del alta (un selector que precarga, por ejemplo). */
   readonly antesDelAlta?: ReactNode;
+  readonly accionDeAlta?:
+    | Parameters<typeof FormularioAbm>[0]["accion"]
+    | undefined;
 }) {
   const { entidad, singular } = definicion;
   const elegibles = await armado().abm.opciones(
@@ -147,7 +151,7 @@ export async function ContenidoDeVentana<E extends EntidadAbm>({
         <>
           {antesDelAlta}
           <FormularioAbm
-            accion={crearRegistro.bind(null, entidad, vuelta)}
+            accion={accionDeAlta ?? crearRegistro.bind(null, entidad, vuelta)}
             campos={camposDe(definicion).filter(
               ([nombre]) =>
                 !(definicion.soloEnEdicion ?? []).some(

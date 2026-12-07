@@ -2065,6 +2065,123 @@ Lista los pagos hechos en el período (mes, o desde y hasta en aaaa-mm), en una 
 | hasta | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
 | moneda | string | no | máx. largo 10 |
 
+### impuestos.guardar_obligacion
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Crea o edita una obligación fiscal (por id). Recibe nombre, tipo, periodicidad, día por defecto, mes anual y estado activo. Un día vacío deja la obligación sin vencimientos automáticos.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| id | string | no | formato uuid |
+| nombre | string | sí | mín. largo 1, máx. largo 120 |
+| tipo | `iva` \| `iibb` \| `f931` \| `ganancias_anticipo` \| `ganancias_ddjj` \| `autonomos` \| `otra` | sí |  |
+| periodicidad | `mensual` \| `anual` | sí |  |
+| dia | string o integer | no |  |
+| mesAnual | string o integer | no |  |
+| activa | `si` \| `no` | sí |  |
+
+### impuestos.generar_vencimientos
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Genera los vencimientos fiscales de un año por sus períodos, sin duplicar ni modificar los que ya existen.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| anio | integer | sí | mín. 1900, máx. 9998 |
+
+### impuestos.listar_vencimientos
+
+Tipo: lectura. Usa la IA del sistema: no.
+
+Lista los vencimientos fiscales del año, con los estados de presentación y pago.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| anio | integer | sí | mín. 1900, máx. 9998 |
+
+### impuestos.editar_vencimiento
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Corrige la fecha de vencimiento y la moneda e importe opcional a pagar de una obligación fiscal.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| id | string | sí | formato uuid |
+| fecha | string | sí | formato date |
+| importe | string | no | máx. largo 30 |
+| moneda | `ARS` \| `USD` | no |  |
+
+### impuestos.presentar_vencimiento
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Marca el vencimiento fiscal como presentado en la fecha indicada y adjunta, si se provee, el acuse.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| id | string | sí | formato uuid |
+| fecha | string | sí | formato date |
+
+### impuestos.pagar_vencimiento
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Marca un vencimiento fiscal como pagado sin crear un egreso.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| id | string | sí | formato uuid |
+
+### impuestos.crear_egreso
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Da de alta un egreso y lo vincula al vencimiento fiscal indicado, que queda pagado. Recibe los mismos campos que el alta de egresos y el id del vencimiento.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| fecha | string | no | máx. largo 10 |
+| concepto | string | no | máx. largo 500 |
+| centroCostoId | string | no | máx. largo 64 |
+| servicioId | string | no | máx. largo 64 |
+| proveedorId | string | no | máx. largo 64 |
+| tipoComprobante | `factura_a` \| `factura_b` \| `factura_c` \| `nc_a` \| `nc_b` \| `nc_c` \| `nd_a` \| `nd_b` \| `nd_c` \| `ticket` \| `recibo` \| `liquidacion` \| `factura_exterior` \| `sin_comprobante` | no |  |
+| puntoVenta | number o string | no |  |
+| numeroComprobanteFiscal | number o string | no |  |
+| numeroComprobante | string | no | máx. largo 500 |
+| periodoFiscal | string | no | máx. largo 500 |
+| importe | number o string | no |  |
+| importeMoneda | string | no | máx. largo 10 |
+| cambio | number o string | no |  |
+| cambioFuente | string | no | máx. largo 20 |
+| vencimiento | string | no | máx. largo 10 |
+| observaciones | string | no | máx. largo 5000 |
+| vencimientoId | string | sí | formato uuid |
+
+### impuestos.revisar_cierre
+
+Tipo: lectura. Usa la IA del sistema: no.
+
+Lista lo que falta para cerrar un mes y avisa si el paquete va a incluir solo enlaces a comprobantes.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| mes | string | sí | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
+
+### impuestos.cerrar_mes
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Guarda un nuevo ZIP contable y registra el cierre del mes sin congelar datos. Si hay faltantes, requiere aceptarFaltantes.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| mes | string | sí | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
+| aceptarFaltantes | boolean | no |  |
+
 ### sueldos.liquidar_mes
 
 Tipo: escritura. Usa la IA del sistema: no.
@@ -2256,12 +2373,12 @@ Sin campos de entrada.
 
 Tipo: lectura. Usa la IA del sistema: no.
 
-Lista los documentos subidos al sistema en un período (mes, o desde y hasta en aaaa-mm), con búsqueda por nombre y filtros por procedencia, cliente y servicio. Cada uno trae su procedencia (cotización, orden de compra, factura, cobro, egreso o alcance), servicio, cliente y quién lo subió. Son 30 por página.
+Lista los documentos subidos al sistema en un período (mes, o desde y hasta en aaaa-mm), con búsqueda por nombre y filtros por procedencia, cliente y servicio. Cada uno trae su procedencia (cotización, orden de compra, factura, cobro, egreso, alcance, cierre de mes o acuse fiscal), servicio, cliente y quién lo subió. Son 30 por página.
 
 | Campo | Tipo | Obligatorio | Restricciones |
 |---|---|---|---|
 | buscar | string | no | máx. largo 100 |
-| procedencia | `cotizacion` \| `orden` \| `factura` \| `cobro` \| `egreso` \| `alcance` | no |  |
+| procedencia | `cotizacion` \| `orden` \| `factura` \| `cobro` \| `egreso` \| `alcance` \| `cierre` \| `acuse` | no |  |
 | cliente | string | no | máx. largo 64 |
 | servicio | string | no | máx. largo 64 |
 | pagina | integer o string | no |  |

@@ -39,6 +39,7 @@ export type AvisosDeLaBarra = {
 
 const ICONO: Record<EntradaDeAviso["tipo"], LucideIcon> = {
   vencimiento: CalendarClock,
+  obligacion: Receipt,
   factura: Receipt,
   egreso: Wallet,
   inicio: Play,

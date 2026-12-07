@@ -201,4 +201,5 @@ export interface ParaRevisar {
   readonly importacionSinIva: readonly ItemParaRevisar[];
   /** Egresos del mes sin tipo de comprobante: no entran al libro. */
   readonly egresosSinTipo: number;
+  readonly detalleEgresosSinTipo: readonly ItemParaRevisar[];
 }

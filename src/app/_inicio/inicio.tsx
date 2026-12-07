@@ -267,6 +267,7 @@ const POR_TIPO: Record<
   factura: { Icono: HandCoins, accion: "Registrar cobro" },
   egreso: { Icono: Wallet, accion: "Registrar pago" },
   vencimiento: { Icono: CalendarClock, accion: "Cotizar renovación" },
+  obligacion: { Icono: Receipt, accion: "Ver obligación fiscal" },
   inicio: { Icono: PlayCircle, accion: "Ver servicio" },
   cotizacion: { Icono: FileText, accion: "Ver cotización" },
   ajuste: { Icono: FileText, accion: "Validar ajuste" },

@@ -129,7 +129,9 @@ export function VentanaDeEvento({
               ? "Abrir factura"
               : entrada.tipo === "egreso"
                 ? "Abrir egreso"
-                : "Abrir servicio"}
+                : entrada.tipo === "obligacion"
+                  ? "Abrir obligación fiscal"
+                  : "Abrir servicio"}
           </Enlace>
         </div>
       </div>

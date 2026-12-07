@@ -63,7 +63,9 @@ export function PestanaResumen({ datos }: { readonly datos: ImpuestosDelMes }) {
           </p>
           <p className="m-0 text-xs text-texto-3">
             Débito <Pesos centavos={posicion.debitoFiscal} /> · crédito{" "}
-            <Pesos centavos={posicion.creditoFiscal} />
+            <Pesos
+              centavos={posicion.creditoFiscal + posicion.creditoImportacion}
+            />
           </p>
         </section>
         <section className={SECCION}>

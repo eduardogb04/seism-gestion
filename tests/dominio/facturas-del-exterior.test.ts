@@ -55,7 +55,9 @@ describe("importación de servicios", () => {
     expect(dic.creditoFiscal).toBe(504_000n);
   });
   it("el crédito editado reemplaza al ingresado; sin IVA no hay crédito", () => {
-    const [editada] = filasDeImportacion([{ ...base, creditoCentavos: 400_000n }]);
+    const [editada] = filasDeImportacion([
+      { ...base, creditoCentavos: 400_000n },
+    ]);
     expect(editada?.creditoComputable).toBe(400_000n);
     const [sin] = filasDeImportacion([
       { ...base, ivaForma: null, ivaImporteCentavos: null },
@@ -112,7 +114,11 @@ describe("importación de servicios", () => {
       {
         ...base,
         desglose: [
-          { concepto: "percepcion_ganancias_exterior", jurisdiccion: null, centavos: 600n },
+          {
+            concepto: "percepcion_ganancias_exterior",
+            jurisdiccion: null,
+            centavos: 600n,
+          },
         ],
       },
     ]);

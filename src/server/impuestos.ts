@@ -8,6 +8,13 @@
 
 import type { Actor } from "../dominio/compartido/actor.ts";
 import {
+  armarImportacion,
+  type EgresoDeImportacion,
+  type FilaDeImportacion,
+  filasDeImportacion,
+  type LibroDeImportacion,
+} from "../dominio/impuestos/importacion-servicios.ts";
+import {
   type ConfiguracionImpuestos,
   calcularIibb,
   escribirConfiguracionImpuestos,
@@ -20,13 +27,6 @@ import {
   type FilaDeCompra,
   type LibroDeCompras,
 } from "../dominio/impuestos/libro-compras.ts";
-import {
-  armarImportacion,
-  type EgresoDeImportacion,
-  type FilaDeImportacion,
-  filasDeImportacion,
-  type LibroDeImportacion,
-} from "../dominio/impuestos/importacion-servicios.ts";
 import {
   armarLibroIvaDigital,
   type LibroIvaDigital,
@@ -224,7 +224,11 @@ async function leerImportaciones(): Promise<readonly FilaDeImportacion[]> {
       proveedor: true,
       exterior: true,
       importes: { where: { eliminadoEn: null } },
-      pagos: { where: { eliminadoEn: null }, orderBy: { fecha: "asc" }, take: 1 },
+      pagos: {
+        where: { eliminadoEn: null },
+        orderBy: { fecha: "asc" },
+        take: 1,
+      },
     },
   });
   const datos: EgresoDeImportacion[] = egresos.map((e) => ({
@@ -392,7 +396,10 @@ export async function leerImpuestosDelMes(
     importacionSinIva: importacion.filas
       .filter((f) => f.sinIva)
       .map((f) =>
-        item(`${f.proveedor} · ${f.numero} (falta el VEP o la percepción)`, `/egresos/${f.id}`),
+        item(
+          `${f.proveedor} · ${f.numero} (falta el VEP o la percepción)`,
+          `/egresos/${f.id}`,
+        ),
       ),
     egresosSinTipo: compras.sinTipo.filter((e) => e.mes === mes).length,
   };

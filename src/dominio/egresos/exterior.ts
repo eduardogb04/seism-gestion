@@ -74,6 +74,7 @@ export function periodoDelCredito(
   fecha: string,
   fechaDePago: string | null,
 ): string {
-  const hecho = fechaDePago !== null && fechaDePago < fecha ? fechaDePago : fecha;
+  const hecho =
+    fechaDePago !== null && fechaDePago < fecha ? fechaDePago : fecha;
   return desplazarMes(hecho.slice(0, 7), 1);
 }

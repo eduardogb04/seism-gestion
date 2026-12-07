@@ -178,10 +178,7 @@ export function hojasDelExcel(d: ImpuestosDelMes): readonly Hoja[] {
     filas: [
       ["Débito fiscal (ventas)", c(posicion.debitoFiscal)],
       ["Crédito fiscal (compras)", c(posicion.creditoFiscal)],
-      [
-        "Crédito por importación de servicios",
-        c(posicion.creditoImportacion),
-      ],
+      ["Crédito por importación de servicios", c(posicion.creditoImportacion)],
       ["Saldo técnico", c(posicion.saldoTecnico)],
       ["Retenciones de IVA sufridas", c(posicion.retencionesIva)],
       ["Percepciones de IVA", c(posicion.percepcionesIva)],

@@ -6,7 +6,11 @@
  * Fiscal por Importación de Servicios» del Libro IVA Digital, con 16 datos.
  */
 
-import { cuitPaisDe, nombreDePais, periodoDelCredito } from "../egresos/exterior.ts";
+import {
+  cuitPaisDe,
+  nombreDePais,
+  periodoDelCredito,
+} from "../egresos/exterior.ts";
 import type { LineaDeDesglose } from "./libro-compras.ts";
 import { aPesos, type CambioDeComprobante, mesDelDia } from "./pesos.ts";
 

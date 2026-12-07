@@ -1,4 +1,5 @@
 import type { ImpuestosDelMes } from "../../server/impuestos.ts";
+import { montoDe } from "../_plata/importes-escritos.ts";
 import { Vacio } from "../_plata/piezas.tsx";
 import { Enlace } from "../_ui/enlace-next.ts";
 import { dmy, Pesos, SECCION } from "./piezas.tsx";
@@ -79,11 +80,73 @@ export function PestanaVentas({ datos }: { readonly datos: ImpuestosDelMes }) {
   );
 }
 
-export function PestanaCompras({ datos }: { readonly datos: ImpuestosDelMes }) {
-  const { filas, totales } = datos.compras;
+/** Las facturas del exterior que computan su crédito este mes (B3): aparte del libro de compras. */
+function BloqueImportacion({ datos }: { readonly datos: ImpuestosDelMes }) {
+  const { filas, creditoFiscal } = datos.importacion;
   if (filas.length === 0) {
+    return null;
+  }
+  return (
+    <section className={SECCION} data-importacion-servicios>
+      <h2 className="m-0 text-lg font-semibold">Importación de servicios</h2>
+      <p className="m-0 text-[13px] text-texto-3">
+        Facturas del exterior: el crédito se computa el mes siguiente y no va en
+        el TXT del Libro IVA Digital.
+      </p>
+      <ul className="m-0 flex list-none flex-col divide-y divide-borde p-0">
+        {filas.map((f) => (
+          <li key={f.id} className="flex flex-col gap-0.5 py-2">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <span className="min-w-0">
+                <Enlace href={`/egresos/${f.id}`}>
+                  {f.numero || f.descripcion}
+                </Enlace>
+                <span className="ml-2 text-texto-2">{f.proveedor}</span>
+                {f.sinIva ? (
+                  <span className="ml-2 rounded-full bg-peligro-suave px-2 py-0.5 text-xs text-peligro">
+                    falta el VEP o la percepción
+                  </span>
+                ) : null}
+              </span>
+              <span className="cifras whitespace-nowrap">
+                {f.moneda} {montoDe(f.montoOriginal)}
+              </span>
+            </div>
+            <div className="flex flex-wrap justify-between gap-2">
+              <Secundario>
+                {dmy(f.fecha)} · país {f.cuitPais || "sin CUIT país"}
+              </Secundario>
+              <Secundario>
+                IVA ingresado <Pesos centavos={f.montoIngresado} /> · crédito{" "}
+                <Pesos centavos={f.creditoComputable} />
+              </Secundario>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <p className="m-0 flex justify-between border-t border-borde pt-2 font-semibold">
+        <span>Crédito por importación de servicios</span>
+        <Pesos centavos={creditoFiscal} />
+      </p>
+    </section>
+  );
+}
+
+export function PestanaCompras({ datos }: { readonly datos: ImpuestosDelMes }) {
+  const { filas } = datos.compras;
+  if (filas.length === 0 && datos.importacion.filas.length === 0) {
     return <Vacio titulo="No hay compras con comprobante en el mes" />;
   }
+  return (
+    <>
+      {filas.length === 0 ? null : <LibroDeCompras datos={datos} />}
+      <BloqueImportacion datos={datos} />
+    </>
+  );
+}
+
+function LibroDeCompras({ datos }: { readonly datos: ImpuestosDelMes }) {
+  const { filas, totales } = datos.compras;
   return (
     <section className={SECCION}>
       <ul className="m-0 flex list-none flex-col divide-y divide-borde p-0">

@@ -68,7 +68,10 @@ export const CONCEPTOS_DE_DESGLOSE = [
   { valor: "iva_27", etiqueta: "IVA 27 %" },
   { valor: "percepcion_iva", etiqueta: "Percepción de IVA" },
   { valor: "percepcion_iibb", etiqueta: "Percepción de Ingresos Brutos" },
-  { valor: "percepcion_ganancias_exterior", etiqueta: "Percepción Ganancias exterior" },
+  {
+    valor: "percepcion_ganancias_exterior",
+    etiqueta: "Percepción Ganancias exterior",
+  },
   { valor: "impuestos_internos", etiqueta: "Impuestos internos" },
   { valor: "otros", etiqueta: "Otros" },
 ] as const;

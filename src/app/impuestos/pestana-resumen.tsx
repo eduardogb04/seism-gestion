@@ -44,6 +44,7 @@ export function PestanaResumen({ datos }: { readonly datos: ImpuestosDelMes }) {
     r.facturasSinNumeracion.length +
       r.facturasSinCambio.length +
       r.egresosASinDesglose.length +
+      r.importacionSinIva.length +
       r.retencionesSinDetalle.length +
       r.retencionesIibbSinJurisdiccion.length +
       r.egresosSinTipo >
@@ -120,6 +121,10 @@ export function PestanaResumen({ datos }: { readonly datos: ImpuestosDelMes }) {
             <Grupo
               titulo="Egresos A sin desglose (no dan crédito fiscal)"
               items={r.egresosASinDesglose}
+            />
+            <Grupo
+              titulo="Facturas del exterior sin IVA ingresado"
+              items={r.importacionSinIva}
             />
             <Grupo
               titulo="Cobros con retención sin detalle"

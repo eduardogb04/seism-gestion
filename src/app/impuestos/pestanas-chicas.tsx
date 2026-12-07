@@ -15,6 +15,11 @@ export function PestanaIva({ datos }: { readonly datos: ImpuestosDelMes }) {
         <Linea texto="Crédito fiscal (IVA de las compras)">
           <Pesos centavos={-p.creditoFiscal} />
         </Linea>
+        {p.creditoImportacion === 0n ? null : (
+          <Linea texto="Crédito por importación de servicios">
+            <Pesos centavos={-p.creditoImportacion} />
+          </Linea>
+        )}
         <Linea texto="Saldo técnico" fuerte>
           <Pesos centavos={p.saldoTecnico} />
         </Linea>

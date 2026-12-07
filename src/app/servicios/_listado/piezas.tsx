@@ -5,13 +5,9 @@
 
 import {
   CalendarClock,
-  CalendarPlus,
-  FileText,
   HandCoins,
   type LucideIcon,
   PlayCircle,
-  Truck,
-  Wallet,
 } from "lucide-react";
 import type {
   AvisoDeServicio,
@@ -88,12 +84,6 @@ const ICONO: Record<AvisoDeServicio["tipo"], LucideIcon> = {
   factura: HandCoins,
   vencimiento: CalendarClock,
   inicio: PlayCircle,
-  egreso: Wallet,
-  cotizacion: FileText,
-  ajuste: FileText,
-  cuota: HandCoins,
-  camion: Truck,
-  recordatorio: CalendarPlus,
 };
 
 /** Rojo si ya venció; ámbar si vence dentro del plazo de aviso; un inicio por venir, neutro. */

@@ -63,7 +63,7 @@ export function crearRepositorioCuentasPrisma(
             movimientos !== null ||
             usos.some((n) => n > 0)
           ) {
-            throw nuevoError(catalogo.DOM_0048, {});
+            throw nuevoError(catalogo.DOM_0050, {});
           }
         }
       }

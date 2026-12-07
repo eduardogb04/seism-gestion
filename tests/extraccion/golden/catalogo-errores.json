@@ -275,6 +275,24 @@
     "queHacer": "Elegí el día en que empezó la ejecución, de hoy hacia atrás, y volvé a iniciarla.",
     "tipo": "persona"
   },
+  "DOM_0048": {
+    "codigo": "DOM-0048",
+    "descripcion": "Las facturas del exterior no usan atajos: cargá el IVA ingresado en su bloque",
+    "queHacer": "Completá el bloque «Factura del exterior».",
+    "tipo": "persona"
+  },
+  "DOM_0049": {
+    "codigo": "DOM-0049",
+    "descripcion": "La cuenta todavía tiene movimientos vigentes.",
+    "queHacer": "Desactivá la cuenta para conservar su historial.",
+    "tipo": "persona"
+  },
+  "DOM_0050": {
+    "codigo": "DOM-0050",
+    "descripcion": "La cuenta ya tiene saldo inicial o actividad bancaria en su moneda.",
+    "queHacer": "Creá otra cuenta con la moneda que necesitás.",
+    "tipo": "persona"
+  },
   "IA_0001": {
     "codigo": "IA-0001",
     "descripcion": "Se llegó al tope de gasto mensual de la IA: esta vez no se le preguntó y la operación sigue sin su propuesta.",

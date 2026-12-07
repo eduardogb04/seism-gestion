@@ -11,6 +11,7 @@ import { OPERACIONES_DE_DATOS } from "./datos.ts";
 import { OPERACIONES_DE_DOCUMENTOS } from "./documentos.ts";
 import { OPERACIONES_DE_EGRESOS } from "./egresos.ts";
 import { OPERACIONES_DE_INICIO } from "./inicio.ts";
+import { OPERACIONES_DE_OBLIGACIONES } from "./obligaciones.ts";
 import type { Operacion } from "./operacion.ts";
 import { OPERACIONES_DE_REPORTES } from "./reportes.ts";
 import { OPERACIONES_DE_SERVICIOS } from "./servicios.ts";
@@ -25,6 +26,7 @@ export const OPERACIONES: readonly Operacion[] = [
   ...OPERACIONES_DE_CATALOGO,
   ...OPERACIONES_DE_EGRESOS,
   ...OPERACIONES_DE_BANCOS,
+  ...OPERACIONES_DE_OBLIGACIONES,
   ...OPERACIONES_DE_SUELDOS,
   ...OPERACIONES_DE_CONFIGURACION,
   ...OPERACIONES_DE_REPORTES,

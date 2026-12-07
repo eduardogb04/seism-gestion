@@ -9,6 +9,7 @@ import {
 /** El punto de cada tipo: los colores de etapa del tema (claro y oscuro). */
 export const PUNTO_DE_TIPO: Readonly<Record<TipoDeEntrada, string>> = {
   vencimiento: "bg-etapa-finalizado",
+  obligacion: "bg-etapa-finalizado",
   factura: "bg-etapa-adjudicado",
   egreso: "bg-etapa-salida",
   inicio: "bg-etapa-ejecucion",
@@ -33,6 +34,7 @@ export function claveDeEntrada(entrada: EntradaDelCalendario): string {
   const propio =
     entrada.recordatorio?.id ??
     entrada.vencimiento?.id ??
+    entrada.obligacionId ??
     entrada.enlace.split("/").pop() ??
     "";
   return [

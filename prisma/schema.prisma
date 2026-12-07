@@ -175,6 +175,8 @@ model Usuario {
   calendarioSuscripciones CalendarioSuscripcion[]
   exportaciones           Exportacion[]
   correosEnviados         CorreoEnviado[]
+  obligacionesPresentadas ObligacionVencimiento[]
+  cierresDeMes            CierreDeMes[]
 
   @@map("usuarios")
 }
@@ -661,9 +663,73 @@ model Egreso {
   pagos                   Pago[]
   liquidacionesSueldos    Liquidacion[]    @relation("egresoSueldos")
   liquidacionesCargas     Liquidacion[]    @relation("egresoCargas")
+  obligacionVencimiento   ObligacionVencimiento?
 
   @@unique([gastoRecurrenteId, periodo], map: "egresos_gasto_recurrente_periodo_unico", where: raw("eliminado_en IS NULL AND gasto_recurrente_id IS NOT NULL"))
   @@map("egresos")
+}
+
+model Obligacion {
+  id             String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  nombre         String
+  tipo           String
+  periodicidad   String
+  dia            Int?
+  mesAnual       Int?                    @map("mes_anual")
+  activa         Boolean                 @default(true)
+  creadoEn       DateTime                @map("creado_en") @db.Timestamptz(3)
+  creadoPor      Json                    @map("creado_por") @db.JsonB
+  actualizadoEn  DateTime                @map("actualizado_en") @db.Timestamptz(3)
+  actualizadoPor Json                    @map("actualizado_por") @db.JsonB
+  vencimientos   ObligacionVencimiento[]
+
+  @@map("obligaciones")
+}
+
+model ObligacionVencimiento {
+  id              String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  obligacionId    String     @map("obligacion_id") @db.Uuid
+  obligacion      Obligacion @relation(fields: [obligacionId], references: [id], onDelete: Restrict)
+  periodo         String
+  fecha           DateTime   @db.Date
+  importeCentavos BigInt?    @map("importe_centavos")
+  importeMoneda   String?    @map("importe_moneda")
+  presentadoEn    DateTime?  @map("presentado_en") @db.Date
+  presentadoPorId String?    @map("presentado_por_id") @db.Uuid
+  presentadoPor   Usuario?   @relation(fields: [presentadoPorId], references: [id], onDelete: Restrict)
+  acuseId         String?    @map("acuse_id") @db.Uuid
+  acuse           Documento? @relation(fields: [acuseId], references: [id], onDelete: Restrict)
+  pagadoEn        DateTime?  @map("pagado_en") @db.Timestamptz(3)
+  egresoId        String?    @unique @map("egreso_id") @db.Uuid
+  egreso          Egreso?    @relation(fields: [egresoId], references: [id], onDelete: Restrict)
+  creadoEn        DateTime   @map("creado_en") @db.Timestamptz(3)
+  creadoPor       Json       @map("creado_por") @db.JsonB
+  actualizadoEn   DateTime   @map("actualizado_en") @db.Timestamptz(3)
+  actualizadoPor  Json       @map("actualizado_por") @db.JsonB
+
+  @@unique([obligacionId, periodo])
+  @@index([periodo])
+  @@index([fecha])
+  @@map("obligaciones_vencimientos")
+}
+
+model CierreDeMes {
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  periodo           String
+  cerradoEn         DateTime  @map("cerrado_en") @db.Timestamptz(3)
+  cerradoPorId      String    @map("cerrado_por_id") @db.Uuid
+  cerradoPor        Usuario   @relation(fields: [cerradoPorId], references: [id], onDelete: Restrict)
+  cantidadFaltantes Int       @map("cantidad_faltantes")
+  soloLibros        Boolean   @map("solo_libros")
+  documentoId       String    @unique @map("documento_id") @db.Uuid
+  documento         Documento @relation(fields: [documentoId], references: [id], onDelete: Restrict)
+  creadoEn          DateTime  @map("creado_en") @db.Timestamptz(3)
+  creadoPor         Json      @map("creado_por") @db.JsonB
+  actualizadoEn     DateTime  @map("actualizado_en") @db.Timestamptz(3)
+  actualizadoPor    Json      @map("actualizado_por") @db.JsonB
+
+  @@index([periodo, cerradoEn])
+  @@map("cierres_de_mes")
 }
 
 // Datos de una factura del exterior (B3, importación de servicios): el país y NIF del prestador y el
@@ -1059,6 +1125,8 @@ model Documento {
   ampliacionOrdenCompras AmpliacionOrdenCompra[]
   ajustesFacturacion     AjusteFacturacion[]
   capturasDeReportes     Reporte[]
+  acusesDeObligaciones   ObligacionVencimiento[]
+  cierreDeMes            CierreDeMes?
 
   @@map("documentos")
 }

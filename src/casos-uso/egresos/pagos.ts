@@ -23,6 +23,7 @@ import {
 } from "../../dominio/compartido/auditable.ts";
 import { catalogo } from "../../dominio/compartido/errores/catalogo.ts";
 import { nuevoError } from "../../dominio/compartido/errores/error-sistema.ts";
+import { numeroFiscalConGuion } from "../../dominio/compartido/fiscal.ts";
 import { identificadorDesde } from "../../dominio/compartido/identificador.ts";
 import {
   formatearImporte,
@@ -33,6 +34,8 @@ import {
 } from "../../dominio/compartido/importe.ts";
 import { formatearISO, type Reloj } from "../../dominio/compartido/reloj.ts";
 import { pagar, saldoDe } from "../../dominio/compartido/saldo.ts";
+import { nombreDeTipoDeComprobanteEgreso } from "../../dominio/egresos/desglose.ts";
+import { esFacturaDelExterior } from "../../dominio/egresos/exterior.ts";
 import type { GeneradorId } from "../../puertos/generador-id.ts";
 import type { RegistroAbm } from "../../puertos/repositorios/abm.ts";
 import { COLUMNAS_POR_PAGAR } from "../../puertos/repositorios/pagos.ts";
@@ -73,6 +76,24 @@ const PAGOS_POR_PAGINA = 25;
 const MAXIMO_OBSERVACIONES = 1000;
 
 const esquemaId = z.uuid();
+
+function comprobanteVisible({
+  tipoComprobante,
+  numeroComprobante,
+  puntoVenta,
+  numeroComprobanteFiscal,
+}: RegistroAbm<"Egreso">["valor"]): string {
+  const exterior = esFacturaDelExterior(tipoComprobante);
+  const tipo =
+    tipoComprobante === null
+      ? ""
+      : nombreDeTipoDeComprobanteEgreso(tipoComprobante);
+  const numero =
+    !exterior && puntoVenta !== null && numeroComprobanteFiscal !== null
+      ? numeroFiscalConGuion(puntoVenta, numeroComprobanteFiscal)
+      : numeroComprobante?.trim() || String(numeroComprobanteFiscal ?? "");
+  return [tipo, numero].filter(Boolean).join(exterior ? " · " : " ") || "—";
+}
 
 type DependenciasPagos = {
   readonly transaccional: Transaccional;
@@ -289,7 +310,7 @@ export function crearCasosUsoPagos({
               etiqueta: "Proveedor",
               valor: proveedor?.valor.razonSocial ?? "",
             },
-            { etiqueta: "Comprobante", valor: datos.numeroComprobante ?? "" },
+            { etiqueta: "Comprobante", valor: comprobanteVisible(datos) },
             {
               etiqueta: "Tipo de cambio",
               valor:

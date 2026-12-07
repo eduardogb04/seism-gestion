@@ -6,8 +6,10 @@
  * baja o que el almacén perdió es 404.
  */
 
+import { z } from "zod";
 import { codigoDeError } from "../../../casos-uso/sesion/errores.ts";
 import { armado } from "../../../infraestructura/arranque/armado.ts";
+import { filtroDeDocumentosFiscales } from "../../../server/documentos-fiscales.ts";
 import { sesionActual } from "../../(auth)/sesion-de-cookie.ts";
 import { cabecerasDeDescarga } from "../cabeceras.ts";
 
@@ -15,10 +17,20 @@ export async function GET(
   pedido: Request,
   { params }: { readonly params: Promise<{ readonly id: string }> },
 ): Promise<Response> {
-  if ((await sesionActual()) === null) {
+  const sesion = await sesionActual();
+  if (sesion === null) {
     return new Response(null, { status: 401 });
   }
   const { id } = await params;
+  if (!z.uuid().safeParse(id).success)
+    return new Response(null, { status: 404 });
+  if (sesion.usuario.rol !== "administrador") {
+    const visible = await armado().prisma.documento.findFirst({
+      where: { id, ...filtroDeDocumentosFiscales(sesion.usuario.rol) },
+      select: { id: true },
+    });
+    if (visible === null) return new Response(null, { status: 404 });
+  }
   try {
     const { nombre, tipoMime, bytes } = await armado().documentos.descargar(id);
     return new Response(Buffer.from(bytes), {

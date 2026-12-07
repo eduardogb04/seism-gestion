@@ -179,7 +179,7 @@ export async function DetalleFiscalDelEgreso({
       {puedeEscribir ? (
         <LectorDeComprobante modo="detalle" egresoId={egresoId} />
       ) : null}
-      {puedeEscribir ? (
+      {puedeEscribir && detalle.tipoComprobante !== "factura_exterior" ? (
         <div className="mb-4 flex flex-wrap items-center gap-2">
           <span className="text-[13px] text-texto-3">
             Completar desde el total:

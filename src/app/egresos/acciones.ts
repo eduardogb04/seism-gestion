@@ -17,6 +17,7 @@ import { pantallaDeCodigo } from "../../casos-uso/sesion/errores.ts";
 import { crearGastoBancario } from "../../server/operaciones/bancos.ts";
 import { escriturasDe } from "../../server/operaciones/catalogo.ts";
 import * as operaciones from "../../server/operaciones/egresos.ts";
+import { crearEgresoDeObligacion } from "../../server/operaciones/obligaciones.ts";
 import type { ResultadoEnLinea } from "../_ui/alta-en-linea.tsx";
 import type { EstadoFormulario } from "../_ui/formulario-abm.tsx";
 import {
@@ -25,6 +26,26 @@ import {
 } from "../_ui/operacion-desde-pantalla.ts";
 import { volverEnElLugar } from "../_ui/volver-en-el-lugar.ts";
 import { archivoSubidoEn, escritoEn } from "../catalogo/_abm/escrito.ts";
+import { estadoFiscal } from "../impuestos/estado-fiscal.ts";
+
+export async function registrarEgresoFiscal(
+  vencimientoId: string,
+  anio: number,
+  _previo: EstadoFormulario,
+  formulario: FormData,
+): Promise<EstadoFormulario> {
+  const escrito = escritoEn(formulario);
+  const resultado = await ejecutarDesdePantalla(
+    crearEgresoDeObligacion,
+    {
+      ...soloCamposDe(crearEgresoDeObligacion.entrada, escrito),
+      vencimientoId,
+    },
+    await archivoSubidoEn(formulario),
+  );
+  if (!resultado.ok) return estadoFiscal(escrito, resultado);
+  redirect(`/impuestos/obligaciones?anio=${anio}&vencimiento=${vencimientoId}`);
+}
 
 /** Lo que dejó una operación con formulario: los campos a corregir o el error con su código. */
 function rechazo(

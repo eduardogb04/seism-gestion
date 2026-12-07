@@ -41,6 +41,10 @@ import { nuevoError } from "../../dominio/compartido/errores/error-sistema.ts";
 import { formatearUsd } from "../../dominio/compartido/micro-usd.ts";
 import { TIPOS_DE_COMPROBANTE_EGRESO } from "../../dominio/egresos/desglose.ts";
 import {
+  esFacturaDelExterior,
+  nombreDePais,
+} from "../../dominio/egresos/exterior.ts";
+import {
   avisosDeRetencion,
   cruzarComprobante,
 } from "../../dominio/ia/cruce-comprobante.ts";
@@ -74,6 +78,7 @@ export type LecturaDeEgreso = {
   /** Lo que se escribe en el formulario, por nombre de campo. */
   readonly campos: Readonly<Record<string, string>>;
   readonly desglose: readonly DesgloseLeido[];
+  readonly paisSugerido: string | null;
   readonly proveedor: {
     readonly id: string | null;
     readonly razonSocial: string | null;
@@ -302,8 +307,15 @@ export async function leerComprobanteDeEgreso(entrada: {
       if (existente !== null) {
         campos.proveedorId = existente.id;
       } else {
+        const nombre =
+          cruzado.emisorRazonSocial === null
+            ? "El proveedor"
+            : `El proveedor «${cruzado.emisorRazonSocial}»`;
+        const identificacion = esFacturaDelExterior(cruzado.tipo)
+          ? ""
+          : ` (CUIT ${cuit === null ? (cruzado.emisorCuit ?? "sin leer") : formatearCuit(cuit)})`;
         avisos.push(
-          `El proveedor${cruzado.emisorRazonSocial === null ? "" : ` «${cruzado.emisorRazonSocial}»`} (CUIT ${cuit === null ? (cruzado.emisorCuit ?? "sin leer") : formatearCuit(cuit)}) no está cargado: creálo con «Crear proveedor» (ya viene completo) y queda elegido.`,
+          `${nombre}${identificacion} no está cargado: creálo con «Crear proveedor» (ya viene completo) y queda elegido.`,
         );
       }
     }
@@ -354,6 +366,7 @@ export async function leerComprobanteDeEgreso(entrada: {
     return {
       ok: true,
       campos,
+      paisSugerido: cruzado.pais === null ? null : nombreDePais(cruzado.pais),
       desglose: cruzado.desglose.map(
         ({ concepto, jurisdiccion, centavos }) => ({
           concepto,

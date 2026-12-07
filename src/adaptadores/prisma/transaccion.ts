@@ -41,8 +41,8 @@ import { crearRepositorioTableroPrisma } from "./tablero.ts";
 import { crearRepositorioUsuariosPrisma } from "./usuarios.ts";
 import { crearRepositorioVencimientosPrisma } from "./vencimientos.ts";
 
-/** Un `Transaccional` sobre `prisma`. */
-export function repositoriosEnPrisma(
+/** Los repositorios comparten la transacción del registro que los usa. */
+export function repositoriosPrisma(
   tx: Prisma.TransactionClient,
 ): RepositoriosEnTransaccion {
   return {
@@ -75,10 +75,10 @@ export function repositoriosEnPrisma(
   };
 }
 
+/** Un `Transaccional` sobre `prisma`. */
 export function crearTransaccionalPrisma(prisma: PrismaClient): Transaccional {
   return {
-    ejecutar(trabajo) {
-      return prisma.$transaction((tx) => trabajo(repositoriosEnPrisma(tx)));
-    },
+    ejecutar: (trabajo) =>
+      prisma.$transaction((tx) => trabajo(repositoriosPrisma(tx))),
   };
 }

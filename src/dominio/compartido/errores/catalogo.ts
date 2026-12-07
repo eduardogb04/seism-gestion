@@ -309,8 +309,8 @@ export const catalogo = definirCatalogo({
     queHacer:
       "Elegí el día en que empezó la ejecución, de hoy hacia atrás, y volvé a iniciarla.",
   },
-  DOM_0048: {
-    codigo: "DOM-0048",
+  DOM_0050: {
+    codigo: "DOM-0050",
     tipo: "persona",
     descripcion:
       "La cuenta ya tiene saldo inicial o actividad bancaria en su moneda.",
@@ -328,6 +328,13 @@ export const catalogo = definirCatalogo({
     descripcion:
       "Una nota de crédito no se cobra: no tiene saldo propio, baja el del comprobante al que está asociada.",
     queHacer: "Registrá el cobro en el comprobante asociado.",
+  },
+  DOM_0048: {
+    codigo: "DOM-0048",
+    tipo: "persona",
+    descripcion:
+      "Las facturas del exterior no usan atajos: cargá el IVA ingresado en su bloque",
+    queHacer: "Completá el bloque «Factura del exterior».",
   },
   AUT_0001: {
     codigo: "AUT-0001",

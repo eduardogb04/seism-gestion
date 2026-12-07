@@ -50,6 +50,36 @@ export const esPaisDelExterior = (texto: string): boolean =>
 export const nombreDePais = (valor: string | null): string =>
   PAISES_DEL_EXTERIOR.find((p) => p.valor === valor)?.etiqueta ?? valor ?? "";
 
+const PAISES_EN_INGLES: Readonly<Record<string, readonly string[]>> = {
+  estados_unidos: ["united states", "united states of america"],
+  irlanda: ["ireland"],
+  paises_bajos: ["netherlands", "the netherlands"],
+  reino_unido: ["united kingdom"],
+  alemania: ["germany"],
+  brasil: ["brazil"],
+  espana: ["spain"],
+  singapur: ["singapore"],
+  francia: ["france"],
+  suiza: ["switzerland"],
+  japon: ["japan"],
+};
+
+function normalizarNombreDePais(nombre: string): string {
+  return nombre.normalize("NFD").replace(/\p{M}/gu, "").trim().toLowerCase();
+}
+
+export function reconocerPaisDelExterior(texto: string): string | null {
+  const nombre = normalizarNombreDePais(texto);
+  return (
+    PAISES_DEL_EXTERIOR.find(
+      ({ valor, etiqueta }) =>
+        valor !== "otro" &&
+        (normalizarNombreDePais(etiqueta) === nombre ||
+          PAISES_EN_INGLES[valor]?.includes(nombre)),
+    )?.valor ?? null
+  );
+}
+
 /** El CUIT país a usar: el escrito, o el de la lista. */
 export const cuitPaisDe = (
   pais: string | null,

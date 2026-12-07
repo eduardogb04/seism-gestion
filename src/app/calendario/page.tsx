@@ -77,7 +77,12 @@ export default async function Calendario({ searchParams }: Props) {
     // Ve todo, pero los recordatorios de uso personal solo son de quien mira.
     vencidas = (
       await calendario.avisos({ id: quien.id, rol: "administrador" })
-    ).entradas.filter((e) => e.vencida && tipos.includes(e.tipo));
+    ).entradas.filter(
+      (e) =>
+        e.vencida &&
+        tipos.includes(e.tipo) &&
+        (e.tipo !== "obligacion" || rol === "administrador"),
+    );
   } catch {
     vencidas = entradas.filter((e) => e.vencida);
   }

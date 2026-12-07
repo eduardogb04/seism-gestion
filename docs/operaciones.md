@@ -1082,6 +1082,7 @@ Da de alta un registro de Proveedores. Los campos obligatorios y sus reglas son 
 | email | string | no | máx. largo 500 |
 | telefono | string | no | máx. largo 500 |
 | condicionIva | `responsable_inscripto` \| `monotributo` \| `exento` \| `consumidor_final` \| `no_alcanzado` | no |  |
+| delExterior | boolean o `si` \| `on` \| `true` \| `false` \| `` | no |  |
 | clienteId | string | no | máx. largo 64 |
 | observaciones | string | no | máx. largo 5000 |
 | paraRevisar | boolean o `si` \| `on` \| `true` \| `false` \| `` | no |  |
@@ -1102,6 +1103,7 @@ Cambia un registro de Proveedores por su id. Se envían todos los campos, como e
 | email | string | no | máx. largo 500 |
 | telefono | string | no | máx. largo 500 |
 | condicionIva | `responsable_inscripto` \| `monotributo` \| `exento` \| `consumidor_final` \| `no_alcanzado` | no |  |
+| delExterior | boolean o `si` \| `on` \| `true` \| `false` \| `` | no |  |
 | clienteId | string | no | máx. largo 64 |
 | observaciones | string | no | máx. largo 5000 |
 | paraRevisar | boolean o `si` \| `on` \| `true` \| `false` \| `` | no |  |
@@ -1503,7 +1505,7 @@ Da de alta un registro de Egresos. Los campos obligatorios y sus reglas son los 
 | centroCostoId | string | no | máx. largo 64 |
 | servicioId | string | no | máx. largo 64 |
 | proveedorId | string | no | máx. largo 64 |
-| tipoComprobante | `factura_a` \| `factura_b` \| `factura_c` \| `nc_a` \| `nc_b` \| `nc_c` \| `nd_a` \| `nd_b` \| `nd_c` \| `ticket` \| `recibo` \| `liquidacion` \| `sin_comprobante` | no |  |
+| tipoComprobante | `factura_a` \| `factura_b` \| `factura_c` \| `nc_a` \| `nc_b` \| `nc_c` \| `nd_a` \| `nd_b` \| `nd_c` \| `ticket` \| `recibo` \| `liquidacion` \| `factura_exterior` \| `sin_comprobante` | no |  |
 | puntoVenta | number o string | no |  |
 | numeroComprobanteFiscal | number o string | no |  |
 | numeroComprobante | string | no | máx. largo 500 |
@@ -1528,7 +1530,7 @@ Cambia un registro de Egresos por su id. Se envían todos los campos, como en el
 | centroCostoId | string | no | máx. largo 64 |
 | servicioId | string | no | máx. largo 64 |
 | proveedorId | string | no | máx. largo 64 |
-| tipoComprobante | `factura_a` \| `factura_b` \| `factura_c` \| `nc_a` \| `nc_b` \| `nc_c` \| `nd_a` \| `nd_b` \| `nd_c` \| `ticket` \| `recibo` \| `liquidacion` \| `sin_comprobante` | no |  |
+| tipoComprobante | `factura_a` \| `factura_b` \| `factura_c` \| `nc_a` \| `nc_b` \| `nc_c` \| `nd_a` \| `nd_b` \| `nd_c` \| `ticket` \| `recibo` \| `liquidacion` \| `factura_exterior` \| `sin_comprobante` | no |  |
 | puntoVenta | number o string | no |  |
 | numeroComprobanteFiscal | number o string | no |  |
 | numeroComprobante | string | no | máx. largo 500 |
@@ -1949,6 +1951,25 @@ Guarda el detalle fiscal de un egreso: tipo de comprobante, punto de venta, núm
 | numeroComprobanteFiscal | number o string | no |  |
 | periodoFiscal | string | no | máx. largo 7 |
 | lineas | lista de object | no | máx. elementos 100 |
+
+### egresos.guardar_datos_del_exterior
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Guarda los datos de una factura del exterior (egreso de tipo factura_exterior): país del prestador (clave de la lista de ARCA u otro), CUIT país, NIF y el IVA de la importación en pesos: forma (vep o percibido), fecha de ingreso (aaaa-mm-dd), importe, CUIT de la entidad de pago, número de VEP o liquidación y crédito computable (por defecto, el importe). Sin forma de IVA, no hay crédito fiscal. Reemplaza lo anterior.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| egresoId | string | sí | máx. largo 64 |
+| pais | string | no | máx. largo 40 |
+| cuitPais | string | no | máx. largo 20 |
+| nif | string | no | máx. largo 40 |
+| ivaForma | string | no | máx. largo 20 |
+| ivaFecha | string | no | máx. largo 10 |
+| ivaImporte | number o string | no |  |
+| ivaCuitEntidad | string | no | máx. largo 20 |
+| ivaReferencia | string | no | máx. largo 80 |
+| credito | number o string | no |  |
 
 ### egresos.aplicar_atajo_fiscal
 

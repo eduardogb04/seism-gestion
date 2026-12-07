@@ -20,6 +20,7 @@ const doble = vi.hoisted(() => ({
   facturas: vi.fn(),
   cobros: vi.fn(),
   vencimientos: vi.fn(),
+  cuentas: vi.fn(),
   descargar: vi.fn(),
 }));
 
@@ -30,6 +31,7 @@ vi.mock("../../src/infraestructura/arranque/armado.ts", () => ({
       factura: { findMany: doble.facturas },
       cobro: { findMany: doble.cobros },
       obligacionVencimiento: { findMany: doble.vencimientos },
+      cuenta: { findMany: doble.cuentas },
     },
     documentos: { descargar: doble.descargar },
   }),
@@ -118,6 +120,7 @@ beforeEach(() => {
   doble.facturas.mockResolvedValue([]);
   doble.cobros.mockResolvedValue([]);
   doble.vencimientos.mockResolvedValue([]);
+  doble.cuentas.mockResolvedValue([]);
   doble.descargar.mockResolvedValue({ bytes: Buffer.from("%PDF-1.4") });
 });
 
@@ -138,9 +141,21 @@ it("arma y abre el paquete con los libros, comprobantes y faltantes", async () =
   doble.vencimientos.mockResolvedValue([
     { id: "obligacion-ficticia", periodo: mes, obligacion: { nombre: "IVA" } },
   ]);
+  doble.cuentas.mockResolvedValue([
+    {
+      id: "banco-ficticio",
+      nombre: "Banco ficticio",
+      _count: { lineasExtracto: 3 },
+    },
+  ]);
 
   const cierre = await prepararCierre(datos);
-  expect(cierre.faltantes).toHaveLength(4);
+  expect(cierre.faltantes).toHaveLength(5);
+  expect(cierre.faltantes).toContainEqual({
+    motivo: "Conciliación bancaria",
+    texto: "3 líneas del extracto de Banco ficticio sin conciliar en 2026-11",
+    enlace: "/catalogo/cuentas/banco-ficticio?tab=conciliar",
+  });
   const paquete = await armarPaquete(datos, cierre);
   const archivos = entradasDelZip(paquete.zip);
   expect(archivos.get(`SeisM-impuestos-${mes}.xlsx`)?.readUInt32LE(0)).toBe(
@@ -157,7 +172,7 @@ it("arma y abre el paquete con los libros, comprobantes y faltantes", async () =
   expect(
     archivos.has("comprobantes/2026-11-05_egreso_Casa_Ficticia_007-2.pdf"),
   ).toBe(true);
-  expect(archivos.get("resumen.txt")?.toString()).toContain("Faltantes (4)");
+  expect(archivos.get("resumen.txt")?.toString()).toContain("Faltantes (5)");
   expect(archivos.get("resumen.txt")?.toString()).toContain(
     "A pagar: ARS 150,00",
   );

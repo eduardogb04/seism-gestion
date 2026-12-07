@@ -1,7 +1,9 @@
 import { leerCashFlow } from "../../server/bancos/cash-flow.ts";
 import { periodoDePantalla } from "../../server/periodo.ts";
+import { clasesDeBoton } from "../_ui/boton.tsx";
 import { Enlace } from "../_ui/enlace-next.ts";
 import { FiltroDePeriodo } from "../_ui/filtro-de-periodo.tsx";
+import { Grafico } from "../_ui/grafico.tsx";
 import { Marco } from "../_ui/marco.tsx";
 import { Tabla } from "../_ui/tabla.tsx";
 import { sesionExigida } from "../(auth)/sesion-actual.ts";
@@ -12,6 +14,38 @@ type Props = {
 };
 type Bloque = Awaited<ReturnType<typeof leerCashFlow>>[number];
 type Fila = Bloque["total"];
+
+function GraficoSemanal({
+  moneda,
+  semanas,
+}: Pick<Bloque, "moneda" | "semanas">) {
+  const puntos = (campo: "entradas" | "salidas" | "saldo") =>
+    semanas.flatMap((semana) => {
+      const centavos = semana[campo];
+      if (centavos === null) return [];
+      return [
+        {
+          etiqueta: semana.cierre.slice(2).split("-").reverse().join("/"),
+          valor: Number(centavos) / 100,
+        },
+      ];
+    });
+  const saldo = puntos("saldo");
+  return (
+    <Grafico
+      tipo="barras"
+      titulo={`Cash flow semanal en ${moneda} (fecha de cierre de cada semana)`}
+      anchoMinimo={100 + semanas.length * 64}
+      series={[
+        { nombre: "Entradas", puntos: puntos("entradas") },
+        { nombre: "Salidas", puntos: puntos("salidas") },
+        ...(saldo.length > 0
+          ? [{ nombre: "Saldo total", puntos: saldo, linea: true }]
+          : []),
+      ]}
+    />
+  );
+}
 
 function CuatroCifras({
   fila,
@@ -97,18 +131,38 @@ export default async function CashFlow({ searchParams }: Props) {
   return (
     <Marco email={usuario.email} rol={usuario.rol} rutaActual="/cash-flow">
       <main className="flex min-w-0 flex-col gap-5">
-        <h1 className="m-0 text-2xl font-semibold">Cash flow</h1>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h1 className="m-0 text-2xl font-semibold">Cash flow</h1>
+          <a
+            href={`/cash-flow/exportar?desde=${periodo.periodo.desde}&hasta=${periodo.periodo.hasta}`}
+            className={clasesDeBoton("secundario")}
+            download
+          >
+            Excel
+          </a>
+        </div>
         <FiltroDePeriodo hoy={periodo.hoy} periodo={periodo.periodo} />
         <p className="m-0 text-sm text-texto-3">
           El total de cada moneda compensa las transferencias cuyas dos puntas
           caen dentro del período.
         </p>
         {bloques.map(
-          ({ moneda, filas, total, clientes, centros, movimientos }) => (
+          ({
+            moneda,
+            filas,
+            total,
+            clientes,
+            centros,
+            movimientos,
+            semanas,
+          }) => (
             <section key={moneda} className="flex min-w-0 flex-col gap-3">
               <h2 className="m-0 text-lg font-semibold">
                 {moneda === "ARS" ? "Pesos (ARS)" : "Dólares (USD)"}
               </h2>
+              {semanas.length > 0 ? (
+                <GraficoSemanal moneda={moneda} semanas={semanas} />
+              ) : null}
               {filas.length === 0 ? (
                 <p className="m-0 text-sm text-texto-3">
                   No hay cuentas en esta moneda.

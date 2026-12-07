@@ -5,6 +5,26 @@ export type Faltante = {
   readonly referencia?: string;
 };
 
+export function faltantesDeBancos(
+  mes: string,
+  cuentas: readonly {
+    readonly id: string;
+    readonly nombre: string;
+    readonly pendientes: number;
+  }[],
+): Faltante[] {
+  return cuentas
+    .filter(({ pendientes }) => pendientes > 0)
+    .map((cuenta) => {
+      const lineas = cuenta.pendientes === 1 ? "línea" : "líneas";
+      return {
+        motivo: "Conciliación bancaria",
+        texto: `${cuenta.pendientes} ${lineas} del extracto de ${cuenta.nombre} sin conciliar en ${mes}`,
+        enlace: `/catalogo/cuentas/${cuenta.id}?tab=conciliar`,
+      };
+    });
+}
+
 export function armarFaltantes(
   ...grupos: readonly (readonly Faltante[])[]
 ): Faltante[] {

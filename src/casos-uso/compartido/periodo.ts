@@ -13,5 +13,6 @@ export {
   PRESETS_DE_PERIODO,
   periodoDePreset,
   presetDe,
+  rangoDelPeriodo,
   textoDelPeriodo,
 } from "../../dominio/compartido/periodo.ts";

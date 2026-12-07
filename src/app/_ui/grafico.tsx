@@ -1,5 +1,5 @@
 /**
- * Un gráfico de barras o de líneas (F3-05, para el inicio de F3-08). Es SVG
+ * Un gráfico de barras, líneas o ambos. Es SVG
  * dibujado en el servidor con visx: sin JavaScript de cliente, y los colores
  * son clases del tema (`fill-serie-1`, `stroke-borde`...), así cambia con él.
  * Para el lector de pantalla, el SVG es una imagen con nombre y los números
@@ -13,6 +13,7 @@ import { Bar, LinePath } from "@visx/shape";
 
 export type Serie = {
   readonly nombre: string;
+  readonly linea?: boolean;
   readonly puntos: readonly {
     readonly etiqueta: string;
     readonly valor: number;
@@ -40,10 +41,12 @@ export function Grafico({
   tipo,
   titulo,
   series,
+  anchoMinimo,
 }: {
   readonly tipo: "barras" | "lineas";
   readonly titulo: string;
   readonly series: readonly Serie[];
+  readonly anchoMinimo?: number;
 }) {
   const etiquetas = [
     ...new Set(series.flatMap(({ puntos }) => puntos.map((p) => p.etiqueta))),
@@ -51,7 +54,8 @@ export function Grafico({
   if (etiquetas.length === 0) {
     return <p className="text-texto-suave">No hay datos para mostrar.</p>;
   }
-  const ancho = ANCHO - MARGEN.izquierda - MARGEN.derecha;
+  const anchoTotal = Math.max(ANCHO, anchoMinimo ?? 0);
+  const ancho = anchoTotal - MARGEN.izquierda - MARGEN.derecha;
   const alto = ALTO - MARGEN.arriba - MARGEN.abajo;
   const valores = series.flatMap(({ puntos }) => puntos.map((p) => p.valor));
   const x = scaleBand<string>({
@@ -64,8 +68,12 @@ export function Grafico({
     range: [alto, 0],
     nice: true,
   });
+  const sonBarras = (serie: Serie) => tipo === "barras" && !serie.linea;
+  const barras = series.flatMap((serie, posicion) =>
+    sonBarras(serie) ? [posicion] : [],
+  );
   const porSerie = scaleBand<number>({
-    domain: series.map((_, posicion) => posicion),
+    domain: barras,
     range: [0, x.bandwidth()],
     padding: 0.1,
   });
@@ -75,86 +83,105 @@ export function Grafico({
 
   return (
     <figure className="flex flex-col gap-2">
-      <svg
-        role="img"
-        aria-label={titulo}
-        viewBox={`0 0 ${ANCHO} ${ALTO}`}
-        className="h-auto w-full"
-      >
-        <Group left={MARGEN.izquierda} top={MARGEN.arriba}>
-          {y.ticks(4).map((marca) => (
-            <line
-              key={marca}
-              x1={0}
-              x2={ancho}
-              y1={y(marca)}
-              y2={y(marca)}
-              className="stroke-borde"
+      <div className="overflow-x-auto">
+        <svg
+          role="img"
+          aria-label={titulo}
+          viewBox={`0 0 ${anchoTotal} ${ALTO}`}
+          className="h-auto w-full"
+          style={{ minWidth: anchoMinimo }}
+        >
+          <Group left={MARGEN.izquierda} top={MARGEN.arriba}>
+            {y.ticks(4).map((marca) => (
+              <line
+                key={marca}
+                x1={0}
+                x2={ancho}
+                y1={y(marca)}
+                y2={y(marca)}
+                className="stroke-borde"
+              />
+            ))}
+            {barras.flatMap((posicion) => {
+              const serie = series[posicion];
+              if (!serie) return [];
+              return etiquetas.flatMap((etiqueta) => {
+                const valor = valorDe(serie, etiqueta);
+                if (valor === undefined) {
+                  return [];
+                }
+                return [
+                  <Bar
+                    key={`${serie.nombre}-${etiqueta}`}
+                    x={(x(etiqueta) ?? 0) + (porSerie(posicion) ?? 0)}
+                    y={Math.min(y(valor), y(0))}
+                    width={porSerie.bandwidth()}
+                    height={Math.abs(y(valor) - y(0))}
+                    className={colorDe(posicion).relleno}
+                  >
+                    <title>{`${serie.nombre}, ${etiqueta}: ${NUMERO.format(valor)}`}</title>
+                  </Bar>,
+                ];
+              });
+            })}
+            {series.map((serie, posicion) =>
+              sonBarras(serie) ? null : (
+                <Group key={serie.nombre}>
+                  <LinePath
+                    data={[...serie.puntos]}
+                    x={(punto) => mitad(punto.etiqueta)}
+                    y={(punto) => y(punto.valor)}
+                    strokeWidth={2}
+                    className={`fill-none ${colorDe(posicion).trazo}`}
+                  />
+                  {serie.linea &&
+                    serie.puntos.map(({ etiqueta, valor }) => (
+                      <circle
+                        key={etiqueta}
+                        cx={mitad(etiqueta)}
+                        cy={y(valor)}
+                        r={3}
+                        className={colorDe(posicion).relleno}
+                      >
+                        <title>{`${serie.nombre}, ${etiqueta}: ${NUMERO.format(valor)}`}</title>
+                      </circle>
+                    ))}
+                </Group>
+              ),
+            )}
+            <AxisLeft
+              scale={y}
+              numTicks={4}
+              tickFormat={(valor) => NUMERO.format(Number(valor))}
+              stroke="currentColor"
+              tickStroke="currentColor"
+              axisClassName="text-borde-control"
+              tickLabelProps={{
+                fill: "currentColor",
+                className: "text-texto-suave text-xs",
+              }}
             />
-          ))}
-          {tipo === "barras"
-            ? series.flatMap((serie, posicion) =>
-                etiquetas.flatMap((etiqueta) => {
-                  const valor = valorDe(serie, etiqueta);
-                  if (valor === undefined) {
-                    return [];
-                  }
-                  return [
-                    <Bar
-                      key={`${serie.nombre}-${etiqueta}`}
-                      x={(x(etiqueta) ?? 0) + (porSerie(posicion) ?? 0)}
-                      y={Math.min(y(valor), y(0))}
-                      width={porSerie.bandwidth()}
-                      height={Math.abs(y(valor) - y(0))}
-                      className={colorDe(posicion).relleno}
-                    >
-                      <title>{`${serie.nombre}, ${etiqueta}: ${NUMERO.format(valor)}`}</title>
-                    </Bar>,
-                  ];
-                }),
-              )
-            : series.map((serie, posicion) => (
-                <LinePath
-                  key={serie.nombre}
-                  data={[...serie.puntos]}
-                  x={(punto) => mitad(punto.etiqueta)}
-                  y={(punto) => y(punto.valor)}
-                  strokeWidth={2}
-                  className={`fill-none ${colorDe(posicion).trazo}`}
-                />
-              ))}
-          <AxisLeft
-            scale={y}
-            numTicks={4}
-            tickFormat={(valor) => NUMERO.format(Number(valor))}
-            stroke="currentColor"
-            tickStroke="currentColor"
-            axisClassName="text-borde-control"
-            tickLabelProps={{
-              fill: "currentColor",
-              className: "text-texto-suave text-xs",
-            }}
-          />
-          <AxisBottom
-            top={alto}
-            scale={x}
-            stroke="currentColor"
-            tickStroke="currentColor"
-            axisClassName="text-borde-control"
-            tickLabelProps={{
-              fill: "currentColor",
-              className: "text-texto-suave text-xs",
-            }}
-          />
-        </Group>
-      </svg>
+            <AxisBottom
+              top={alto}
+              scale={x}
+              stroke="currentColor"
+              tickStroke="currentColor"
+              axisClassName="text-borde-control"
+              tickLabelProps={{
+                fill: "currentColor",
+                className: "text-texto-suave text-xs",
+              }}
+            />
+          </Group>
+        </svg>
+      </div>
       {series.length > 1 ? (
         <ul data-leyenda className="flex flex-wrap gap-4 text-sm">
-          {series.map(({ nombre }, posicion) => (
+          {series.map(({ nombre, linea }, posicion) => (
             <li key={nombre} className="inline-flex items-center gap-2">
               <span
                 aria-hidden="true"
-                className={`size-3 rounded-sm ${colorDe(posicion).muestra}`}
+                className={`${linea ? "h-0.5 w-3" : "size-3"} rounded-sm ${colorDe(posicion).muestra}`}
               />
               {nombre}
             </li>

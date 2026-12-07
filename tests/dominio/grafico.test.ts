@@ -63,6 +63,20 @@ describe("Grafico", () => {
     expect(svg.match(/<path [^>]*stroke-serie-2/g)).toHaveLength(1);
   });
 
+  test("combina las barras y la línea sin dibujar barras de saldo", () => {
+    const svg = svgDe(
+      dibujo({
+        tipo: "barras",
+        titulo: "Cash flow semanal",
+        series: [COBRADO, PAGADO, { ...PAGADO, nombre: "Saldo", linea: true }],
+      }),
+    );
+
+    expect(svg.match(/<rect [^>]*fill-serie-[12]/g)).toHaveLength(6);
+    expect(svg).not.toMatch(/<rect [^>]*fill-serie-3/);
+    expect(svg).toMatch(/<path [^>]*stroke-serie-3/);
+  });
+
   test("tiene ejes: las etiquetas abajo y los valores a la izquierda, con formato local", () => {
     const svg = svgDe(
       dibujo({ tipo: "barras", titulo: "Pagado", series: [PAGADO] }),

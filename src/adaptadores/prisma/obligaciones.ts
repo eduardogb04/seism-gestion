@@ -57,6 +57,12 @@ export function generarVencimientosFiscales(
   ahora: Date,
   alcance: { readonly periodo: string } | { readonly anio: number },
 ) {
+  // Con «anio»: los próximos 12 meses desde hoy (hora argentina). Nunca crea
+  // vencimientos ya pasados: llenarían la campana de vencidos falsos.
+  const hoy = new Date(ahora.getTime() - 3 * 3_600_000)
+    .toISOString()
+    .slice(0, 10);
+  const enUnAnio = `${Number(hoy.slice(0, 4)) + 1}${hoy.slice(4)}`;
   return prisma.obligacion
     .findMany({ where: { activa: true, dia: { not: null } } })
     .then(async (reglas) => {
@@ -64,10 +70,17 @@ export function generarVencimientosFiscales(
         const periodos =
           "periodo" in alcance
             ? [alcance.periodo]
-            : periodosDelAnio(alcance.anio, obligacion.periodicidad);
+            : [
+                ...periodosDelAnio(alcance.anio, obligacion.periodicidad),
+                ...periodosDelAnio(alcance.anio + 1, obligacion.periodicidad),
+              ];
         return periodos.flatMap((periodo) => {
           const vencimiento = vencimientoPorDefecto(obligacion, periodo);
-          return vencimiento === null
+          const fuera =
+            "anio" in alcance &&
+            vencimiento !== null &&
+            (vencimiento < hoy || vencimiento > enUnAnio);
+          return vencimiento === null || fuera
             ? []
             : [
                 {

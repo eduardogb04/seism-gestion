@@ -147,7 +147,7 @@ export default async function PadronDeObligaciones({
               scroll={false}
               className={clasesDeBoton("secundario")}
             >
-              Generar los de este año
+              Generar los próximos 12 meses
             </Enlace>
             <Enlace
               href={`${RUTA}?nueva=1`}
@@ -210,7 +210,7 @@ export default async function PadronDeObligaciones({
           />
         </Ventana>
       ) : p.generar === "1" ? (
-        <Ventana titulo="Generar los de este año" rutaAlCerrar={RUTA}>
+        <Ventana titulo="Generar los próximos 12 meses" rutaAlCerrar={RUTA}>
           <FormularioAbm
             accion={generarAnio.bind(null, anio)}
             campos={[]}
@@ -220,8 +220,9 @@ export default async function PadronDeObligaciones({
             enviar={{ texto: "Generar vencimientos", variante: "primario" }}
           >
             <p className="text-sm text-texto-3">
-              Se generan los vencimientos de los períodos de {anio} para las
-              obligaciones activas con fecha configurada.
+              Se generan los vencimientos de los próximos 12 meses para las
+              obligaciones activas con fecha configurada. Los que ya pasaron no
+              se crean, y los que ya existen no se repiten.
             </p>
           </FormularioAbm>
         </Ventana>

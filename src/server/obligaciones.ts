@@ -107,7 +107,6 @@ export async function precargaDeEgreso(id: string) {
     }),
     prisma.proveedor.findMany({
       where: {
-        activo: true,
         eliminadoEn: null,
         OR: [jurisdiccion, "ARCA"].flatMap((nombre) =>
           nombre === undefined

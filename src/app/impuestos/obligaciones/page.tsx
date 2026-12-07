@@ -124,14 +124,7 @@ export default async function ObligacionesFiscales({
           <p className="text-texto-3">No hay vencimientos para ese año.</p>
         ) : (
           <Tabla
-            cabeceras={[
-              "Obligación",
-              "Período",
-              "Vence",
-              "Importe",
-              "Presentación",
-              "Pago",
-            ]}
+            cabeceras={["Obligación", "Período", "Vence", "Importe", "Estado"]}
             derecha={[3]}
             titulo="Vencimientos fiscales"
           >
@@ -147,10 +140,13 @@ export default async function ObligacionesFiscales({
                 <td className="cifras text-right">
                   {mostrarImporteFiscal(f.importeCentavos, f.importeMoneda)}
                 </td>
-                <td>
+                <td className="whitespace-nowrap">
                   {f.presentadoEn === null ? "Sin presentar" : "Presentado"}
+                  <span className="text-texto-3">
+                    {" · "}
+                    {f.pagadoEn === null ? "sin pagar" : "pagado"}
+                  </span>
                 </td>
-                <td>{f.pagadoEn === null ? "Pendiente" : "Pagado"}</td>
               </tr>
             ))}
           </Tabla>

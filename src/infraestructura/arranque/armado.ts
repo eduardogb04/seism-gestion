@@ -18,7 +18,17 @@
 import { crearGeneradorIdCrypto } from "../../adaptadores/memoria/generador-id.ts";
 import { crearClientePrisma } from "../../adaptadores/prisma/cliente.ts";
 import { crearLectorConfiguracion } from "../../adaptadores/prisma/configuracion.ts";
-import { crearTransaccionalPrisma } from "../../adaptadores/prisma/transaccion.ts";
+import type { Prisma } from "../../adaptadores/prisma/generado/client.ts";
+import {
+  auditoriaDeAlta,
+  auditoriaDeCambio,
+  generarVencimientosFiscales,
+  leerVencimientosFiscales,
+} from "../../adaptadores/prisma/obligaciones.ts";
+import {
+  crearTransaccionalPrisma,
+  repositoriosPrisma,
+} from "../../adaptadores/prisma/transaccion.ts";
 import { crearRelojSistema } from "../../adaptadores/reloj/sistema.ts";
 import { type CasosUsoAbm, crearCasosUsoAbm } from "../../casos-uso/abm/abm.ts";
 import {
@@ -40,6 +50,7 @@ import {
 import {
   type CasosUsoDocumentos,
   crearCasosUsoDocumentos,
+  type DependenciasDeAdjuntos,
 } from "../../casos-uso/documentos/documentos.ts";
 import {
   type CasosUsoDetalleFiscal,
@@ -120,8 +131,15 @@ import {
 } from "../../casos-uso/usuarios/usuarios.ts";
 import { catalogo } from "../../dominio/compartido/errores/catalogo.ts";
 import { nuevoError } from "../../dominio/compartido/errores/error-sistema.ts";
+import {
+  crearImporte,
+  formatearImporte,
+} from "../../dominio/compartido/importe.ts";
+import { formatearISO } from "../../dominio/compartido/reloj.ts";
+import { enlaceDeVencimiento } from "../../dominio/impuestos/obligaciones.ts";
 import type { AlmacenDocumentos } from "../../puertos/almacen-documentos.ts";
 import type { EstadoLogin, Identidad } from "../../puertos/identidad.ts";
+import type { RepositoriosEnTransaccion } from "../../puertos/repositorios/transaccion.ts";
 import { type Entorno, validarEntorno } from "../entorno.ts";
 import { crearAlmacenDocumentos, nuevaClaveDocumento } from "./almacen.ts";
 import { type ArmadoIa, armarIa } from "./ia.ts";
@@ -132,7 +150,19 @@ import {
 } from "./identidad.ts";
 import { armarSalud } from "./salud.ts";
 
+export { auditoriaDeAlta, auditoriaDeCambio, generarVencimientosFiscales };
+
+type PiezasDeEscritura = {
+  readonly db: Prisma.TransactionClient;
+  readonly repos: RepositoriosEnTransaccion;
+  readonly adjuntos: DependenciasDeAdjuntos;
+  readonly abm: CasosUsoAbm;
+};
+
 export type Armado = {
+  conRepositorios<T>(
+    trabajo: (piezas: PiezasDeEscritura) => Promise<T>,
+  ): Promise<T>;
   /** Prisma directo, para los módulos del rediseño (`src/server/`). */
   readonly prisma: ReturnType<typeof crearClientePrisma>;
   /** El almacén de archivos (capturas de los reportes, R16). */
@@ -210,8 +240,28 @@ function armar(): Armado {
   const sesion = crearCasosUsoSesion({ transaccional, reloj });
   const generadorId = crearGeneradorIdCrypto();
   const almacen = crearAlmacenDocumentos(entorno);
+  const adjuntos = {
+    almacen,
+    nuevaClave: nuevaClaveDocumento,
+    reloj,
+    generadorId,
+  };
   return {
     prisma,
+    conRepositorios: (trabajo) =>
+      prisma.$transaction(
+        (db) => {
+          const repos = repositoriosPrisma(db);
+          const abm = crearCasosUsoAbm({
+            transaccional: { ejecutar: (hacer) => hacer(repos) },
+            reloj,
+            generadorId,
+            adjuntos,
+          });
+          return trabajo({ db, repos, adjuntos, abm });
+        },
+        { timeout: 60_000 },
+      ),
     appEntorno: entorno.APP_ENTORNO,
     identidad,
     pruebas,
@@ -317,6 +367,30 @@ function armar(): Armado {
       transaccional,
       reloj,
       configuracion: crearLectorConfiguracion(prisma),
+      leerObligaciones: async (rango) => {
+        const hoy = formatearISO(reloj.ahora()).slice(0, 10);
+        return (await leerVencimientosFiscales(prisma, rango)).map((v) => {
+          const fecha = v.fecha.toISOString().slice(0, 10);
+          return {
+            tipo: "obligacion",
+            obligacionId: v.id,
+            fecha,
+            titulo: `${v.obligacion.nombre} · ${v.periodo}`,
+            importe:
+              v.importeCentavos !== null &&
+              (v.importeMoneda === "ARS" || v.importeMoneda === "USD")
+                ? formatearImporte(
+                    crearImporte(v.importeCentavos, v.importeMoneda),
+                  )
+                : null,
+            enlace: enlaceDeVencimiento(v.id, v.periodo),
+            vencida: fecha < hoy,
+            vencimiento: null,
+            renovacion: null,
+            soloAdministrador: true,
+          };
+        });
+      },
     }),
     recordatorios: crearCasosUsoRecordatorios({
       transaccional,

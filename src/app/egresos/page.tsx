@@ -6,6 +6,7 @@
  */
 
 import { HandCoins, Pencil, Plus, Repeat, Trash2 } from "lucide-react";
+import { redirect } from "next/navigation.js";
 import type { ReactNode } from "react";
 import { SIN_CAMBIO } from "../../casos-uso/abm/cambio.ts";
 import { camposDe, valoresDeAlta } from "../../casos-uso/abm/definicion.ts";
@@ -16,6 +17,7 @@ import {
   generarPendientes,
   OBSERVACION_ESTIMADO,
 } from "../../server/gastos-recurrentes.ts";
+import { precargaDeEgreso } from "../../server/obligaciones.ts";
 import { hoyISO } from "../_inicio/formato.ts";
 import { EncabezadoDePlata } from "../_plata/encabezado-de-plata.tsx";
 import { centavosDe, montoDe } from "../_plata/importes-escritos.ts";
@@ -54,6 +56,7 @@ import {
   ventanaPedida,
 } from "../catalogo/_abm/paginas.tsx";
 import { LectorDeComprobante } from "../ia/lector-de-comprobante.tsx";
+import { registrarEgresoFiscal } from "./acciones.ts";
 
 const { ruta } = EGRESOS;
 
@@ -154,6 +157,20 @@ export default async function Egresos({ searchParams }: PropsListado) {
   const pedida = ventanaPedida(parametros);
   const { email, rol } = sesion.usuario;
   const puedeEscribir = EGRESOS.rolesQueEscriben.includes(rol);
+  const obligacion =
+    pedida?.clave === "nuevo" && typeof parametros.obligacion === "string"
+      ? parametros.obligacion
+      : null;
+  const fiscal =
+    obligacion !== null && rol === "administrador"
+      ? await precargaDeEgreso(obligacion)
+      : null;
+  if (obligacion !== null && fiscal === null)
+    redirect("/impuestos/obligaciones");
+  const volverDelAlta =
+    fiscal === null
+      ? enlace(ruta, vista)
+      : `/impuestos/obligaciones?anio=${fiscal.vencimiento.periodo.slice(0, 4)}&vencimiento=${fiscal.vencimiento.id}`;
   const hoy = hoyISO();
   const aPagar =
     puedeEscribir && typeof parametros.pagar === "string"
@@ -421,9 +438,24 @@ export default async function Egresos({ searchParams }: PropsListado) {
           definicion={EGRESOS}
           pedida={pedida}
           vuelta={consultaDe(vista)}
-          rutaAlCerrar={enlace(ruta, vista)}
+          rutaAlCerrar={volverDelAlta}
+          accionDeAlta={
+            fiscal === null
+              ? undefined
+              : registrarEgresoFiscal.bind(
+                  null,
+                  fiscal.vencimiento.id,
+                  Number(fiscal.vencimiento.periodo.slice(0, 4)),
+                )
+          }
           antesDelAlta={
-            puedeEscribir ? (
+            fiscal !== null ? (
+              <p className="text-sm text-texto-3">
+                Este egreso queda vinculado a{" "}
+                {fiscal.vencimiento.obligacion.nombre} del período{" "}
+                {fiscal.vencimiento.periodo}.
+              </p>
+            ) : puedeEscribir ? (
               <LectorDeComprobante
                 modo="alta"
                 proveedor={{
@@ -439,6 +471,7 @@ export default async function Egresos({ searchParams }: PropsListado) {
           // o lo pisa la lectura del comprobante con el vencimiento impreso.
           preseleccion={{
             vencimiento: hoy,
+            ...fiscal?.escrito,
             ...(typeof parametros.servicio === "string"
               ? { servicioId: parametros.servicio }
               : {}),

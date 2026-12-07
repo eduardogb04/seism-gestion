@@ -302,7 +302,7 @@ export function hojasDelExcel(d: ImpuestosDelMes): readonly Hoja[] {
 export const excelDelMes = (d: ImpuestosDelMes): Buffer =>
   crearXlsx(hojasDelExcel(d));
 
-function archivosDelLibroIva(d: ImpuestosDelMes): ArchivoParaZip[] {
+export function archivosDelLibroIva(d: ImpuestosDelMes): ArchivoParaZip[] {
   const libro = libroIvaDigitalDelMes(d);
   const aa = d.mes.replace("-", "");
   const archivos: ArchivoParaZip[] = [

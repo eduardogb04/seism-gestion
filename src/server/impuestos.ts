@@ -211,6 +211,8 @@ async function leerCompras(rango: Rango) {
       .filter((e) => e.tipoComprobante === null)
       .map((e) => ({
         mes: e.periodoFiscal ?? mesDelDia(aDia(e.fecha)),
+        id: e.id,
+        concepto: e.concepto,
       })),
   };
 }
@@ -373,6 +375,7 @@ export async function leerImpuestosDelMes(
     retenciones.percepcionesIibb,
   );
 
+  const egresosSinTipo = compras.sinTipo.filter((e) => e.mes === mes);
   const paraRevisar: ParaRevisar = {
     facturasSinNumeracion: ventas.filas
       .filter((f) => f.sinNumeracion)
@@ -401,7 +404,10 @@ export async function leerImpuestosDelMes(
           `/egresos/${f.id}`,
         ),
       ),
-    egresosSinTipo: compras.sinTipo.filter((e) => e.mes === mes).length,
+    egresosSinTipo: egresosSinTipo.length,
+    detalleEgresosSinTipo: egresosSinTipo.map((e) =>
+      item(e.concepto, `/egresos/${e.id}`),
+    ),
   };
 
   const documentos: DocumentoDelMes[] = [];

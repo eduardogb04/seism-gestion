@@ -76,10 +76,24 @@ export const resumenDiarioPorMail: Job = {
   },
 };
 
+/** El primer día del mes genera los vencimientos fiscales del período anterior. */
+export const generarObligacionesFiscales: Job = {
+  nombre: "generar-obligaciones-fiscales",
+  cron: "0 4 1 * *",
+  zona: "America/Argentina/Buenos_Aires",
+  ejecutar: async () => {
+    const { generarObligacionesDelMesAnterior } = await import(
+      "../infraestructura/arranque/obligaciones-worker.ts"
+    );
+    await generarObligacionesDelMesAnterior();
+  },
+};
+
 /** Los jobs que levanta `src/worker/index.ts`. */
 export const JOBS: readonly Job[] = [
   latido,
   borrarReportesDescartados,
   limpiarSubidasVencidas,
   resumenDiarioPorMail,
+  generarObligacionesFiscales,
 ];

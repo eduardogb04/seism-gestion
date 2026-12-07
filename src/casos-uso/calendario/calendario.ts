@@ -45,6 +45,7 @@ import { armarSemanas, type DiaDeLaGrilla } from "./semanas.ts";
 
 export const TIPOS_DE_ENTRADA = [
   "vencimiento",
+  "obligacion",
   "factura",
   "egreso",
   "inicio",
@@ -59,6 +60,7 @@ export type TipoDeEntrada = (typeof TIPOS_DE_ENTRADA)[number];
 
 export const ETIQUETAS_DE_TIPO: Readonly<Record<TipoDeEntrada, string>> = {
   vencimiento: "Vencimientos",
+  obligacion: "Obligaciones fiscales",
   factura: "Facturas por cobrar",
   egreso: "Egresos por pagar",
   inicio: "Inicios estimados",
@@ -85,6 +87,7 @@ export type EntradaDelCalendario = {
     readonly servicioId: string;
   } | null;
   /** El servicio que renovó el vencimiento; `null` si la entrada no es un vencimiento renovado. */
+  readonly obligacionId?: string;
   readonly renovacion: {
     readonly id: string;
     readonly codigo: string;
@@ -158,6 +161,10 @@ type Dependencias = {
   readonly transaccional: Transaccional;
   readonly reloj: Reloj;
   readonly configuracion: LectorConfiguracion;
+  readonly leerObligaciones?: (rango: {
+    readonly desde: string;
+    readonly hasta: string;
+  }) => Promise<readonly EntradaDelCalendario[]>;
 };
 
 function elegirTipos(pedido: unknown): readonly TipoDeEntrada[] {
@@ -453,14 +460,22 @@ export function crearCasosUsoCalendario({
   transaccional,
   reloj,
   configuracion,
+  leerObligaciones,
 }: Dependencias): CasosUsoCalendario {
+  const obligaciones = (
+    quien: QuienMira,
+    rango: { desde: string; hasta: string },
+  ) =>
+    quien.rol === "administrador" && leerObligaciones !== undefined
+      ? leerObligaciones(rango)
+      : Promise.resolve([]);
   return {
-    mes({ mes: pedido, tipo }, quien = VE_TODO) {
+    async mes({ mes: pedido, tipo }, quien = VE_TODO) {
       const hoy = reloj.ahora();
       const mes = elegirMes(pedido, hoy);
       const tipos = elegirTipos(tipo);
-      return transaccional.ejecutar(async (repos) => {
-        const entradas = await entradasEntre(
+      const entradas = await transaccional.ejecutar(async (repos) =>
+        entradasEntre(
           repos,
           hoy,
           tipos,
@@ -468,14 +483,19 @@ export function crearCasosUsoCalendario({
           true,
           await diasDeAvisoDeReloj(configuracion),
           quien,
-        );
-        return {
-          mes,
-          tipos,
-          entradas,
-          semanas: armarSemanas(mes.mes, entradas),
-        };
-      });
+        ),
+      );
+      const delMes = tipos.includes("obligacion")
+        ? entradas
+            .concat(await obligaciones(quien, mes.rango))
+            .sort((a, b) => a.fecha.localeCompare(b.fecha))
+        : entradas;
+      return {
+        mes,
+        tipos,
+        entradas: delMes,
+        semanas: armarSemanas(mes.mes, delMes),
+      };
     },
 
     async avisos(quien) {
@@ -528,6 +548,10 @@ export function crearCasosUsoCalendario({
           fecha <=
             formatearISO(sumarDias(hoy, recordatorio.avisoDias)).slice(0, 10),
       );
+      const fiscales = await obligaciones(quien, {
+        desde: DESDE_SIEMPRE,
+        hasta: formatearISO(sumarDias(hoy, 8)).slice(0, 10),
+      });
       const entradas = generales
         .filter(
           (e) =>
@@ -536,7 +560,7 @@ export function crearCasosUsoCalendario({
               (e.soloAdministrador !== true &&
                 (e.responsableId == null || e.responsableId === quien.id))),
         )
-        .concat(delRecordatorio)
+        .concat(delRecordatorio, fiscales)
         .sort((a, b) => a.fecha.localeCompare(b.fecha));
       const vencidos = entradas.filter(({ vencida }) => vencida).length;
       return {

@@ -8,7 +8,8 @@ import { connection } from "next/server.js";
 import { JURISDICCIONES } from "../../../casos-uso/compartido/para-pantallas.ts";
 import { leerConfiguracion } from "../../../server/impuestos.ts";
 import { montoDe } from "../../_plata/importes-escritos.ts";
-import { Boton } from "../../_ui/boton.tsx";
+import { Boton, clasesDeBoton } from "../../_ui/boton.tsx";
+import { Enlace } from "../../_ui/enlace-next.ts";
 import { ErrorEnPantalla } from "../../_ui/error-en-pantalla.tsx";
 import { Marco } from "../../_ui/marco.tsx";
 import { Tarjeta } from "../../_ui/tarjeta.tsx";
@@ -69,6 +70,12 @@ export default async function ConfiguracionImpuestos({ searchParams }: Props) {
             saldo a favor inicial de IVA.
           </p>
         </header>
+        <Enlace
+          href="/configuracion/impuestos/obligaciones"
+          className={clasesDeBoton("secundario")}
+        >
+          Obligaciones
+        </Enlace>
         {error === "" ? null : (
           <p role="alert" className="m-0 text-sm text-peligro">
             {error}

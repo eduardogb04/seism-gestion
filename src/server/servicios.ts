@@ -27,7 +27,10 @@ import { armado } from "../infraestructura/arranque/armado.ts";
 import { periodoDePantalla } from "./periodo.ts";
 
 export type AvisoDeServicio = {
-  readonly tipo: EntradaDelCalendario["tipo"];
+  readonly tipo: Extract<
+    EntradaDelCalendario["tipo"],
+    "vencimiento" | "factura" | "inicio"
+  >;
   /** `aaaa-mm-dd`. */
   readonly fecha: string;
   /** Qué vence, en pocas palabras: «Factura 0001-00000012», «Inicio estimado». */
@@ -142,18 +145,12 @@ function personaDe(usuario: {
   return { id: usuario.id, nombre, iniciales };
 }
 
-const QUE: Record<EntradaDelCalendario["tipo"], (titulo: string) => string> = {
+const QUE: Record<AvisoDeServicio["tipo"], (titulo: string) => string> = {
   // «Factura 0001-00000012 · Cliente»
   factura: (titulo) => titulo.split(" · ")[0] ?? "Factura",
   // «Descripción · SRV-2026-014»
   vencimiento: (titulo) => titulo.split(" · ")[0] ?? "Vencimiento",
   inicio: () => "Inicio estimado",
-  cotizacion: () => "Cotización por vencer",
-  cuota: () => "Cuota a facturar",
-  egreso: (titulo) => titulo,
-  ajuste: () => "Ajuste por validar",
-  camion: (titulo) => titulo.split(" · ")[0] ?? "Inspección",
-  recordatorio: (titulo) => titulo,
 };
 
 function masUrgente(a: AvisoDeServicio, b: AvisoDeServicio): AvisoDeServicio {
@@ -185,14 +182,18 @@ async function avisosPorServicio(): Promise<Map<string, AvisoDeServicio>> {
   );
   const porServicio = new Map<string, AvisoDeServicio>();
   for (const entrada of entradas) {
+    if (
+      entrada.tipo !== "vencimiento" &&
+      entrada.tipo !== "factura" &&
+      entrada.tipo !== "inicio"
+    )
+      continue;
     const servicioId =
       entrada.tipo === "vencimiento"
         ? entrada.vencimiento?.servicioId
         : entrada.tipo === "factura"
           ? servicioDeFactura.get(idDeFactura(entrada.enlace) ?? "")
-          : entrada.tipo === "inicio"
-            ? /^\/servicios\/([0-9a-f-]{36})$/.exec(entrada.enlace)?.[1]
-            : undefined;
+          : /^\/servicios\/([0-9a-f-]{36})$/.exec(entrada.enlace)?.[1];
     if (servicioId === undefined) {
       continue;
     }

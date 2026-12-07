@@ -64,6 +64,8 @@ import {
 } from "../src/puertos/almacen-documentos.ts";
 import type { DatosAbm } from "../src/puertos/repositorios/abm.ts";
 import type { DatosUsuario } from "../src/puertos/repositorios/usuarios.ts";
+import { aInstante } from "../src/adaptadores/prisma/conversiones.ts";
+import { sembrarPadronDeObligaciones } from "../src/adaptadores/prisma/obligaciones.ts";
 import { sembrarCobros } from "./seed-cobros.ts";
 import { pdfDeUnaLinea, sembrarCotizaciones } from "./seed-cotizaciones.ts";
 import { sembrarCuotas } from "./seed-cuotas.ts";
@@ -157,6 +159,11 @@ export async function sembrar(
     }
   }
   await sembrarAdministradorInicial(prisma, opciones);
+  await sembrarPadronDeObligaciones(
+    prisma,
+    actorSemilla(),
+    aInstante(opciones.reloj.ahora()),
+  );
   if (opciones.appEntorno !== "servidor") {
     await sembrarGruposDeDemostracion(prisma, opciones.reloj);
     await sembrarClientesDeDemostracion(prisma, opciones.reloj);

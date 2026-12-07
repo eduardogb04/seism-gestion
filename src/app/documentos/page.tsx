@@ -16,6 +16,7 @@ import {
   Search,
 } from "lucide-react";
 import { armado } from "../../infraestructura/arranque/armado.ts";
+import { filtroDeDocumentosFiscales } from "../../server/documentos-fiscales.ts";
 import { periodoDePantalla } from "../../server/periodo.ts";
 import {
   FilaDeFiltros,
@@ -41,6 +42,8 @@ const ORIGENES = [
   { id: "cobro", texto: "Cobros", uno: "Cobro" },
   { id: "egreso", texto: "Egresos", uno: "Egreso" },
   { id: "alcance", texto: "Alcance", uno: "Alcance" },
+  { id: "cierre", texto: "Cierres de mes", uno: "Cierre de mes" },
+  { id: "acuse", texto: "Acuses fiscales", uno: "Acuse fiscal" },
 ] as const;
 type Origen = (typeof ORIGENES)[number]["id"];
 
@@ -134,12 +137,15 @@ export default async function Documentos({ searchParams }: PropsListado) {
   const parametros = await searchParams;
   const { email, rol } = sesion.usuario;
   const prisma = armado().prisma;
+  const origenes = ORIGENES.filter(
+    (o) => rol === "administrador" || (o.id !== "cierre" && o.id !== "acuse"),
+  );
   const buscar = texto(parametros.buscar);
   const { hoy, periodo } = periodoDePantalla(parametros, "este-mes");
 
   const [documentos, usuarios] = await Promise.all([
     prisma.documento.findMany({
-      where: { eliminadoEn: null },
+      where: { eliminadoEn: null, ...filtroDeDocumentosFiscales(rol) },
       select: {
         id: true,
         nombre: true,
@@ -158,6 +164,8 @@ export default async function Documentos({ searchParams }: PropsListado) {
           },
         },
         deServicios: CON_SERVICIO,
+        cierreDeMes: { select: { id: true } },
+        acusesDeObligaciones: { take: 1, select: { id: true } },
       },
       orderBy: { creadoEn: "desc" },
     }),
@@ -178,10 +186,16 @@ export default async function Documentos({ searchParams }: PropsListado) {
       ["egreso", d.egresos],
       ["alcance", d.deServicios],
     ];
-    const [origen, duenos] = candidatos.find(([, l]) => l.length > 0) ?? [
-      null,
-      [],
-    ];
+    const [origen, duenos] =
+      candidatos.find(([, l]) => l.length > 0) ??
+      ([
+        d.cierreDeMes !== null
+          ? "cierre"
+          : d.acusesDeObligaciones.length > 0
+            ? "acuse"
+            : null,
+        [],
+      ] as const);
     const dueno = duenos[0];
     const servicio = dueno?.servicio ?? null;
     const cliente = servicio?.cliente ?? dueno?.proveedor ?? null;
@@ -215,7 +229,7 @@ export default async function Documentos({ searchParams }: PropsListado) {
   const ordenado = (m: Map<string, string>) =>
     [...m].sort((a, b) => a[1].localeCompare(b[1], "es"));
 
-  const origenPedido = ORIGENES.some((o) => o.id === parametros.origen)
+  const origenPedido = origenes.some((o) => o.id === parametros.origen)
     ? texto(parametros.origen)
     : "";
   const vista: Vista = {
@@ -412,7 +426,7 @@ export default async function Documentos({ searchParams }: PropsListado) {
           >
             Todos
           </FiltroEnlace>
-          {ORIGENES.map((o) => (
+          {origenes.map((o) => (
             <FiltroEnlace
               key={o.id}
               href={enlaceA(vista, { origen: o.id })}

@@ -6,6 +6,7 @@
 
 import { z } from "zod";
 import { armado } from "../../infraestructura/arranque/armado.ts";
+import { filtroDeDocumentosFiscales } from "../documentos-fiscales.ts";
 import { periodoDePantalla } from "../periodo.ts";
 import { PARAMETROS_DE_PERIODO } from "./ayudas.ts";
 import { definirOperacion, type Operacion } from "./operacion.ts";
@@ -17,6 +18,8 @@ const ORIGENES = [
   "cobro",
   "egreso",
   "alcance",
+  "cierre",
+  "acuse",
 ] as const;
 type Origen = (typeof ORIGENES)[number];
 
@@ -64,7 +67,7 @@ const CON_SERVICIO = {
 export const listarDocumentos = definirOperacion({
   nombre: "documentos.listar",
   descripcion:
-    "Lista los documentos subidos al sistema en un período (mes, o desde y hasta en aaaa-mm), con búsqueda por nombre y filtros por procedencia, cliente y servicio. Cada uno trae su procedencia (cotización, orden de compra, factura, cobro, egreso o alcance), servicio, cliente y quién lo subió. Son 30 por página.",
+    "Lista los documentos subidos al sistema en un período (mes, o desde y hasta en aaaa-mm), con búsqueda por nombre y filtros por procedencia, cliente y servicio. Cada uno trae su procedencia (cotización, orden de compra, factura, cobro, egreso, alcance, cierre de mes o acuse fiscal), servicio, cliente y quién lo subió. Son 30 por página.",
   tipo: "lectura",
   usaIa: false,
   entrada: z
@@ -77,12 +80,12 @@ export const listarDocumentos = definirOperacion({
       ...PARAMETROS_DE_PERIODO,
     })
     .strict(),
-  async ejecutar(_llamador, entrada) {
+  async ejecutar({ rol }, entrada) {
     const { prisma } = armado();
     const { periodo } = periodoDePantalla(entrada, "este-mes");
     const [documentos, usuarios] = await Promise.all([
       prisma.documento.findMany({
-        where: { eliminadoEn: null },
+        where: { eliminadoEn: null, ...filtroDeDocumentosFiscales(rol) },
         select: {
           id: true,
           nombre: true,
@@ -101,6 +104,8 @@ export const listarDocumentos = definirOperacion({
             },
           },
           deServicios: CON_SERVICIO,
+          cierreDeMes: { select: { id: true } },
+          acusesDeObligaciones: { take: 1, select: { id: true } },
         },
         orderBy: { creadoEn: "desc" },
       }),
@@ -120,10 +125,16 @@ export const listarDocumentos = definirOperacion({
         ["egreso", d.egresos],
         ["alcance", d.deServicios],
       ];
-      const [origen, duenos] = candidatos.find(([, l]) => l.length > 0) ?? [
-        null,
-        [],
-      ];
+      const [origen, duenos] =
+        candidatos.find(([, l]) => l.length > 0) ??
+        ([
+          d.cierreDeMes !== null
+            ? "cierre"
+            : d.acusesDeObligaciones.length > 0
+              ? "acuse"
+              : null,
+          [],
+        ] as const);
       const dueno = duenos[0];
       const servicio = dueno?.servicio ?? null;
       const cliente = servicio?.cliente ?? dueno?.proveedor ?? null;

@@ -148,7 +148,7 @@ export function FilaDeHito({
         >
           {texto}
         </div>
-        {cobro === null ? null : (
+        {cobro == null ? null : (
           <div
             data-hito-cobro
             className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5"

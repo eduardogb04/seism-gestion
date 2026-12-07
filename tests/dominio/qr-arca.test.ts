@@ -133,7 +133,7 @@ describe("cruzarComprobante", () => {
     expect(cruzado.avisos.some((a) => a.includes("receptor"))).toBe(false);
   });
 
-  test("el desglose que no suma el total se avisa; con 1 centavo de diferencia por línea no", () => {
+  test("el desglose que no suma el total se avisa; hasta el 2 % es redondeo y se absorbe", () => {
     const base = { ...vacia, tipo: "factura_a", totalCentavos: 121000n };
     const bien = cruzarComprobante({
       lectura: {
@@ -145,10 +145,24 @@ describe("cruzarComprobante", () => {
       cuitPropio: null,
     });
     expect(bien.avisos.some((a) => a.includes("no cierra"))).toBe(false);
-    const mal = cruzarComprobante({
+    // Hasta el 2 % del total es redondeo: sin aviso y el desglose queda justo.
+    const redondeo = cruzarComprobante({
       lectura: {
         ...base,
         netos: [{ alicuota: "21", netoCentavos: 100000n, ivaCentavos: 21500n }],
+      },
+      qr: null,
+      qrAjeno: false,
+      cuitPropio: null,
+    });
+    expect(redondeo.avisos.some((a) => a.includes("no cierra"))).toBe(false);
+    expect(redondeo.desglose.reduce((s, f) => s + f.centavos, 0n)).toBe(
+      121000n,
+    );
+    const mal = cruzarComprobante({
+      lectura: {
+        ...base,
+        netos: [{ alicuota: "21", netoCentavos: 100000n, ivaCentavos: 25000n }],
       },
       qr: null,
       qrAjeno: false,

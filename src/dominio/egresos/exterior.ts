@@ -4,8 +4,8 @@
  * importación y el mes en que su crédito fiscal se computa. Todo en pesos.
  *
  * El `cuitPais` de cada país de la lista es el de persona jurídica de la tabla
- * «CUIT país» de ARCA; no se pudo consultar la tabla al cargarlos: el campo
- * se puede corregir en cada factura y la lista se verifica con el contador.
+ * «CUIT país» de ARCA (Tablas-Paises-F2668.xls: 50 = persona física,
+ * 55 = persona jurídica). El campo se puede corregir en cada factura.
  */
 
 import { desplazarMes } from "../impuestos/pesos.ts";
@@ -15,28 +15,32 @@ export const TIPO_FACTURA_DEL_EXTERIOR = "factura_exterior";
 export const esFacturaDelExterior = (tipo: string | null): boolean =>
   tipo === TIPO_FACTURA_DEL_EXTERIOR;
 
-/** Los 20 países más comunes; `cuitPais` vacío: falta cargarlo (se escribe en la factura). */
+/** Los 20 países más comunes, con el CUIT país de persona jurídica (prefijo 55) de la tabla de ARCA del F.2668 (07/12/2026). */
 export const PAISES_DEL_EXTERIOR = [
-  { valor: "estados_unidos", etiqueta: "Estados Unidos", cuitPais: "" },
-  { valor: "irlanda", etiqueta: "Irlanda", cuitPais: "" },
-  { valor: "paises_bajos", etiqueta: "Países Bajos", cuitPais: "" },
-  { valor: "reino_unido", etiqueta: "Reino Unido", cuitPais: "" },
-  { valor: "alemania", etiqueta: "Alemania", cuitPais: "" },
-  { valor: "brasil", etiqueta: "Brasil", cuitPais: "" },
-  { valor: "chile", etiqueta: "Chile", cuitPais: "" },
-  { valor: "uruguay", etiqueta: "Uruguay", cuitPais: "" },
-  { valor: "espana", etiqueta: "España", cuitPais: "" },
-  { valor: "canada", etiqueta: "Canadá", cuitPais: "" },
-  { valor: "singapur", etiqueta: "Singapur", cuitPais: "" },
-  { valor: "india", etiqueta: "India", cuitPais: "" },
-  { valor: "china", etiqueta: "China", cuitPais: "" },
-  { valor: "francia", etiqueta: "Francia", cuitPais: "" },
-  { valor: "suiza", etiqueta: "Suiza", cuitPais: "" },
-  { valor: "luxemburgo", etiqueta: "Luxemburgo", cuitPais: "" },
-  { valor: "israel", etiqueta: "Israel", cuitPais: "" },
-  { valor: "mexico", etiqueta: "México", cuitPais: "" },
-  { valor: "australia", etiqueta: "Australia", cuitPais: "" },
-  { valor: "japon", etiqueta: "Japón", cuitPais: "" },
+  {
+    valor: "estados_unidos",
+    etiqueta: "Estados Unidos",
+    cuitPais: "55000002126",
+  },
+  { valor: "irlanda", etiqueta: "Irlanda", cuitPais: "55000004153" },
+  { valor: "paises_bajos", etiqueta: "Países Bajos", cuitPais: "55000004234" },
+  { valor: "reino_unido", etiqueta: "Reino Unido", cuitPais: "55000004269" },
+  { valor: "alemania", etiqueta: "Alemania", cuitPais: "55000004382" },
+  { valor: "brasil", etiqueta: "Brasil", cuitPais: "55000000050" },
+  { valor: "chile", etiqueta: "Chile", cuitPais: "55000000034" },
+  { valor: "uruguay", etiqueta: "Uruguay", cuitPais: "55000000018" },
+  { valor: "espana", etiqueta: "España", cuitPais: "55000004102" },
+  { valor: "canada", etiqueta: "Canadá", cuitPais: "55000002045" },
+  { valor: "singapur", etiqueta: "Singapur", cuitPais: "55000003335" },
+  { valor: "india", etiqueta: "India", cuitPais: "55000003157" },
+  { valor: "china", etiqueta: "China", cuitPais: "55000003106" },
+  { valor: "francia", etiqueta: "Francia", cuitPais: "55000004129" },
+  { valor: "suiza", etiqueta: "Suiza", cuitPais: "55000004307" },
+  { valor: "luxemburgo", etiqueta: "Luxemburgo", cuitPais: "55000004196" },
+  { valor: "israel", etiqueta: "Israel", cuitPais: "55000002878" },
+  { valor: "mexico", etiqueta: "México", cuitPais: "55000002185" },
+  { valor: "australia", etiqueta: "Australia", cuitPais: "55000004994" },
+  { valor: "japon", etiqueta: "Japón", cuitPais: "55000003203" },
   { valor: "otro", etiqueta: "Otro (escribir el CUIT país)", cuitPais: "" },
 ] as const;
 

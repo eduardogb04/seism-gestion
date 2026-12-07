@@ -28,6 +28,7 @@
 
 import { crearGeneradorIdCrypto } from "../src/adaptadores/memoria/generador-id.ts";
 import { repositorioAbmPrisma } from "../src/adaptadores/prisma/abm/tablas.ts";
+import { actorAJson, aInstante } from "../src/adaptadores/prisma/conversiones.ts";
 import { crearRepositorioDocumentosPrisma } from "../src/adaptadores/prisma/documentos.ts";
 import type { PrismaClient } from "../src/adaptadores/prisma/generado/client.ts";
 import { crearRepositorioPagosPrisma } from "../src/adaptadores/prisma/pagos.ts";
@@ -527,6 +528,26 @@ async function sembrarCuentas(
           reloj,
         ),
       );
+      if (datos === CUENTAS_DE_DEMOSTRACION[0]) {
+        const cuenta = await tx.cuenta.findFirstOrThrow({
+          where: { nombre: datos.nombre, eliminadoEn: null },
+          select: { id: true },
+        });
+        const en = aInstante(reloj.ahora());
+        const fecha = "2026-01-01";
+        const centavos = 2_500_000n;
+        const autoria = actorAJson(actor);
+        await tx.cuenta.update({ where: { id: cuenta.id }, data: {
+          saldoInicialFecha: new Date(`${fecha}T00:00:00.000Z`),
+          saldoInicialCentavos: centavos,
+          actualizadoEn: en, actualizadoPor: autoria,
+        } });
+        await tx.auditoria.create({ data: {
+          entidad: "Cuenta", entidadId: cuenta.id, accion: "actualizar", actor: autoria, en,
+          antes: { saldoInicialFecha: null, saldoInicialCentavos: null },
+          despues: { saldoInicialFecha: fecha, saldoInicialCentavos: String(centavos) },
+        } });
+      }
     }
   });
 }

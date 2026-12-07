@@ -5,7 +5,10 @@
  * de largo hacia quien llamó.
  */
 
-import type { Transaccional } from "../../puertos/repositorios/transaccion.ts";
+import type {
+  RepositoriosEnTransaccion,
+  Transaccional,
+} from "../../puertos/repositorios/transaccion.ts";
 import { repositorioAbmPrisma } from "./abm/tablas.ts";
 import { crearRepositorioAjustesFacturacionPrisma } from "./ajustes-facturacion.ts";
 import { crearRepositorioAmpliacionesOrdenCompraPrisma } from "./ampliaciones-de-oc.ts";
@@ -21,7 +24,7 @@ import { crearRepositorioDesgloseDeEgresosPrisma } from "./desglose-de-egresos.t
 import { crearRepositorioDocumentosPrisma } from "./documentos.ts";
 import { crearRepositorioDocumentosDeAlcancePrisma } from "./documentos-de-alcance.ts";
 import { crearRepositorioFacturasPrisma } from "./facturas.ts";
-import type { PrismaClient } from "./generado/client.ts";
+import type { Prisma, PrismaClient } from "./generado/client.ts";
 import { crearRepositorioOrdenesCompraPrisma } from "./ordenes-de-compra.ts";
 import { crearRepositorioPagosPrisma } from "./pagos.ts";
 import {
@@ -39,39 +42,43 @@ import { crearRepositorioUsuariosPrisma } from "./usuarios.ts";
 import { crearRepositorioVencimientosPrisma } from "./vencimientos.ts";
 
 /** Un `Transaccional` sobre `prisma`. */
+export function repositoriosEnPrisma(
+  tx: Prisma.TransactionClient,
+): RepositoriosEnTransaccion {
+  return {
+    usuarios: crearRepositorioUsuariosPrisma(tx),
+    sesiones: crearRepositorioSesionesPrisma(tx),
+    auditoria: crearAuditoriaPrisma(tx),
+    abm: (entidad) => repositorioAbmPrisma(tx, entidad),
+    pagos: crearRepositorioPagosPrisma(tx),
+    servicios: crearRepositorioServiciosPrisma(tx),
+    secuencias: crearSecuenciasPrisma(tx),
+    documentos: crearRepositorioDocumentosPrisma(tx),
+    cotizaciones: crearRepositorioCotizacionesPrisma(tx),
+    documentosDeAlcance: crearRepositorioDocumentosDeAlcancePrisma(tx),
+    ordenesCompra: crearRepositorioOrdenesCompraPrisma(tx),
+    ampliaciones: crearRepositorioAmpliacionesOrdenCompraPrisma(tx),
+    ajustesFacturacion: crearRepositorioAjustesFacturacionPrisma(tx),
+    facturas: crearRepositorioFacturasPrisma(tx),
+    cobros: crearRepositorioCobrosPrisma(tx),
+    retenciones: crearRepositorioRetencionesPrisma(tx),
+    desgloseDeEgresos: crearRepositorioDesgloseDeEgresosPrisma(tx),
+    sucesos: crearRepositorioSucesosPrisma(tx),
+    cuotas: crearRepositorioCuotasPrisma(tx),
+    hitos: crearRepositorioHitosPrisma(tx),
+    recursos: crearRepositorioRecursosPrisma(tx),
+    vencimientos: crearRepositorioVencimientosPrisma(tx),
+    serviciosCamiones: crearRepositorioServiciosCamionesPrisma(tx),
+    inspecciones: crearRepositorioInspeccionesPrisma(tx),
+    recordatorios: crearRepositorioRecordatoriosPrisma(tx),
+    tablero: crearRepositorioTableroPrisma(tx),
+  };
+}
+
 export function crearTransaccionalPrisma(prisma: PrismaClient): Transaccional {
   return {
     ejecutar(trabajo) {
-      return prisma.$transaction((tx) =>
-        trabajo({
-          usuarios: crearRepositorioUsuariosPrisma(tx),
-          sesiones: crearRepositorioSesionesPrisma(tx),
-          auditoria: crearAuditoriaPrisma(tx),
-          abm: (entidad) => repositorioAbmPrisma(tx, entidad),
-          pagos: crearRepositorioPagosPrisma(tx),
-          servicios: crearRepositorioServiciosPrisma(tx),
-          secuencias: crearSecuenciasPrisma(tx),
-          documentos: crearRepositorioDocumentosPrisma(tx),
-          cotizaciones: crearRepositorioCotizacionesPrisma(tx),
-          documentosDeAlcance: crearRepositorioDocumentosDeAlcancePrisma(tx),
-          ordenesCompra: crearRepositorioOrdenesCompraPrisma(tx),
-          ampliaciones: crearRepositorioAmpliacionesOrdenCompraPrisma(tx),
-          ajustesFacturacion: crearRepositorioAjustesFacturacionPrisma(tx),
-          facturas: crearRepositorioFacturasPrisma(tx),
-          cobros: crearRepositorioCobrosPrisma(tx),
-          retenciones: crearRepositorioRetencionesPrisma(tx),
-          desgloseDeEgresos: crearRepositorioDesgloseDeEgresosPrisma(tx),
-          sucesos: crearRepositorioSucesosPrisma(tx),
-          cuotas: crearRepositorioCuotasPrisma(tx),
-          hitos: crearRepositorioHitosPrisma(tx),
-          recursos: crearRepositorioRecursosPrisma(tx),
-          vencimientos: crearRepositorioVencimientosPrisma(tx),
-          serviciosCamiones: crearRepositorioServiciosCamionesPrisma(tx),
-          inspecciones: crearRepositorioInspeccionesPrisma(tx),
-          recordatorios: crearRepositorioRecordatoriosPrisma(tx),
-          tablero: crearRepositorioTableroPrisma(tx),
-        }),
-      );
+      return prisma.$transaction((tx) => trabajo(repositoriosEnPrisma(tx)));
     },
   };
 }

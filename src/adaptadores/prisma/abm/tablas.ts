@@ -10,6 +10,7 @@ import type {
   RepositorioAbm,
 } from "../../../puertos/repositorios/abm.ts";
 import type { Prisma } from "../generado/client.ts";
+import { crearRepositorioCuentasPrisma } from "./cuentas.ts";
 import { CONVERSION_EGRESO } from "./egresos.ts";
 import { CONVERSION_GASTO_RECURRENTE } from "./gastos-recurrentes.ts";
 import { CONVERSION_PERSONAL } from "./personal.ts";
@@ -45,8 +46,7 @@ const REPOSITORIOS: {
     crearRepositorioAbmPrisma(cliente, "TipoServicio", cliente.tipoServicio),
   CentroCosto: (cliente) =>
     crearRepositorioAbmPrisma(cliente, "CentroCosto", cliente.centroCosto),
-  Cuenta: (cliente) =>
-    crearRepositorioAbmPrisma(cliente, "Cuenta", cliente.cuenta),
+  Cuenta: crearRepositorioCuentasPrisma,
   Egreso: (cliente) =>
     crearRepositorioConConversion(
       cliente,

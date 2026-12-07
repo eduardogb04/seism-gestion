@@ -16,6 +16,7 @@ import {
   generarPendientes,
   OBSERVACION_ESTIMADO,
 } from "../../server/gastos-recurrentes.ts";
+import { prepararGastoBancario } from "../../server/operaciones/bancos.ts";
 import { hoyISO } from "../_inicio/formato.ts";
 import { EncabezadoDePlata } from "../_plata/encabezado-de-plata.tsx";
 import { centavosDe, montoDe } from "../_plata/importes-escritos.ts";
@@ -39,6 +40,7 @@ import {
   vistaDe,
 } from "../_ui/listado-abm.tsx";
 import { Marco } from "../_ui/marco.tsx";
+import { ejecutarDesdePantalla } from "../_ui/operacion-desde-pantalla.ts";
 import {
   CLASES_DE_ACCIONES,
   CLASES_DE_ENLACE_DE_FILA,
@@ -46,6 +48,7 @@ import {
   cabeceraOrdenable,
   Tabla,
 } from "../_ui/tabla.tsx";
+import { Ventana } from "../_ui/ventana.tsx";
 import { VentanaDePago } from "../_ui/ventana-de-movimiento.tsx";
 import { sesionExigida } from "../(auth)/sesion-actual.ts";
 import {
@@ -54,6 +57,7 @@ import {
   ventanaPedida,
 } from "../catalogo/_abm/paginas.tsx";
 import { LectorDeComprobante } from "../ia/lector-de-comprobante.tsx";
+import { crearDesdeExtracto } from "./acciones.ts";
 
 const { ruta } = EGRESOS;
 
@@ -154,6 +158,17 @@ export default async function Egresos({ searchParams }: PropsListado) {
   const pedida = ventanaPedida(parametros);
   const { email, rol } = sesion.usuario;
   const puedeEscribir = EGRESOS.rolesQueEscriben.includes(rol);
+  const origen =
+    puedeEscribir &&
+    pedida?.clave === "nuevo" &&
+    typeof parametros.cuenta === "string" &&
+    typeof parametros.lineaExtracto === "string"
+      ? { cuentaId: parametros.cuenta, lineaId: parametros.lineaExtracto }
+      : null;
+  const gastoBancario =
+    origen === null
+      ? null
+      : await ejecutarDesdePantalla(prepararGastoBancario, origen);
   const hoy = hoyISO();
   const aPagar =
     puedeEscribir && typeof parametros.pagar === "string"
@@ -416,14 +431,34 @@ export default async function Egresos({ searchParams }: PropsListado) {
       {aPagar === null ? null : (
         <VentanaDePago egresoId={aPagar} rutaAlCerrar={enlace(ruta, vista)} />
       )}
-      {pedida === null ? null : (
+      {gastoBancario?.ok === false ? (
+        <Ventana titulo="Crear gasto" rutaAlCerrar={enlace(ruta, vista)}>
+          <p role="alert" className="text-peligro">
+            {gastoBancario.errores?._ ?? gastoBancario.mensaje}
+          </p>
+        </Ventana>
+      ) : pedida === null ? null : (
         <ContenidoDeVentana
           definicion={EGRESOS}
           pedida={pedida}
           vuelta={consultaDe(vista)}
-          rutaAlCerrar={enlace(ruta, vista)}
+          rutaAlCerrar={
+            origen === null
+              ? enlace(ruta, vista)
+              : `/catalogo/cuentas/${encodeURIComponent(origen.cuentaId)}?tab=conciliar`
+          }
+          accionDeAlta={
+            origen === null
+              ? undefined
+              : crearDesdeExtracto.bind(null, origen.cuentaId, origen.lineaId)
+          }
           antesDelAlta={
-            puedeEscribir ? (
+            gastoBancario?.ok ? (
+              <p className="text-sm text-texto-3">
+                Se registra pagado desde {gastoBancario.valor.cuenta} y queda
+                conciliado con la línea del extracto.
+              </p>
+            ) : puedeEscribir ? (
               <LectorDeComprobante
                 modo="alta"
                 proveedor={{
@@ -439,6 +474,7 @@ export default async function Egresos({ searchParams }: PropsListado) {
           // o lo pisa la lectura del comprobante con el vencimiento impreso.
           preseleccion={{
             vencimiento: hoy,
+            ...(gastoBancario?.ok ? gastoBancario.valor.escrito : {}),
             ...(typeof parametros.servicio === "string"
               ? { servicioId: parametros.servicio }
               : {}),

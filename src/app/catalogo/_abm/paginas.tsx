@@ -119,6 +119,7 @@ export async function ContenidoDeVentana<E extends EntidadAbm>({
   rutaAlCerrar,
   preseleccion,
   antesDelAlta,
+  accionDeAlta,
 }: {
   readonly definicion: DefinicionAbm<E>;
   readonly pedida: VentanaPedida;
@@ -128,6 +129,9 @@ export async function ContenidoDeVentana<E extends EntidadAbm>({
   readonly preseleccion: Escrito;
   /** Algo para mostrar sobre el formulario del alta (un selector que precarga, por ejemplo). */
   readonly antesDelAlta?: ReactNode;
+  readonly accionDeAlta?:
+    | Parameters<typeof FormularioAbm>[0]["accion"]
+    | undefined;
 }) {
   const { entidad, singular } = definicion;
   const elegibles = await armado().abm.opciones(
@@ -147,7 +151,7 @@ export async function ContenidoDeVentana<E extends EntidadAbm>({
         <>
           {antesDelAlta}
           <FormularioAbm
-            accion={crearRegistro.bind(null, entidad, vuelta)}
+            accion={accionDeAlta ?? crearRegistro.bind(null, entidad, vuelta)}
             campos={camposDe(definicion).filter(
               ([nombre]) =>
                 !(definicion.soloEnEdicion ?? []).some(
@@ -237,6 +241,7 @@ export async function PaginaListado<E extends EntidadAbm>({
   searchParams,
   preseleccion: preseleccionPropia,
   antesDelAlta,
+  columnaAdicional,
 }: {
   readonly definicion: DefinicionAbm<E>;
   readonly sesion: SesionValida;
@@ -245,6 +250,12 @@ export async function PaginaListado<E extends EntidadAbm>({
   /** Lo que el alta trae cargado desde la página (se suma a lo que pida la URL). */
   readonly preseleccion?: Escrito;
   readonly antesDelAlta?: ReactNode;
+  readonly columnaAdicional?: {
+    readonly titulo: string;
+    readonly valores: (
+      ids: readonly string[],
+    ) => Promise<Readonly<Record<string, string>>>;
+  };
 } & PropsListado) {
   const parametros = await searchParams;
   const listado = await armado().abm.listar(definicion, parametros);
@@ -253,6 +264,21 @@ export async function PaginaListado<E extends EntidadAbm>({
   const { email, rol } = sesion.usuario;
   const { ruta } = definicion;
   const puedeEscribir = definicion.rolesQueEscriben.includes(rol);
+  const adicional = await columnaAdicional?.valores(
+    listado.registros.map(({ valor }) => valor.id),
+  );
+  const listadoConColumna =
+    adicional === undefined
+      ? listado
+      : {
+          ...listado,
+          celdas: Object.fromEntries(
+            listado.registros.map(({ valor }) => [
+              valor.id,
+              [...(listado.celdas[valor.id] ?? []), adicional[valor.id] ?? ""],
+            ]),
+          ),
+        };
   return (
     <Marco email={email} rol={rol} rutaActual={definicion.ruta}>
       <main className="flex flex-col gap-5">
@@ -262,13 +288,21 @@ export async function PaginaListado<E extends EntidadAbm>({
           plural={definicion.plural}
           titulo={definicion.plural}
           bajada={bajada}
-          cabeceras={cabecerasDe(definicion)}
-          tipos={tiposDe(definicion)}
+          cabeceras={[
+            ...cabecerasDe(definicion),
+            ...(columnaAdicional === undefined
+              ? []
+              : [columnaAdicional.titulo]),
+          ]}
+          tipos={[
+            ...tiposDe(definicion),
+            ...(columnaAdicional === undefined ? [] : ["cifra" as const]),
+          ]}
           ordenes={definicion.orden.map((columna) => ({
             columna,
             etiqueta: definicion.campos[columna].etiqueta,
           }))}
-          listado={listado}
+          listado={listadoConColumna}
           puedeEscribir={puedeEscribir}
           rutaDeFila={definicion.rutaDeFila}
           acciones={

@@ -8,6 +8,7 @@ const MIGRADOS = [
   "src/app/calendario/acciones.ts",
   "src/app/configuracion/conexiones-ia/acciones-de-calendario.ts",
   "src/app/catalogo/_abm/acciones.ts",
+  "src/app/catalogo/cuentas/[id]/acciones.ts",
   "src/app/catalogo/camiones/[id]/acciones.ts",
   "src/app/catalogo/grupos/acciones.ts",
   "src/app/configuracion/avisos-por-mail/acciones.ts",

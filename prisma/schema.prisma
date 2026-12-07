@@ -488,8 +488,117 @@ model Cuenta {
   eliminadoPor   Json?     @map("eliminado_por") @db.JsonB
   pagos          Pago[]
   cobros         Cobro[]
+  saldoInicialCentavos BigInt? @map("saldo_inicial_centavos")
+  saldoInicialFecha DateTime? @map("saldo_inicial_fecha") @db.Date
+  mapeoExtracto Json? @map("mapeo_extracto") @db.JsonB
+  movimientosSalida MovimientoCuenta[] @relation("MovimientoSalida")
+  movimientosEntrada MovimientoCuenta[] @relation("MovimientoEntrada")
+  lotesExtracto LoteExtracto[]
+  lineasExtracto ExtractoLinea[]
+  conciliaciones Conciliacion[]
 
   @@map("cuentas")
+}
+
+model MovimientoCuenta {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  clase String
+  motivo String
+  cuentaSalidaId String? @map("cuenta_salida_id") @db.Uuid
+  cuentaSalida Cuenta? @relation("MovimientoSalida", fields: [cuentaSalidaId], references: [id], onDelete: Restrict)
+  salidaCentavos BigInt? @map("salida_centavos")
+  salidaMoneda String? @map("salida_moneda")
+  fechaSalida DateTime? @map("fecha_salida") @db.Date
+  cuentaEntradaId String? @map("cuenta_entrada_id") @db.Uuid
+  cuentaEntrada Cuenta? @relation("MovimientoEntrada", fields: [cuentaEntradaId], references: [id], onDelete: Restrict)
+  entradaCentavos BigInt? @map("entrada_centavos")
+  entradaMoneda String? @map("entrada_moneda")
+  fechaEntrada DateTime? @map("fecha_entrada") @db.Date
+  creadoEn DateTime @map("creado_en") @db.Timestamptz(3)
+  creadoPor Json @map("creado_por") @db.JsonB
+  actualizadoEn DateTime @map("actualizado_en") @db.Timestamptz(3)
+  actualizadoPor Json @map("actualizado_por") @db.JsonB
+  eliminadoEn DateTime? @map("eliminado_en") @db.Timestamptz(3)
+  eliminadoPor Json? @map("eliminado_por") @db.JsonB
+
+  @@index([cuentaSalidaId, fechaSalida])
+  @@index([cuentaEntradaId, fechaEntrada])
+  @@map("movimientos_cuenta")
+}
+
+model LoteExtracto {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  cuentaId String @map("cuenta_id") @db.Uuid
+  cuenta Cuenta @relation(fields: [cuentaId], references: [id], onDelete: Restrict)
+  completo Boolean
+  lineas ExtractoLinea[]
+  creadoEn DateTime @map("creado_en") @db.Timestamptz(3)
+  creadoPor Json @map("creado_por") @db.JsonB
+  actualizadoEn DateTime @map("actualizado_en") @db.Timestamptz(3)
+  actualizadoPor Json @map("actualizado_por") @db.JsonB
+
+  @@index([cuentaId, creadoEn])
+  @@map("extracto_lotes")
+}
+
+model ExtractoLinea {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  loteId String @map("lote_id") @db.Uuid
+  lote LoteExtracto @relation(fields: [loteId], references: [id], onDelete: Restrict)
+  cuentaId String @map("cuenta_id") @db.Uuid
+  cuenta Cuenta @relation(fields: [cuentaId], references: [id], onDelete: Restrict)
+  fila Int
+  fecha DateTime @db.Date
+  descripcion String
+  importeCentavos BigInt @map("importe_centavos")
+  moneda String
+  saldoCentavos BigInt? @map("saldo_centavos")
+  referencia String?
+  huella String
+  estado String
+  motivo String?
+  vinculos ConciliacionVinculo[]
+  creadoEn DateTime @map("creado_en") @db.Timestamptz(3)
+  creadoPor Json @map("creado_por") @db.JsonB
+  actualizadoEn DateTime @map("actualizado_en") @db.Timestamptz(3)
+  actualizadoPor Json @map("actualizado_por") @db.JsonB
+  eliminadoEn DateTime? @map("eliminado_en") @db.Timestamptz(3)
+  eliminadoPor Json? @map("eliminado_por") @db.JsonB
+
+  @@unique([loteId, fila])
+  @@index([cuentaId, fecha])
+  @@map("extracto_lineas")
+}
+
+model Conciliacion {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  cuentaId String @map("cuenta_id") @db.Uuid
+  cuenta Cuenta @relation(fields: [cuentaId], references: [id], onDelete: Restrict)
+  vinculos ConciliacionVinculo[]
+  creadoEn DateTime @map("creado_en") @db.Timestamptz(3)
+  creadoPor Json @map("creado_por") @db.JsonB
+  actualizadoEn DateTime @map("actualizado_en") @db.Timestamptz(3)
+  actualizadoPor Json @map("actualizado_por") @db.JsonB
+  eliminadoEn DateTime? @map("eliminado_en") @db.Timestamptz(3)
+  eliminadoPor Json? @map("eliminado_por") @db.JsonB
+
+  @@index([cuentaId, eliminadoEn])
+  @@map("conciliaciones")
+}
+
+model ConciliacionVinculo {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  conciliacionId String @map("conciliacion_id") @db.Uuid
+  conciliacion Conciliacion @relation(fields: [conciliacionId], references: [id], onDelete: Restrict)
+  lineaId String? @map("linea_id") @db.Uuid
+  linea ExtractoLinea? @relation(fields: [lineaId], references: [id], onDelete: Restrict)
+  registro String?
+
+  @@unique([conciliacionId, lineaId])
+  @@unique([conciliacionId, registro])
+  @@index([lineaId])
+  @@index([registro])
+  @@map("conciliaciones_vinculos")
 }
 
 model CentroCosto {

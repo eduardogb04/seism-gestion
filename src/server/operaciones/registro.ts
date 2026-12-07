@@ -3,6 +3,7 @@
  * lista (`OPERACIONES_DE_<MODULO>`) y acá se suma con una línea.
  */
 
+import { OPERACIONES_DE_BANCOS } from "./bancos.ts";
 import { OPERACIONES_DE_CALENDARIO } from "./calendario.ts";
 import { OPERACIONES_DE_CATALOGO } from "./catalogo.ts";
 import { OPERACIONES_DE_CONFIGURACION } from "./configuracion.ts";
@@ -23,6 +24,7 @@ export const OPERACIONES: readonly Operacion[] = [
   ...OPERACIONES_DE_SERVICIOS,
   ...OPERACIONES_DE_CATALOGO,
   ...OPERACIONES_DE_EGRESOS,
+  ...OPERACIONES_DE_BANCOS,
   ...OPERACIONES_DE_SUELDOS,
   ...OPERACIONES_DE_CONFIGURACION,
   ...OPERACIONES_DE_REPORTES,

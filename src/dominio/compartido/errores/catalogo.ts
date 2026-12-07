@@ -309,6 +309,19 @@ export const catalogo = definirCatalogo({
     queHacer:
       "Elegí el día en que empezó la ejecución, de hoy hacia atrás, y volvé a iniciarla.",
   },
+  DOM_0048: {
+    codigo: "DOM-0048",
+    tipo: "persona",
+    descripcion:
+      "La cuenta ya tiene saldo inicial o actividad bancaria en su moneda.",
+    queHacer: "Creá otra cuenta con la moneda que necesitás.",
+  },
+  DOM_0049: {
+    codigo: "DOM-0049",
+    tipo: "persona",
+    descripcion: "La cuenta todavía tiene movimientos vigentes.",
+    queHacer: "Desactivá la cuenta para conservar su historial.",
+  },
   DOM_0046: {
     codigo: "DOM-0046",
     tipo: "persona",

@@ -54,5 +54,6 @@ export const CUENTAS: DefinicionAbm<"Cuenta"> = {
   busqueda: ["nombre"],
   orden: ["nombre"],
   rolesQueEscriben: ["administrador", "operador"],
+  rutaDeFila: (id) => `/catalogo/cuentas/${id}`,
   listado: ["nombre", "tipo", "moneda", "activa"],
 };

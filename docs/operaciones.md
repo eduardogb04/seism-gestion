@@ -2065,6 +2065,201 @@ Lista los pagos hechos en el período (mes, o desde y hasta en aaaa-mm), en una 
 | hasta | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
 | moneda | string | no | máx. largo 10 |
 
+### bancos.ver_saldos
+
+Tipo: lectura. Usa la IA del sistema: no.
+
+Devuelve el saldo de hoy de las cuentas indicadas. Si no hay saldo inicial a esa fecha, el saldo es nulo.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| cuentas | lista de string | sí | máx. elementos 250 |
+
+### bancos.ver_libro
+
+Tipo: lectura. Usa la IA del sistema: no.
+
+Muestra el libro de una cuenta con entradas, salidas y saldo corrido para el período elegido.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| cuentaId | string | sí | formato uuid |
+| mes | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
+| desde | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
+| hasta | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
+
+### bancos.ver_conciliacion
+
+Tipo: lectura. Usa la IA del sistema: no.
+
+Muestra líneas del extracto, registros sin conciliar, propuestas y grupos de una cuenta.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| cuentaId | string | sí | formato uuid |
+
+### bancos.ver_cash_flow
+
+Tipo: lectura. Usa la IA del sistema: no.
+
+Muestra saldos y flujos del período por cuenta y moneda, con detalle por cliente, centro de costo y clase de movimiento.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| mes | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
+| desde | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
+| hasta | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
+
+### bancos.fijar_saldo_inicial
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Fija el saldo del libro de una cuenta al cierre de una fecha. Solo para administradores. El importe es texto con coma decimal y puede ser negativo.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| cuentaId | string | sí | formato uuid |
+| fecha | string | sí |  |
+| importe | string | sí | máx. largo 32 |
+
+### bancos.registrar_movimiento
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Registra una transferencia, aporte, retiro, interés o ajuste en una cuenta. Las transferencias llevan la otra cuenta y su fecha y, entre monedas distintas, su importe. Los ajustes requieren motivo y administrador. Con una línea pendiente indicada, concilia también el movimiento.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| cuentaId | string | sí | formato uuid |
+| clase | `transferencia` \| `aporte_socio` \| `retiro_socio` \| `interes` \| `ajuste` | sí |  |
+| fecha | string | sí |  |
+| importe | string | sí | máx. largo 32 |
+| sentido | `entrada` \| `salida` | no |  |
+| motivo | string | no | máx. largo 500 |
+| otraCuentaId | string | no | formato uuid |
+| fechaOtra | string | no |  |
+| importeOtro | string | no | máx. largo 32 |
+| lineaId | string | no | formato uuid |
+
+### bancos.anular_movimiento
+
+Tipo: destructiva. Usa la IA del sistema: no.
+
+Anula un movimiento de la cuenta y deshace sus conciliaciones. Pedí confirmación antes.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| cuentaId | string | sí | formato uuid |
+| id | string | sí | formato uuid |
+
+### bancos.previsualizar_extracto
+
+Tipo: lectura. Usa la IA del sistema: no.
+
+Devuelve el mapeo de columnas y una vista previa de diez filas de un extracto CSV o XLSX de la cuenta.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| cuentaId | string | sí | formato uuid |
+| mapeo | object | no |  |
+
+### bancos.importar_extracto
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Importa un extracto CSV o XLSX con el mapeo elegido. Marca las posibles repetidas para revisión. Indicá si el extracto cubre todo su período.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| cuentaId | string | sí | formato uuid |
+| mapeo | object | sí |  |
+| completo | boolean | sí |  |
+
+### bancos.conciliar_grupo
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Concilia las líneas y los registros seleccionados de una cuenta si ambas sumas coinciden exactamente.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| cuentaId | string | sí | formato uuid |
+| lineas | lista de string | sí | máx. elementos 100 |
+| registros | lista de string | sí | máx. elementos 100 |
+
+### bancos.conciliar_propuestas
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Confirma en conjunto las propuestas automáticas seleccionadas. Si alguna dejó de ser única, volvés a revisar todas.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| cuentaId | string | sí | formato uuid |
+| propuestas | lista de object | sí | máx. elementos 500 |
+
+### bancos.desconciliar_grupo
+
+Tipo: destructiva. Usa la IA del sistema: no.
+
+Deshace una conciliación y devuelve sus líneas a pendiente sin tocar la plata.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| cuentaId | string | sí | formato uuid |
+| id | string | sí | formato uuid |
+
+### bancos.resolver_linea
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Confirma que una posible repetida es otra línea, la descarta, o ignora una línea pendiente con motivo.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| cuentaId | string | sí | formato uuid |
+| id | string | sí | formato uuid |
+| decision | `otra` \| `descartar` \| `ignorar` | sí |  |
+| motivo | string | no | máx. largo 250 |
+
+### bancos.preparar_gasto
+
+Tipo: lectura. Usa la IA del sistema: no.
+
+Devuelve los campos del alta de egreso que corresponden a un débito pendiente del extracto.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| cuentaId | string | sí | formato uuid |
+| lineaId | string | sí | formato uuid |
+
+### bancos.crear_gasto
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Da de alta un egreso con el formulario habitual, registra el pago de la línea de débito en su cuenta y los concilia en un único paso.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| fecha | string | no | máx. largo 10 |
+| concepto | string | no | máx. largo 500 |
+| centroCostoId | string | no | máx. largo 64 |
+| servicioId | string | no | máx. largo 64 |
+| proveedorId | string | no | máx. largo 64 |
+| tipoComprobante | `factura_a` \| `factura_b` \| `factura_c` \| `nc_a` \| `nc_b` \| `nc_c` \| `nd_a` \| `nd_b` \| `nd_c` \| `ticket` \| `recibo` \| `liquidacion` \| `factura_exterior` \| `sin_comprobante` | no |  |
+| puntoVenta | number o string | no |  |
+| numeroComprobanteFiscal | number o string | no |  |
+| numeroComprobante | string | no | máx. largo 500 |
+| periodoFiscal | string | no | máx. largo 500 |
+| importe | string | no | máx. largo 32 |
+| importeMoneda | string | no | máx. largo 10 |
+| cambio | number o string | no |  |
+| cambioFuente | string | no | máx. largo 20 |
+| vencimiento | string | no | máx. largo 10 |
+| observaciones | string | no | máx. largo 5000 |
+| cuentaId | string | sí | formato uuid |
+| lineaId | string | sí | formato uuid |
+
 ### sueldos.liquidar_mes
 
 Tipo: escritura. Usa la IA del sistema: no.

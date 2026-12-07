@@ -372,6 +372,11 @@ export function FormularioAbm({
       {estado.error === undefined ? null : (
         <ErrorEnPantalla error={estado.error} />
       )}
+      {estado.errores._ === undefined ? null : (
+        <p role="alert" tabIndex={-1} className="m-0 text-sm text-peligro">
+          {estado.errores._}
+        </p>
+      )}
       <EscritoEnVivo value={vivo}>
         <ErroresEnVivo value={estado.errores}>
           <div className="flex flex-col gap-4">

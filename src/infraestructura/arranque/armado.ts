@@ -18,7 +18,10 @@
 import { crearGeneradorIdCrypto } from "../../adaptadores/memoria/generador-id.ts";
 import { crearClientePrisma } from "../../adaptadores/prisma/cliente.ts";
 import { crearLectorConfiguracion } from "../../adaptadores/prisma/configuracion.ts";
-import { crearTransaccionalPrisma } from "../../adaptadores/prisma/transaccion.ts";
+import {
+  crearTransaccionalPrisma,
+  repositoriosEnPrisma,
+} from "../../adaptadores/prisma/transaccion.ts";
 import { crearRelojSistema } from "../../adaptadores/reloj/sistema.ts";
 import { type CasosUsoAbm, crearCasosUsoAbm } from "../../casos-uso/abm/abm.ts";
 import {
@@ -145,6 +148,10 @@ export type Armado = {
   readonly usuarios: CasosUsoUsuarios;
   /** Los casos de uso del molde de ABM (F1-03): sirven a todos los catálogos. */
   readonly abm: CasosUsoAbm;
+  readonly abmYPagosEn: (tx: Parameters<typeof repositoriosEnPrisma>[0]) => {
+    readonly abm: CasosUsoAbm;
+    readonly pagos: CasosUsoPagos;
+  };
   /** Los clientes de un grupo vistos desde el grupo (F3-09). */
   readonly clientesDeGrupo: CasosUsoClientesDeGrupo;
   /** Los pagos de egresos y *Por pagar* (F2-09). */
@@ -228,6 +235,25 @@ function armar(): Armado {
       generadorId,
       adjuntos: { almacen, nuevaClave: nuevaClaveDocumento },
     }),
+    abmYPagosEn(tx) {
+      const repos = repositoriosEnPrisma(tx);
+      const enCurso: typeof transaccional = {
+        ejecutar: (trabajo) => trabajo(repos),
+      };
+      return {
+        abm: crearCasosUsoAbm({
+          transaccional: enCurso,
+          reloj,
+          generadorId,
+          adjuntos: { almacen, nuevaClave: nuevaClaveDocumento },
+        }),
+        pagos: crearCasosUsoPagos({
+          transaccional: enCurso,
+          reloj,
+          generadorId,
+        }),
+      };
+    },
     clientesDeGrupo: crearCasosUsoClientesDeGrupo({ transaccional, reloj }),
     pagos: crearCasosUsoPagos({ transaccional, reloj, generadorId }),
     detalleFiscal: crearCasosUsoDetalleFiscal({

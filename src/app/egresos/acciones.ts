@@ -14,6 +14,7 @@ import { filasEscritas } from "../../casos-uso/compartido/filas-escritas.ts";
 import { esAtajoFiscal } from "../../casos-uso/egresos/desglose-de-egreso.ts";
 import { PREFIJO_DE_LINEA } from "../../casos-uso/egresos/detalle-fiscal.ts";
 import { pantallaDeCodigo } from "../../casos-uso/sesion/errores.ts";
+import { crearGastoBancario } from "../../server/operaciones/bancos.ts";
 import { escriturasDe } from "../../server/operaciones/catalogo.ts";
 import * as operaciones from "../../server/operaciones/egresos.ts";
 import type { ResultadoEnLinea } from "../_ui/alta-en-linea.tsx";
@@ -23,7 +24,7 @@ import {
   soloCamposDe,
 } from "../_ui/operacion-desde-pantalla.ts";
 import { volverEnElLugar } from "../_ui/volver-en-el-lugar.ts";
-import { escritoEn } from "../catalogo/_abm/escrito.ts";
+import { archivoSubidoEn, escritoEn } from "../catalogo/_abm/escrito.ts";
 
 /** Lo que dejó una operación con formulario: los campos a corregir o el error con su código. */
 function rechazo(
@@ -39,6 +40,26 @@ function rechazo(
 }
 
 /** Al guardar vuelve a `rutaAlVolver`: el detalle del egreso o el listado desde el que se abrió la ventana. */
+export async function crearDesdeExtracto(
+  cuentaId: string,
+  lineaId: string,
+  _previo: EstadoFormulario,
+  formulario: FormData,
+): Promise<EstadoFormulario> {
+  const escrito = escritoEn(formulario);
+  const resultado = await ejecutarDesdePantalla(
+    crearGastoBancario,
+    {
+      ...soloCamposDe(crearGastoBancario.entrada, escrito),
+      cuentaId,
+      lineaId,
+    },
+    await archivoSubidoEn(formulario),
+  );
+  if (!resultado.ok) return rechazo(escrito, resultado);
+  redirect(`/catalogo/cuentas/${encodeURIComponent(cuentaId)}?tab=conciliar`);
+}
+
 export async function registrarPagoDeEgreso(
   egresoId: string,
   rutaAlVolver: string,

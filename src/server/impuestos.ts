@@ -21,6 +21,13 @@ import {
   type LibroDeCompras,
 } from "../dominio/impuestos/libro-compras.ts";
 import {
+  armarImportacion,
+  type EgresoDeImportacion,
+  type FilaDeImportacion,
+  filasDeImportacion,
+  type LibroDeImportacion,
+} from "../dominio/impuestos/importacion-servicios.ts";
+import {
   armarLibroIvaDigital,
   type LibroIvaDigital,
 } from "../dominio/impuestos/libro-iva-digital.ts";
@@ -55,6 +62,7 @@ export {
 export { desplazarMes } from "../dominio/impuestos/pesos.ts";
 export type {
   FilaDeCompra,
+  FilaDeImportacion,
   FilaDeVenta,
   ItemParaRevisar,
   ParaRevisar,
@@ -111,6 +119,8 @@ export interface ImpuestosDelMes {
   readonly configuracion: ConfiguracionImpuestos;
   readonly ventas: LibroDeVentas;
   readonly compras: LibroDeCompras;
+  /** Las facturas del exterior que computan su crédito este mes (B3). */
+  readonly importacion: LibroDeImportacion;
   readonly posicion: PosicionDeIva;
   /** Las posiciones encadenadas hasta el mes, por si se quiere ver el arrastre. */
   readonly saldoAnteriorEncadenado: boolean;
@@ -205,6 +215,48 @@ async function leerCompras(rango: Rango) {
   };
 }
 
+/** Todas las facturas del exterior vigentes: son pocas y su mes de crédito depende del pago. */
+async function leerImportaciones(): Promise<readonly FilaDeImportacion[]> {
+  const { prisma } = armado();
+  const egresos = await prisma.egreso.findMany({
+    where: { eliminadoEn: null, tipoComprobante: "factura_exterior" },
+    include: {
+      proveedor: true,
+      exterior: true,
+      importes: { where: { eliminadoEn: null } },
+      pagos: { where: { eliminadoEn: null }, orderBy: { fecha: "asc" }, take: 1 },
+    },
+  });
+  const datos: EgresoDeImportacion[] = egresos.map((e) => ({
+    id: e.id,
+    fecha: aDia(e.fecha),
+    periodoFiscal: e.periodoFiscal,
+    fechaDePago: e.pagos[0] === undefined ? null : aDia(e.pagos[0].fecha),
+    concepto: e.concepto,
+    numeroTexto: e.numeroComprobante,
+    proveedor: e.proveedor?.razonSocial ?? "",
+    importeCentavos: e.importeCentavos,
+    moneda: e.importeMoneda,
+    cambio: cambioDe(e.cambioNumerador, e.cambioDenominador),
+    desglose: e.importes.map((i) => ({
+      concepto: i.concepto,
+      jurisdiccion: i.jurisdiccion,
+      centavos: i.importeCentavos,
+    })),
+    comprobanteId: e.comprobanteId,
+    pais: e.exterior?.pais ?? null,
+    cuitPais: e.exterior?.cuitPais ?? null,
+    nif: e.exterior?.nif ?? null,
+    ivaForma: e.exterior?.ivaForma ?? null,
+    ivaFecha: e.exterior?.ivaFecha == null ? null : aDia(e.exterior.ivaFecha),
+    ivaImporteCentavos: e.exterior?.ivaImporteCentavos ?? null,
+    ivaCuitEntidad: e.exterior?.ivaCuitEntidad ?? null,
+    ivaReferencia: e.exterior?.ivaReferencia ?? null,
+    creditoCentavos: e.exterior?.creditoCentavos ?? null,
+  }));
+  return filasDeImportacion(datos);
+}
+
 async function leerCobros(rango: Rango): Promise<CobroConRetencion[]> {
   const { prisma } = armado();
   const cobros = await prisma.cobro.findMany({
@@ -266,23 +318,29 @@ export async function leerImpuestosDelMes(
       ? configuracion.saldoDesde
       : mes;
   const rango = { desde, hasta: mes };
-  const [{ comprobantes, documentos: docsDeFacturas }, compras, cobros] =
-    await Promise.all([
-      leerVentas(rango),
-      leerCompras(rango),
-      leerCobros(rango),
-    ]);
+  const [
+    { comprobantes, documentos: docsDeFacturas },
+    compras,
+    cobros,
+    importaciones,
+  ] = await Promise.all([
+    leerVentas(rango),
+    leerCompras(rango),
+    leerCobros(rango),
+    leerImportaciones(),
+  ]);
 
   const libroDeVentas = (m: string) => armarLibroDeVentas(comprobantes, m);
   const libroDeCompras = (m: string) => armarLibroDeCompras(compras.egresos, m);
   const entradaDe = (m: string) => {
     const v = libroDeVentas(m);
     const c = libroDeCompras(m);
-    const r = armarRetenciones(cobros, c.filas, m);
+    const r = armarRetenciones(cobros, c.filas, m, importaciones);
     return {
       mes: m,
       debitoFiscal: v.filas.reduce((s, f) => s + f.iva, 0n),
       creditoFiscal: c.totales.creditoFiscal,
+      creditoImportacion: armarImportacion(importaciones, m).creditoFiscal,
       retencionesIva: r.retencionesIva,
       percepcionesIva: r.percepcionesIva,
     };
@@ -297,7 +355,13 @@ export async function leerImpuestosDelMes(
 
   const ventas = libroDeVentas(mes);
   const libroCompras = libroDeCompras(mes);
-  const retenciones = armarRetenciones(cobros, libroCompras.filas, mes);
+  const importacion = armarImportacion(importaciones, mes);
+  const retenciones = armarRetenciones(
+    cobros,
+    libroCompras.filas,
+    mes,
+    importaciones,
+  );
   const iibb = calcularIibb(
     configuracion,
     ventas.totales.neto,
@@ -325,6 +389,11 @@ export async function leerImpuestosDelMes(
     retencionesIibbSinJurisdiccion: retenciones.filas
       .filter((f) => f.tipo === "iibb" && f.jurisdiccion === null)
       .map((f) => item(`${f.contraparte} · ${f.comprobante}`, f.enlace)),
+    importacionSinIva: importacion.filas
+      .filter((f) => f.sinIva)
+      .map((f) =>
+        item(`${f.proveedor} · ${f.numero} (falta el VEP o la percepción)`, `/egresos/${f.id}`),
+      ),
     egresosSinTipo: compras.sinTipo.filter((e) => e.mes === mes).length,
   };
 
@@ -369,6 +438,7 @@ export async function leerImpuestosDelMes(
     configuracion,
     ventas,
     compras: libroCompras,
+    importacion,
     posicion,
     saldoAnteriorEncadenado: desde !== mes,
     iibb,

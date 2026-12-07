@@ -291,6 +291,8 @@ model Proveedor {
   cliente           Cliente?          @relation(fields: [clienteId], references: [id], onDelete: Restrict)
   // Condición frente al IVA (B1): la misma lista que la de los clientes; nulo en los ya cargados.
   condicionIva      String?           @map("condicion_iva")
+  // Prestador del exterior (B3): sin CUIT ni condición de IVA.
+  delExterior       Boolean           @default(false) @map("del_exterior")
   // Lo creó el asistente: una persona lo revisa y le saca la marca.
   paraRevisar       Boolean           @default(false) @map("para_revisar")
   creadoEn          DateTime          @map("creado_en") @db.Timestamptz(3)
@@ -541,12 +543,36 @@ model Egreso {
   eliminadoEn             DateTime?        @map("eliminado_en") @db.Timestamptz(3)
   eliminadoPor            Json?            @map("eliminado_por") @db.JsonB
   importes                EgresoImporte[]
+  exterior                EgresoExterior?
   pagos                   Pago[]
   liquidacionesSueldos    Liquidacion[]    @relation("egresoSueldos")
   liquidacionesCargas     Liquidacion[]    @relation("egresoCargas")
 
   @@unique([gastoRecurrenteId, periodo], map: "egresos_gasto_recurrente_periodo_unico", where: raw("eliminado_en IS NULL AND gasto_recurrente_id IS NOT NULL"))
   @@map("egresos")
+}
+
+// Datos de una factura del exterior (B3, importación de servicios): el país y NIF del prestador y el
+// IVA de la importación (VEP o percibido por el banco). Una fila por egreso; los importes en pesos.
+model EgresoExterior {
+  egresoId           String    @id @map("egreso_id") @db.Uuid
+  egreso             Egreso    @relation(fields: [egresoId], references: [id], onDelete: Restrict)
+  // Clave de la lista de países (`dominio/egresos/exterior.ts`) u `otro`.
+  pais               String?
+  // CUIT país de ARCA (11 dígitos): el de la lista o el escrito.
+  cuitPais           String?   @map("cuit_pais")
+  nif                String?
+  // vep | percibido; nulo si todavía no se cargó el IVA.
+  ivaForma           String?   @map("iva_forma")
+  ivaFecha           DateTime? @map("iva_fecha") @db.Date
+  ivaImporteCentavos BigInt?   @map("iva_importe_centavos")
+  ivaCuitEntidad     String?   @map("iva_cuit_entidad")
+  ivaReferencia      String?   @map("iva_referencia")
+  creditoCentavos    BigInt?   @map("credito_centavos")
+  actualizadoEn      DateTime  @map("actualizado_en") @db.Timestamptz(3)
+  actualizadoPor     Json      @map("actualizado_por") @db.JsonB
+
+  @@map("egresos_exterior")
 }
 
 // Gastos recurrentes (R12): servicios, alquileres, seguros... que se repiten. Cada período

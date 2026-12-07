@@ -58,6 +58,8 @@ type EntidadesAbm = {
     readonly clienteId: string | null;
     /** La misma lista que la de los clientes (B1). */
     readonly condicionIva: string | null;
+    /** Prestador del exterior (B3): sin CUIT ni condición de IVA. */
+    readonly delExterior: boolean;
     readonly observaciones: string | null;
     /** Lo creó el asistente: falta que una persona lo revise. */
     readonly paraRevisar: boolean;

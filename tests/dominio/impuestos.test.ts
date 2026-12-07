@@ -244,6 +244,7 @@ describe("posición de IVA", () => {
     mes,
     debitoFiscal: d,
     creditoFiscal: c,
+    creditoImportacion: 0n,
     retencionesIva: r,
     percepcionesIva: p,
   });

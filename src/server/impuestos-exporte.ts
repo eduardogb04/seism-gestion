@@ -6,6 +6,7 @@
  * en `FALTANTES.txt`.
  */
 
+import { COLUMNAS_DE_IMPORTACION } from "../dominio/impuestos/importacion-servicios.ts";
 import { armado } from "../infraestructura/arranque/armado.ts";
 import { type Celda, crearXlsx, type Hoja } from "./formatos/xlsx.ts";
 import { type ArchivoParaZip, crearZip } from "./formatos/zip.ts";
@@ -29,6 +30,7 @@ export function hojasDelExcel(d: ImpuestosDelMes): readonly Hoja[] {
       ],
       ["Débito fiscal", c(posicion.debitoFiscal)],
       ["Crédito fiscal", c(posicion.creditoFiscal)],
+      ["Crédito por importación de servicios", c(posicion.creditoImportacion)],
       ["Base imponible de IIBB (neto de ventas)", c(vt.neto)],
       ...iibb.filas.map((f): Celda[] => [
         `IIBB ${f.jurisdiccion ?? "sin jurisdicción"}: saldo`,
@@ -176,6 +178,10 @@ export function hojasDelExcel(d: ImpuestosDelMes): readonly Hoja[] {
     filas: [
       ["Débito fiscal (ventas)", c(posicion.debitoFiscal)],
       ["Crédito fiscal (compras)", c(posicion.creditoFiscal)],
+      [
+        "Crédito por importación de servicios",
+        c(posicion.creditoImportacion),
+      ],
       ["Saldo técnico", c(posicion.saldoTecnico)],
       ["Retenciones de IVA sufridas", c(posicion.retencionesIva)],
       ["Percepciones de IVA", c(posicion.percepcionesIva)],
@@ -186,7 +192,54 @@ export function hojasDelExcel(d: ImpuestosDelMes): readonly Hoja[] {
         c(posicion.resultado),
       ],
     ],
-    negritas: [7],
+    negritas: [8],
+  };
+  const hojaImportacion: Hoja = {
+    nombre: "Importación de servicios",
+    columnas: [...COLUMNAS_DE_IMPORTACION],
+    filas: [
+      ...d.importacion.filas.map((f): Celda[] => [
+        f.tipo,
+        f.descripcion,
+        f.numero,
+        f.fecha,
+        c(f.montoOriginal),
+        f.codigoMoneda,
+        f.cambio === null
+          ? ""
+          : Number(
+              (
+                Number(f.cambio.numerador) / Number(f.cambio.denominador)
+              ).toFixed(4),
+            ),
+        f.cuitPais,
+        f.nif,
+        f.proveedor,
+        pct(f.alicuotaMilesimas),
+        f.fechaIngreso,
+        c(f.montoIngresado),
+        c(f.creditoComputable),
+        f.cuitEntidad,
+        f.referenciaPago,
+      ]),
+      [
+        "Totales",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        c(d.importacion.creditoFiscal),
+      ],
+    ],
+    negritas: [d.importacion.filas.length],
   };
   const hojaIibb: Hoja = {
     nombre: "IIBB",
@@ -238,7 +291,15 @@ export function hojasDelExcel(d: ImpuestosDelMes): readonly Hoja[] {
     ],
     negritas: [retenciones.filas.length],
   };
-  return [resumen, hojaVentas, hojaCompras, hojaIva, hojaIibb, hojaRetenciones];
+  return [
+    resumen,
+    hojaVentas,
+    hojaCompras,
+    hojaImportacion,
+    hojaIva,
+    hojaIibb,
+    hojaRetenciones,
+  ];
 }
 
 export const excelDelMes = (d: ImpuestosDelMes): Buffer =>

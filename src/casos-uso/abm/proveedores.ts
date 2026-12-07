@@ -32,6 +32,10 @@ export const PROVEEDORES: DefinicionAbm<"Proveedor"> = {
       opciones: CONDICIONES_IVA,
       opcional: true,
     },
+    delExterior: {
+      tipo: "siNo",
+      etiqueta: "Proveedor del exterior (sin CUIT ni condición de IVA)",
+    },
     clienteId: {
       tipo: "relacion",
       etiqueta: "También es cliente",
@@ -77,6 +81,7 @@ export const PROVEEDORES: DefinicionAbm<"Proveedor"> = {
       .nullable(),
     telefono: opcional(40),
     condicionIva: z.string().nullable(),
+    delExterior: z.boolean(),
     clienteId: z.string().nullable(),
     observaciones: opcional(1000),
     paraRevisar: z.boolean(),

@@ -58,6 +58,8 @@ export interface FilaDeCompra {
   readonly percepcionIva: bigint;
   readonly percepcionesIibb: readonly PercepcionDeIibb[];
   readonly percepcionIibb: bigint;
+  /** Percepción RG 5617 (Ganancias): no es IVA. */
+  readonly percepcionGanancias: bigint;
   readonly impuestosInternos: bigint;
   readonly otros: bigint;
   readonly total: bigint;
@@ -79,6 +81,7 @@ export interface TotalesDeCompras {
   readonly exento: bigint;
   readonly percepcionIva: bigint;
   readonly percepcionIibb: bigint;
+  readonly percepcionGanancias: bigint;
   readonly otros: bigint;
   readonly total: bigint;
   readonly creditoFiscal: bigint;
@@ -165,6 +168,7 @@ function filaDe(e: EgresoDeCompra, tipo: string): FilaDeCompra {
     exento: suma("exento"),
     percepcionIva: suma("percepcion_iva"),
     impuestosInternos: suma("impuestos_internos"),
+    percepcionGanancias: suma("percepcion_ganancias_exterior"),
     otros: suma("otros"),
   };
   const total = conDesglose
@@ -178,6 +182,7 @@ function filaDe(e: EgresoDeCompra, tipo: string): FilaDeCompra {
       base.exento +
       base.percepcionIva +
       percepcionIibb +
+      base.percepcionGanancias +
       base.impuestosInternos +
       base.otros
     : totalSinDesglose;
@@ -216,6 +221,7 @@ export function sumarCompras(filas: readonly FilaDeCompra[]): TotalesDeCompras {
     exento: 0n,
     percepcionIva: 0n,
     percepcionIibb: 0n,
+    percepcionGanancias: 0n,
     otros: 0n,
     total: 0n,
     creditoFiscal: 0n,
@@ -227,6 +233,7 @@ export function sumarCompras(filas: readonly FilaDeCompra[]): TotalesDeCompras {
     t.exento += f.exento;
     t.percepcionIva += f.percepcionIva;
     t.percepcionIibb += f.percepcionIibb;
+    t.percepcionGanancias += f.percepcionGanancias;
     t.otros += f.impuestosInternos + f.otros;
     t.total += f.total;
     t.creditoFiscal += f.creditoFiscal;

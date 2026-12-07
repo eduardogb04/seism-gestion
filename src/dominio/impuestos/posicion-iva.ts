@@ -11,6 +11,8 @@ export interface EntradaDeIva {
   readonly mes: string;
   readonly debitoFiscal: bigint;
   readonly creditoFiscal: bigint;
+  /** El crédito de las facturas del exterior que se computa este mes (B3). */
+  readonly creditoImportacion: bigint;
   readonly retencionesIva: bigint;
   readonly percepcionesIva: bigint;
 }
@@ -27,7 +29,8 @@ export function posicionDeIva(
   entrada: EntradaDeIva,
   saldoAFavorAnterior: bigint,
 ): PosicionDeIva {
-  const saldoTecnico = entrada.debitoFiscal - entrada.creditoFiscal;
+  const saldoTecnico =
+    entrada.debitoFiscal - entrada.creditoFiscal - entrada.creditoImportacion;
   const saldoLibreDisponibilidad =
     saldoTecnico - entrada.retencionesIva - entrada.percepcionesIva;
   return {

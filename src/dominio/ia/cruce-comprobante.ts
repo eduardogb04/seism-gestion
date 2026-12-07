@@ -152,6 +152,58 @@ export function desgloseDe(lectura: LecturaComprobante): {
 }
 
 /**
+ * Hasta dónde una diferencia es redondeo y no un error de lectura: el 2 % del
+ * total (pedido de Eduardo, 07/12), con un piso de un peso.
+ */
+export function toleranciaDeRedondeo(totalCentavos: bigint): bigint {
+  const absoluto = totalCentavos < 0n ? -totalCentavos : totalCentavos;
+  const dosPorCiento = absoluto / 50n;
+  return dosPorCiento > 100n ? dosPorCiento : 100n;
+}
+
+/**
+ * Lleva el desglose al total exacto: si falta, la diferencia va a «Otros»; si
+ * sobra, se descuenta de la fila más grande que la aguante.
+ */
+export function absorberRedondeo(
+  filas: readonly FilaDeDesglose[],
+  faltante: bigint,
+): readonly FilaDeDesglose[] {
+  if (faltante === 0n) {
+    return filas;
+  }
+  if (faltante > 0n) {
+    const i = filas.findIndex(({ concepto }) => concepto === "otros");
+    if (i === -1) {
+      return [
+        ...filas,
+        { concepto: "otros", jurisdiccion: null, centavos: faltante },
+      ];
+    }
+    return filas.map((fila, j) =>
+      j === i ? { ...fila, centavos: fila.centavos + faltante } : fila,
+    );
+  }
+  let mayor = -1;
+  let mayorCentavos = 0n;
+  filas.forEach(({ centavos }, j) => {
+    if (
+      centavos + faltante > 0n &&
+      (mayor === -1 || centavos > mayorCentavos)
+    ) {
+      mayor = j;
+      mayorCentavos = centavos;
+    }
+  });
+  if (mayor === -1) {
+    return filas;
+  }
+  return filas.map((fila, j) =>
+    j === mayor ? { ...fila, centavos: fila.centavos + faltante } : fila,
+  );
+}
+
+/**
  * Cruza la lectura con el QR y las reglas. `cuitPropio` es el CUIT de SeisM
  * (configuración); sin él no se avisa por el receptor.
  */
@@ -244,7 +296,13 @@ export function cruzarComprobante(entrada: {
     if (qr.fecha !== null) {
       comparar("fecha", fecha, qr.fecha);
     }
-    if (qr.importeCentavos !== null) {
+    if (
+      qr.importeCentavos !== null &&
+      total !== null &&
+      (total > qr.importeCentavos
+        ? total - qr.importeCentavos
+        : qr.importeCentavos - total) > toleranciaDeRedondeo(qr.importeCentavos)
+    ) {
       comparar("total", total, qr.importeCentavos, (v) => enPesos(BigInt(v)));
     }
     if (monedaQr !== null) {
@@ -328,9 +386,12 @@ export function cruzarComprobante(entrada: {
       );
       dudosos.add("total");
     } else if (total !== null && desglose.length > 0) {
-      const tolerancia = BigInt(desglose.length);
       const diferencia = suma > total ? suma - total : total - suma;
-      if (diferencia > tolerancia) {
+      if (diferencia > 0n && diferencia <= toleranciaDeRedondeo(total)) {
+        // Redondeo del proveedor: no se avisa y se absorbe para que el
+        // desglose sume justo el total (si no, no se puede guardar).
+        desglose = absorberRedondeo(desglose, total - suma);
+      } else if (diferencia > toleranciaDeRedondeo(total)) {
         avisos.push(
           `El desglose leído suma ${enPesos(suma)} y el total es ${enPesos(total)}: no cierra. Revisalo contra el comprobante.`,
         );

@@ -148,7 +148,12 @@ export function erroresDeDesglose(
     const esperado = redondearMitadLejosDelCero(base * milesimas, 1000n);
     const diferencia =
       cargado > esperado ? cargado - esperado : esperado - cargado;
-    if (diferencia > TOLERANCIA_CENTAVOS) {
+    // Un peso o el 2 % del IVA esperado, lo que sea mayor (redondeos del proveedor).
+    const tolerancia =
+      esperado / 50n > TOLERANCIA_CENTAVOS
+        ? esperado / 50n
+        : TOLERANCIA_CENTAVOS;
+    if (diferencia > tolerancia) {
       errores.push(
         `El IVA ${nombre} (${formatearImporte(crearImporte(cargado, total.moneda))}) no coincide con el neto por ${nombre} (${formatearImporte(crearImporte(esperado, total.moneda))}).`,
       );

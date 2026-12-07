@@ -166,7 +166,7 @@ describe("desglose fiscal de un egreso", () => {
     expect(errores[0]).toContain("no es igual al total");
   });
 
-  it("acepta el IVA a un peso del neto por la alícuota y rechaza más allá", () => {
+  it("acepta el IVA hasta un 2 % (o un peso) del neto por la alícuota y rechaza más allá", () => {
     // Neto 10.000,00: el IVA esperado es 2.100,00; el total se arma con lo cargado.
     const conIva = (iva: bigint) => [
       fila("neto_21", 10_000_00n),
@@ -175,10 +175,11 @@ describe("desglose fiscal de un egreso", () => {
     const resultado = (iva: bigint) =>
       erroresDeDesglose(ars(10_000_00n + iva), conIva(iva));
     expect(resultado(2_100_00n)).toEqual([]);
-    expect(resultado(2_101_00n)).toEqual([]);
-    expect(resultado(2_099_00n)).toEqual([]);
-    expect(resultado(2_101_01n)).toHaveLength(1);
-    expect(resultado(2_098_99n)).toHaveLength(1);
+    // 2 % de 2.100,00 = 42,00.
+    expect(resultado(2_142_00n)).toEqual([]);
+    expect(resultado(2_058_00n)).toEqual([]);
+    expect(resultado(2_142_01n)).toHaveLength(1);
+    expect(resultado(2_057_99n)).toHaveLength(1);
   });
 
   it("un neto sin su IVA no cierra, y mezclar alícuotas sí", () => {

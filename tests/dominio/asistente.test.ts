@@ -62,7 +62,7 @@ function sistemaDeMemoria() {
   const hechas = vi.fn();
   const marcarHito = definirOperacion({
     nombre: "servicios.marcar_hito",
-    descripcion: "Tilda un hito.",
+    descripcion: "Tilda un hito",
     tipo: "escritura",
     usaIa: false,
     entrada: z.object({ hitoId: z.uuid(), realizado: z.boolean() }).strict(),
@@ -445,7 +445,7 @@ describe("usar_operacion: lo que cambia solo lo hace el «Sí»", () => {
     const r = await asistente.enviar(ADMIN, mensaje("tildá el hito"));
     expect(hechas).not.toHaveBeenCalled();
     const propuesta = r.ok ? r.mensajes.at(-1)?.propuesta : null;
-    expect(propuesta?.titulo).toBe("Tilda un hito.");
+    expect(propuesta?.titulo).toBe("Tilda un hito");
     expect(propuesta?.lineas).toContain("Hito: Informe final");
     expect(propuesta?.destructiva).toBe(false);
     const id = repositorio.propuestas()[0]?.id ?? "";

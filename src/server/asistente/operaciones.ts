@@ -239,7 +239,8 @@ export async function fichaDeOperacion(
   return {
     ok: true,
     ficha: {
-      titulo: op.descripcion,
+      // Solo la primera frase, hasta los dos puntos: la descripción entera es para el modelo.
+      titulo: op.descripcion.split(/[.:]/)[0]?.trim() ?? op.descripcion,
       lineas: visibles,
       ...(op.tipo === "destructiva" ? { destructiva: true } : {}),
     },
@@ -253,6 +254,24 @@ function jsonPlano(valor: unknown): ValorJson {
     typeof v === "bigint" ? v.toString() : v,
   );
   return texto === undefined ? null : (JSON.parse(texto) as ValorJson);
+}
+
+/**
+ * Los campos de la operación en una línea («titulo (obligatorio), hora»): el
+ * esquema JSON entero en un error hacía que el modelo devolviera vacío.
+ */
+function camposEnCorto(op: Operacion): string {
+  const esquema = esquemaParaElModelo(op) as {
+    properties?: Record<string, unknown>;
+    required?: string[];
+  };
+  const obligatorios = new Set(esquema.required ?? []);
+  return Object.keys(esquema.properties ?? {})
+    .slice(0, 25)
+    .map((campo) =>
+      obligatorios.has(campo) ? `${campo} (obligatorio)` : campo,
+    )
+    .join(", ");
 }
 
 function motivoDe(
@@ -345,7 +364,8 @@ export function crearUsoDeOperaciones(dependencias: {
       if (!leida.success) {
         return {
           tipo: "error",
-          motivo: motivoDe("Revisá los datos.", erroresDe(leida.error)),
+          // Con el esquema al lado, el modelo corrige solo en la vuelta siguiente.
+          motivo: `${motivoDe("Revisá los datos.", erroresDe(leida.error))} Campos de ${nombre}: ${camposEnCorto(op)}. Corregí la entrada y volvé a llamar a usar_operacion sin preguntarle a la persona.`,
         };
       }
       const ficha = await fichaDeOperacion(op, entrada, dependencias.resolutor);

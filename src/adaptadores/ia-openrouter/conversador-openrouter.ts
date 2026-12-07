@@ -92,6 +92,8 @@ export function crearConversadorOpenRouter(
                 },
               })),
               tool_choice: "auto",
+              // Con dos llamadas a la vez Gemini devolvía vacío en la vuelta siguiente (07/12).
+              parallel_tool_calls: false,
             }),
             signal: AbortSignal.timeout(TIEMPO_MAXIMO_MS),
           });

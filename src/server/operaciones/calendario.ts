@@ -52,9 +52,18 @@ const CAMPOS_DEL_RECORDATORIO = {
 
 const ID = z.uuid();
 
+/**
+ * Lo que la pantalla manda siempre aunque nadie lo toque: sin esto, una
+ * llamada sin pantalla (asistente o MCP) que omite estos opcionales se rechaza.
+ */
+const POR_DEFECTO_COMO_EN_PANTALLA: Readonly<Record<string, string>> = {
+  avisoDias: "1",
+  visibilidad: "todos",
+};
+
 /** El `Escrito` que espera el caso de uso: todo texto, lo ausente fuera. */
 function escritoDe(campos: Record<string, unknown>): Record<string, string> {
-  const escrito: Record<string, string> = {};
+  const escrito: Record<string, string> = { ...POR_DEFECTO_COMO_EN_PANTALLA };
   for (const clave of Object.keys(CAMPOS_DEL_RECORDATORIO)) {
     const valor = campos[clave];
     if (valor !== undefined && valor !== null) {

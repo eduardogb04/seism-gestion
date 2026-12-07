@@ -25,7 +25,7 @@ export type ResultadoDeOperacion<S> =
     };
 
 /** Un mensaje por campo: el primer problema de cada uno; los campos de más van en `_`. */
-function erroresDe(error: z.ZodError): ErroresPorCampo {
+export function erroresDe(error: z.ZodError): ErroresPorCampo {
   const errores: Record<string, string> = {};
   for (const problema of error.issues) {
     if (problema.code === "unrecognized_keys") {

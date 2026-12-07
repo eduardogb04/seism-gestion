@@ -276,14 +276,17 @@ export function PanelDelAsistente() {
                       {m.propuesta.titulo}
                     </p>
                     <ul className="m-0 mt-1 list-none p-0 text-[13px] text-texto-2">
-                      {m.propuesta.lineas.map((linea) => (
-                        <li key={linea}>{linea}</li>
+                      {m.propuesta.lineas.map((linea, n) => (
+                        // biome-ignore lint/suspicious/noArrayIndexKey: las líneas pueden repetirse
+                        <li key={`${n}-${linea}`}>{linea}</li>
                       ))}
                     </ul>
                     {m.propuesta.vigente ? (
                       <div className="mt-3 flex flex-wrap gap-2">
                         <Boton
-                          variante="primario"
+                          variante={
+                            m.propuesta.destructiva ? "peligro" : "primario"
+                          }
                           type="button"
                           disabled={trabajando !== null}
                           onClick={() =>

@@ -72,10 +72,8 @@ export type MensajeGuardado = {
   readonly creadoEn: FechaHora;
 };
 
-export type AccionDeHacer =
-  | "tildar_hito"
-  | "crear_recordatorio"
-  | "registrar_egreso_desde_adjunto";
+/** `usar_operacion` es cualquier operación del registro; el nombre y la entrada viajan en los argumentos de la propuesta. */
+export type AccionDeHacer = "usar_operacion" | "registrar_egreso_desde_adjunto";
 
 export type EstadoDePropuesta =
   | "pendiente"
@@ -88,6 +86,8 @@ export type EstadoDePropuesta =
 export type FichaDePropuesta = {
   readonly titulo: string;
   readonly lineas: readonly string[];
+  /** Una operación que no se deshace desde el asistente: el botón «Sí» va en rojo. */
+  readonly destructiva?: boolean;
 };
 
 export type Propuesta = {
@@ -166,20 +166,18 @@ export type EjecucionDeAccion =
     }
   | { readonly ok: false; readonly mensaje: string };
 
+export type UsoDeOperacion =
+  | { readonly tipo: "dato"; readonly valor: ValorJson }
+  | {
+      readonly tipo: "propuesta";
+      readonly ficha: FichaDePropuesta;
+      readonly argumentos: ValorJson;
+    }
+  | { readonly tipo: "error"; readonly motivo: string };
+
 export type ArgumentosDeAgenda = {
   readonly desde: string;
   readonly hasta: string;
-};
-export type ArgumentosDeTildarHito = {
-  readonly servicio: string;
-  readonly hitoId: string;
-  readonly cumplido: boolean;
-};
-export type ArgumentosDeRecordatorio = {
-  readonly titulo: string;
-  readonly fecha: string;
-  readonly hora: string | null;
-  readonly paraTodos: boolean;
 };
 export type ArgumentosDeEgreso = {
   readonly adjuntoId: string;
@@ -195,14 +193,17 @@ export type ServiciosDelAsistente = {
   porPagar(persona: Persona): Promise<ValorJson>;
   agenda(persona: Persona, rango: ArgumentosDeAgenda): Promise<ValorJson>;
   facturado(persona: Persona, mes: string): Promise<ValorJson>;
-  prepararTildarHito(
+  /** Busca en el registro de operaciones (las mismas de la pantalla) por nombre y descripción: hasta 8, con el esquema de su entrada. */
+  buscarOperaciones(persona: Persona, texto: string): Promise<ValorJson>;
+  /**
+   * Una operación del registro: la lectura se ejecuta y devuelve su dato; una
+   * escritura o destructiva NO se ejecuta, queda validada como propuesta.
+   */
+  usarOperacion(
     persona: Persona,
-    argumentos: ArgumentosDeTildarHito,
-  ): Promise<PreparacionDeAccion>;
-  prepararRecordatorio(
-    persona: Persona,
-    argumentos: ArgumentosDeRecordatorio,
-  ): Promise<PreparacionDeAccion>;
+    nombre: string,
+    entrada: unknown,
+  ): Promise<UsoDeOperacion>;
   prepararEgreso(
     persona: Persona,
     argumentos: ArgumentosDeEgreso,

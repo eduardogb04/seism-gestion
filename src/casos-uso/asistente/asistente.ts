@@ -66,6 +66,8 @@ export type VistaDePropuesta = {
   readonly estado: EstadoDePropuesta;
   /** Se puede confirmar o cancelar ahora. */
   readonly vigente: boolean;
+  /** Una operación que no se deshace desde el asistente: «Sí» va en rojo. */
+  readonly destructiva: boolean;
 };
 
 export type VistaDeMensaje = {
@@ -249,6 +251,7 @@ export function crearAsistente(
       titulo: p.ficha.titulo,
       lineas: p.ficha.lineas,
       estado: p.estado,
+      destructiva: p.ficha.destructiva === true,
       vigente: p.estado === "pendiente" && esAnterior(reloj.ahora(), p.venceEn),
     };
   }
@@ -418,6 +421,12 @@ export function crearAsistente(
           ? respuesta(await sistema.facturado(persona, p.data.mes))
           : invalido(p.error);
       }
+      case "buscar_operaciones": {
+        const p = ESQUEMAS.buscar_operaciones.safeParse(crudo);
+        return p.success
+          ? respuesta(await sistema.buscarOperaciones(persona, p.data.texto))
+          : invalido(p.error);
+      }
       default:
         break;
     }
@@ -429,42 +438,51 @@ export function crearAsistente(
         propuesta: null,
       };
     }
-    if ((await pendienteVigente(persona.usuarioId)) !== null) {
-      return {
-        resultado: fallo(
-          "Ya hay una propuesta esperando la confirmación de la persona: que la confirme o la cancele antes de proponer otra.",
-        ),
-        propuesta: null,
-      };
-    }
+    const ocupada = async (): Promise<Ejecutada | null> =>
+      (await pendienteVigente(persona.usuarioId)) === null
+        ? null
+        : {
+            resultado: fallo(
+              "Ya hay una propuesta esperando la confirmación de la persona: que la confirme o la cancele antes de proponer otra.",
+            ),
+            propuesta: null,
+          };
     let preparacion: Awaited<
       ReturnType<ServiciosDelAsistente["prepararEgreso"]>
     >;
-    if (nombre === "tildar_hito") {
-      const p = ESQUEMAS.tildar_hito.safeParse(crudo);
+    if (nombre === "usar_operacion") {
+      const p = ESQUEMAS.usar_operacion.safeParse(crudo);
       if (!p.success) {
         return invalido(p.error);
       }
-      preparacion = await sistema.prepararTildarHito(persona, {
-        servicio: p.data.servicio,
-        hitoId: p.data.hito_id,
-        cumplido: p.data.cumplido,
-      });
-    } else if (nombre === "crear_recordatorio") {
-      const p = ESQUEMAS.crear_recordatorio.safeParse(crudo);
-      if (!p.success) {
-        return invalido(p.error);
+      const uso = await sistema.usarOperacion(
+        persona,
+        p.data.nombre,
+        p.data.entrada,
+      );
+      if (uso.tipo === "dato") {
+        return respuesta(uso.valor);
       }
-      preparacion = await sistema.prepararRecordatorio(persona, {
-        titulo: p.data.titulo,
-        fecha: p.data.fecha,
-        hora: p.data.hora,
-        paraTodos: p.data.para_todos,
-      });
+      if (uso.tipo === "error") {
+        return { resultado: fallo(uso.motivo), propuesta: null };
+      }
+      const hayOtra = await ocupada();
+      if (hayOtra !== null) {
+        return hayOtra;
+      }
+      preparacion = {
+        ok: true,
+        ficha: uso.ficha,
+        argumentos: uso.argumentos,
+      };
     } else {
       const p = ESQUEMAS.registrar_egreso_desde_adjunto.safeParse(crudo);
       if (!p.success) {
         return invalido(p.error);
+      }
+      const hayOtra = await ocupada();
+      if (hayOtra !== null) {
+        return hayOtra;
       }
       preparacion = await sistema.prepararEgreso(persona, {
         adjuntoId: p.data.adjunto_id,

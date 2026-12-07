@@ -38,26 +38,13 @@ export const ESQUEMAS = {
   facturado: z
     .object({ mes: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/) })
     .strict(),
-  tildar_hito: z
-    .object({
-      servicio: codigo,
-      hito_id: uuid,
-      cumplido: z.boolean(),
-    })
+  buscar_operaciones: z
+    .object({ texto: z.string().trim().min(2).max(120) })
     .strict(),
-  crear_recordatorio: z
+  usar_operacion: z
     .object({
-      titulo: z.string().trim().min(2).max(120),
-      fecha: dia,
-      hora: z
-        .string()
-        .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "La hora va como hh:mm.")
-        .nullish()
-        .transform((valor) => valor ?? null),
-      para_todos: z
-        .boolean()
-        .nullish()
-        .transform((valor) => valor ?? false),
+      nombre: z.string().trim().min(3).max(80),
+      entrada: z.record(z.string(), z.unknown()).default({}),
     })
     .strict(),
   registrar_egreso_desde_adjunto: z
@@ -86,11 +73,11 @@ export const CONSULTAS = [
   "por_pagar",
   "agenda",
   "facturado",
+  "buscar_operaciones",
 ] as const satisfies readonly NombreDeHerramienta[];
 
 export const ACCIONES_DE_HACER = [
-  "tildar_hito",
-  "crear_recordatorio",
+  "usar_operacion",
   "registrar_egreso_desde_adjunto",
 ] as const satisfies readonly (NombreDeHerramienta & AccionDeHacer)[];
 
@@ -163,40 +150,36 @@ export const DEFINICIONES: readonly DefinicionDeHerramienta[] = [
     ),
   },
   {
-    nombre: "tildar_hito",
+    nombre: "buscar_operaciones",
     descripcion:
-      "PROPONE tildar o destildar un hito de un servicio (no lo hace: la persona confirma). El hito_id sale de la herramienta servicio.",
+      "Busca, entre todo lo que el sistema sabe hacer, las operaciones que sirven para lo que pidió la persona (por ejemplo «proveedores», «recordatorio», «hito», «factura»). Devuelve hasta 8 con su nombre, para qué sirve, si lee o cambia datos y el esquema de lo que piden. Después se usan con usar_operacion.",
     parametros: objeto(
       {
-        servicio: CODIGO_JSON,
-        hito_id: { type: "string", description: "Id del hito." },
-        cumplido: {
-          type: "boolean",
-          description: "true para tildar, false para destildar.",
+        texto: {
+          type: "string",
+          description: "Palabras clave de lo que se quiere hacer o consultar.",
         },
       },
-      ["servicio", "hito_id", "cumplido"],
+      ["texto"],
     ),
   },
   {
-    nombre: "crear_recordatorio",
+    nombre: "usar_operacion",
     descripcion:
-      "PROPONE crear un recordatorio en el calendario (la persona confirma). Resolvé vos las fechas relativas («el viernes») a aaaa-mm-dd con la fecha de hoy.",
+      "Usa una operación que devolvió buscar_operaciones, con su entrada tal como la pide el esquema. Una lectura se ejecuta y devuelve los datos. Una que cambia algo NO lo cambia: arma una propuesta que la persona confirma con botones (vos no podés confirmar). Nunca inventes ids: buscalos antes con una lectura.",
     parametros: objeto(
       {
-        titulo: { type: "string" },
-        fecha: FECHA,
-        hora: {
+        nombre: {
           type: "string",
-          description: "hh:mm; omitila si no tiene hora.",
-        },
-        para_todos: {
-          type: "boolean",
           description:
-            "true si lo ve todo el equipo; false si es solo de la persona.",
+            "Nombre exacto de la operación, como modulo.verbo_objeto.",
+        },
+        entrada: {
+          type: "object",
+          description: "Los campos que pide el esquema de la operación.",
         },
       },
-      ["titulo", "fecha"],
+      ["nombre"],
     ),
   },
   {

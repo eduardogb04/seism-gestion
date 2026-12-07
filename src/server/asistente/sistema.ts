@@ -9,84 +9,58 @@
  * gente (títulos, clientes, hitos) llegan al modelo envueltos como dato por
  * el asistente; acá además se recortan.
  */
-import {
-  type LectorDeHitos,
-  prepararRecordatorio,
-  prepararTildarHito,
-} from "../../casos-uso/asistente/preparar.ts";
-import { diaDeLaSemana } from "../../dominio/asistente/fechas.ts";
-import { identificadorDesde } from "../../dominio/compartido/identificador.ts";
 import { armado } from "../../infraestructura/arranque/armado.ts";
-import type {
-  AccionDeHacer,
-  EjecucionDeAccion,
-  Persona,
-  ServiciosDelAsistente,
-} from "../../puertos/asistente.ts";
+import type { ServiciosDelAsistente } from "../../puertos/asistente.ts";
 import type { ValorJson } from "../../puertos/ia.ts";
 import { buscar } from "../busqueda.ts";
+import { OPERACIONES } from "../operaciones/registro.ts";
 import { ejecutarEgreso, prepararEgresoDeAdjunto } from "./egreso.ts";
+import { crearUsoDeOperaciones, type Resolutor } from "./operaciones.ts";
 
 const recorte = (texto: string | null | undefined, largo = 160): string =>
   (texto ?? "").slice(0, largo);
 
-function actorDe(persona: Persona) {
-  return {
-    tipo: "persona" as const,
-    usuarioId: identificadorDesde<"Usuario">(persona.usuarioId),
-  };
-}
-
-/** Hoy en la Argentina, `aaaa-mm-dd`, según el reloj de la app. */
-function hoy(): { fecha: string; dia: string } {
-  const a = armado().ia.reloj.ahora();
-  return {
-    fecha: `${String(a.anio).padStart(4, "0")}-${String(a.mes).padStart(2, "0")}-${String(a.dia).padStart(2, "0")}`,
-    dia: diaDeLaSemana(a.anio, a.mes, a.dia),
-  };
-}
-
-function lectorDeHitos(): LectorDeHitos {
+/** Los ids que muestra la ficha de una propuesta, resueltos con lo que hay en la base. */
+function resolutorDeBase(): Resolutor {
   const { prisma } = armado();
+  const sinBaja = { eliminadoEn: null };
   return {
-    async servicioPorCodigo(codigo) {
-      const s = await prisma.servicio.findFirst({
-        where: { codigo, eliminadoEn: null },
-        select: {
-          id: true,
-          codigo: true,
-          titulo: true,
-          cliente: { select: { razonSocial: true, nombreCorto: true } },
-        },
+    async servicio(id) {
+      const f = await prisma.servicio.findFirst({
+        where: { id, ...sinBaja },
+        select: { codigo: true, titulo: true },
       });
-      const etapa =
-        s === null ? null : (await armado().servicios.ver(s.id)).etapa;
-      return s === null || etapa === null
-        ? null
-        : {
-            id: s.id,
-            codigo: s.codigo,
-            titulo: s.titulo,
-            cliente: s.cliente.nombreCorto ?? s.cliente.razonSocial,
-            etapa,
-          };
+      return f === null ? null : `${f.codigo} · ${recorte(f.titulo, 80)}`;
     },
-    async hitoPorId(id) {
-      if (!/^[0-9a-f-]{36}$/i.test(id)) {
-        return null;
-      }
-      const h = await prisma.servicioHito.findFirst({
-        where: { id, eliminadoEn: null },
-        select: { id: true, servicioId: true, texto: true, realizadoEn: true },
+    async cliente(id) {
+      const f = await prisma.cliente.findFirst({
+        where: { id, ...sinBaja },
+        select: { razonSocial: true },
       });
-      return h === null
+      return f === null ? null : recorte(f.razonSocial, 80);
+    },
+    async proveedor(id) {
+      const f = await prisma.proveedor.findFirst({
+        where: { id, ...sinBaja },
+        select: { razonSocial: true },
+      });
+      return f === null ? null : recorte(f.razonSocial, 80);
+    },
+    async factura(id) {
+      const f = await prisma.factura.findFirst({
+        where: { id, ...sinBaja },
+        select: { numero: true, servicio: { select: { codigo: true } } },
+      });
+      return f === null ? null : `${f.numero} (${f.servicio.codigo})`;
+    },
+    async hito(id) {
+      const f = await prisma.servicioHito.findFirst({
+        where: { id, ...sinBaja },
+        select: { texto: true, servicio: { select: { codigo: true } } },
+      });
+      return f === null
         ? null
-        : {
-            id: h.id,
-            servicioId: h.servicioId,
-            texto: h.texto,
-            realizado: h.realizadoEn !== null,
-          };
+        : `${recorte(f.texto, 80)} (${f.servicio.codigo})`;
     },
   };
 }
@@ -98,6 +72,15 @@ function diasEntre(desde: string, hasta: string): number {
     (Date.parse(`${hasta}T00:00:00Z`) - Date.parse(`${desde}T00:00:00Z`)) /
       86_400_000,
   );
+}
+
+let uso: ReturnType<typeof crearUsoDeOperaciones> | undefined;
+function usoDeOperaciones() {
+  uso ??= crearUsoDeOperaciones({
+    operaciones: OPERACIONES,
+    resolutor: resolutorDeBase(),
+  });
+  return uso;
 }
 
 export function crearSistemaDelAsistente(): ServiciosDelAsistente {
@@ -258,27 +241,20 @@ export function crearSistemaDelAsistente(): ServiciosDelAsistente {
       return { mes, porMoneda };
     },
 
-    prepararTildarHito: (persona, argumentos) =>
-      prepararTildarHito(lectorDeHitos(), persona, argumentos),
+    buscarOperaciones: (_persona, texto) =>
+      Promise.resolve(usoDeOperaciones().buscar(texto)),
 
-    prepararRecordatorio: (persona, argumentos) => {
-      const { fecha } = hoy();
-      const [a, m, d] = argumentos.fecha.split("-").map(Number);
-      return Promise.resolve(
-        prepararRecordatorio(
-          persona,
-          argumentos,
-          { fecha },
-          diaDeLaSemana(a ?? 0, m ?? 1, d ?? 1),
-        ),
-      );
-    },
+    usarOperacion: (persona, nombre, entrada) =>
+      usoDeOperaciones().usar(persona, nombre, entrada),
 
     prepararEgreso: (persona, argumentos) =>
       prepararEgresoDeAdjunto(persona, argumentos),
 
     async ejecutar(persona, accion, argumentos, propuestaId) {
-      const hecho = await ejecutarAccion(persona, accion, argumentos);
+      const hecho =
+        accion === "usar_operacion"
+          ? await usoDeOperaciones().ejecutar(persona, argumentos)
+          : await ejecutarEgreso(persona, argumentos);
       if (hecho.ok) {
         // «<persona>, vía asistente»: queda en la auditoría junto a lo que cambió.
         await armado().prisma.auditoria.create({
@@ -306,91 +282,4 @@ export function crearSistemaDelAsistente(): ServiciosDelAsistente {
       return adjunto === null ? null : recorte(adjunto.nombre, 80);
     },
   };
-}
-
-function objeto(valor: ValorJson): { readonly [clave: string]: ValorJson } {
-  return typeof valor === "object" && valor !== null && !Array.isArray(valor)
-    ? (valor as { readonly [clave: string]: ValorJson })
-    : {};
-}
-
-async function ejecutarAccion(
-  persona: Persona,
-  accion: AccionDeHacer,
-  argumentos: ValorJson,
-): Promise<EjecucionDeAccion> {
-  const a = objeto(argumentos);
-  const { prisma, planificacion, recordatorios, sucesos } = armado();
-  const actor = actorDe(persona);
-
-  if (accion === "tildar_hito") {
-    const codigo = String(a.codigo ?? "");
-    const cumplido = a.cumplido === true;
-    // Se vuelve a validar contra la base justo antes de escribir.
-    const control = await prepararTildarHito(lectorDeHitos(), persona, {
-      servicio: codigo,
-      hitoId: String(a.hitoId ?? ""),
-      cumplido,
-    });
-    if (!control.ok) {
-      return { ok: false, mensaje: control.motivo };
-    }
-    const hitoId = String(a.hitoId);
-    const servicioId = String(a.servicioId);
-    await planificacion.cambiarRealizadoDeHito(actor, hitoId, cumplido);
-    const hito = await prisma.servicioHito.findUnique({
-      where: { id: hitoId },
-      select: { texto: true, servicio: { select: { clienteId: true } } },
-    });
-    if (!cumplido && hito !== null) {
-      // Como en la pantalla: destildar deja una observación en el servicio.
-      await sucesos.crear(
-        actor,
-        { clienteId: hito.servicio.clienteId, servicioId },
-        {
-          fecha: hoy().fecha,
-          texto: `Hito "${hito.texto}" destildado desde el asistente.`,
-          tipo: "observacion",
-        },
-      );
-    }
-    return {
-      ok: true,
-      mensaje: `El hito «${hito?.texto ?? ""}» quedó ${cumplido ? "tildado" : "sin tildar"}.`,
-      enlace: `/servicios/${servicioId}`,
-    };
-  }
-
-  if (accion === "crear_recordatorio") {
-    const creado = await recordatorios.crear(actor, {
-      titulo: String(a.titulo ?? ""),
-      tipo: "recordatorio",
-      fecha: String(a.fecha ?? ""),
-      hora: typeof a.hora === "string" ? a.hora : "",
-      duracionMinutos: "",
-      lugar: "",
-      descripcion: "",
-      repeticion: "no",
-      repetirHasta: "",
-      avisoDias: "0",
-      visibilidad: a.paraTodos === true ? "todos" : "yo",
-      clienteId: "",
-      servicioId: "",
-    });
-    if (!creado.ok) {
-      return {
-        ok: false,
-        mensaje:
-          Object.values(creado.errores)[0] ??
-          "No se pudo crear el recordatorio.",
-      };
-    }
-    return {
-      ok: true,
-      mensaje: "El recordatorio quedó en el calendario.",
-      enlace: `/calendario/recordatorio/${creado.id}`,
-    };
-  }
-
-  return ejecutarEgreso(persona, argumentos);
 }

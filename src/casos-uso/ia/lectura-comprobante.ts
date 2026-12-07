@@ -21,7 +21,7 @@ import type { ValorJson } from "../../puertos/ia.ts";
 
 export const PERFIL_COMPROBANTE = "lectura-comprobante";
 export const PERFIL_RETENCION = "lectura-retencion";
-export const VERSION_PROMPT_COMPROBANTE = "comprobante-2026-12-02.2";
+export const VERSION_PROMPT_COMPROBANTE = "comprobante-2026-12-02.3";
 export const VERSION_PROMPT_RETENCION = "retencion-2026-12-02.1";
 
 const TIPOS = [
@@ -93,6 +93,9 @@ export const esquemaLecturaComprobante = z.strictObject({
     .nullable(),
   emisorCuit: texto(20),
   emisorRazonSocial: texto(120),
+  emisorPais: texto(80).describe(
+    "Nombre del país que figura en el domicilio del emisor, tal como está impreso. Si no figura, null.",
+  ),
   receptorCuit: texto(20),
   moneda: z.enum(["ARS", "USD"]).nullable(),
   tipoCambio: z.number().min(0).max(10_000_000).nullable(),
@@ -230,6 +233,7 @@ export function lecturaDeComprobante(
     vencimiento: salida.vencimiento,
     emisorCuit: soloDigitos(salida.emisorCuit),
     emisorRazonSocial: salida.emisorRazonSocial,
+    emisorPais: salida.emisorPais,
     receptorCuit: soloDigitos(salida.receptorCuit),
     moneda: salida.moneda,
     tipoCambio:

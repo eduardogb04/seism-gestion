@@ -43,6 +43,7 @@ import {
   nombreDeConcepto,
   nombreDeTipoDeComprobanteEgreso,
 } from "../../dominio/egresos/desglose.ts";
+import { esFacturaDelExterior } from "../../dominio/egresos/exterior.ts";
 import type { GeneradorId } from "../../puertos/generador-id.ts";
 import type { RegistroAbm } from "../../puertos/repositorios/abm.ts";
 import type {
@@ -321,6 +322,9 @@ export function crearCasosUsoDetalleFiscal({
           catalogo.AUT_0009,
         );
         const egreso = await egresoVigente(repos, egresoId);
+        if (esFacturaDelExterior(egreso.valor.tipoComprobante)) {
+          throw nuevoError(catalogo.DOM_0048, { egresoId });
+        }
         await reemplazarDesglose(
           repos,
           actor,

@@ -181,6 +181,9 @@ export function LectorDeComprobante({
               {aviso}
             </p>
           ))}
+          {estado.lectura.paisSugerido === null ? null : (
+            <p>País sugerido del prestador: {estado.lectura.paisSugerido}.</p>
+          )}
           {estado.lectura.dudosos.length > 0 ? (
             <p className="text-aviso">
               Mirá con cuidado:{" "}

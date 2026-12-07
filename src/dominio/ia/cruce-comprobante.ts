@@ -10,6 +10,11 @@ import type {
   ConceptoDeDesglose,
   FilaDeDesglose,
 } from "../egresos/desglose.ts";
+import {
+  esFacturaDelExterior,
+  reconocerPaisDelExterior,
+  TIPO_FACTURA_DEL_EXTERIOR,
+} from "../egresos/exterior.ts";
 import { type DatosQr, monedaDeArca, tipoDeArca } from "./qr-arca.ts";
 
 export type Confianza = "alta" | "media" | "baja";
@@ -32,6 +37,7 @@ export type LecturaComprobante = {
   readonly vencimiento: string | null;
   readonly emisorCuit: string | null;
   readonly emisorRazonSocial: string | null;
+  readonly emisorPais?: string | null;
   readonly receptorCuit: string | null;
   readonly moneda: "ARS" | "USD" | null;
   readonly tipoCambio: string | null;
@@ -59,6 +65,7 @@ export type ComprobanteCruzado = {
   readonly vencimiento: string | null;
   readonly emisorCuit: string | null;
   readonly emisorRazonSocial: string | null;
+  readonly pais: string | null;
   readonly moneda: "ARS" | "USD" | null;
   readonly tipoCambio: string | null;
   readonly totalCentavos: bigint | null;
@@ -366,7 +373,14 @@ export function cruzarComprobante(entrada: {
     );
   }
 
-  if (emisorCuit !== null && normalizarCuit(emisorCuit) === null) {
+  const cuitValido = emisorCuit !== null && normalizarCuit(emisorCuit) !== null;
+  if (qr === null && moneda === "USD" && !cuitValido) {
+    tipo = TIPO_FACTURA_DEL_EXTERIOR;
+    emisorCuit = null;
+  }
+  const exterior = esFacturaDelExterior(tipo);
+
+  if (emisorCuit !== null && !cuitValido) {
     avisos.push(
       "El CUIT del proveedor tiene un dígito verificador que no cierra: puede estar mal leído.",
     );
@@ -401,7 +415,7 @@ export function cruzarComprobante(entrada: {
     if (desglose.length === 0) {
       dudosos.add("desglose");
     }
-  } else if (tipo !== null) {
+  } else if (tipo !== null && !exterior) {
     avisos.push(
       "Este comprobante no da crédito fiscal de IVA: se carga el total como gasto, sin desglose.",
     );
@@ -457,6 +471,7 @@ export function cruzarComprobante(entrada: {
         : null,
     emisorCuit,
     emisorRazonSocial,
+    pais: exterior ? reconocerPaisDelExterior(lectura.emisorPais ?? "") : null,
     moneda,
     tipoCambio,
     totalCentavos: total,

@@ -316,6 +316,13 @@ export const catalogo = definirCatalogo({
       "Una nota de crédito no se cobra: no tiene saldo propio, baja el del comprobante al que está asociada.",
     queHacer: "Registrá el cobro en el comprobante asociado.",
   },
+  DOM_0048: {
+    codigo: "DOM-0048",
+    tipo: "persona",
+    descripcion:
+      "Las facturas del exterior no usan atajos: cargá el IVA ingresado en su bloque",
+    queHacer: "Completá el bloque «Factura del exterior».",
+  },
   AUT_0001: {
     codigo: "AUT-0001",
     tipo: "persona",

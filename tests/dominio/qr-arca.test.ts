@@ -100,6 +100,43 @@ test("cuitValido usa el módulo 11", () => {
 
 describe("cruzarComprobante", () => {
   const qr = leerQrArca(qrDe(OFICIAL));
+  test.each([
+    { moneda: "USD", cuit: null, tipo: "factura_exterior" },
+    { moneda: "USD", cuit: "30000000008", tipo: "factura_exterior" },
+    { moneda: "USD", cuit: "30000000007", tipo: "factura_a" },
+    { moneda: "ARS", cuit: null, tipo: "factura_a" },
+    { moneda: null, cuit: null, tipo: "factura_a" },
+  ] as const)(
+    "propone $tipo con moneda $moneda y CUIT $cuit",
+    ({ moneda, cuit, tipo }) => {
+      const cruzado = cruzarComprobante({
+        lectura: { ...vacia, tipo: "factura_a", moneda, emisorCuit: cuit },
+        qr: null,
+        qrAjeno: false,
+        cuitPropio: null,
+      });
+      expect(cruzado.tipo).toBe(tipo);
+      if (tipo === "factura_exterior") {
+        expect(cruzado.emisorCuit).toBeNull();
+        expect(cruzado.avisos).toEqual([]);
+      }
+    },
+  );
+
+  test.each([
+    ["United States", "estados_unidos"],
+    ["PAÍSES BAJOS", "paises_bajos"],
+    ["Atlantis", null],
+  ])("reconoce el país del emisor %s como %s", (emisorPais, pais) => {
+    const cruzado = cruzarComprobante({
+      lectura: { ...vacia, tipo: "factura_b", moneda: "USD", emisorPais },
+      qr: null,
+      qrAjeno: false,
+      cuitPropio: null,
+    });
+    expect(cruzado.pais).toBe(pais);
+  });
+
   test("el QR gana y avisa de lo que no coincide", () => {
     const cruzado = cruzarComprobante({
       lectura: {

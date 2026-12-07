@@ -14,6 +14,7 @@ const BUENA = {
   vencimiento: null,
   emisorCuit: "30000000007",
   emisorRazonSocial: "Ferretería\u0000 Ejemplo",
+  emisorPais: null,
   receptorCuit: null,
   moneda: "ARS",
   tipoCambio: null,

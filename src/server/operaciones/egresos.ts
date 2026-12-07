@@ -9,6 +9,7 @@ import { z } from "zod";
 import { cabecerasDe } from "../../casos-uso/abm/definicion.ts";
 import { EGRESOS } from "../../casos-uso/abm/egresos.ts";
 import { armado } from "../../infraestructura/arranque/armado.ts";
+import { guardarDatosDelExterior } from "../egresos-exterior.ts";
 import { generarPendientes } from "../gastos-recurrentes.ts";
 import {
   aceptado,
@@ -104,6 +105,42 @@ export const guardarDetalleFiscal = definirOperacion({
       }
     });
     aceptado(await armado().detalleFiscal.guardar(actor, egresoId, escrito));
+    return { ok: true as const };
+  },
+});
+
+export const guardarDatosDelExteriorDeEgreso = definirOperacion({
+  nombre: "egresos.guardar_datos_del_exterior",
+  descripcion:
+    "Guarda los datos de una factura del exterior (egreso de tipo factura_exterior): país del prestador (clave de la lista de ARCA u otro), CUIT país, NIF y el IVA de la importación en pesos: forma (vep o percibido), fecha de ingreso (aaaa-mm-dd), importe, CUIT de la entidad de pago, número de VEP o liquidación y crédito computable (por defecto, el importe). Sin forma de IVA, no hay crédito fiscal. Reemplaza lo anterior.",
+  tipo: "escritura",
+  usaIa: false,
+  entrada: z
+    .object({
+      egresoId: ID,
+      pais: z.string().max(40).optional(),
+      cuitPais: z.string().max(20).optional(),
+      nif: z.string().max(40).optional(),
+      ivaForma: z.string().max(20).optional(),
+      ivaFecha: z.string().max(10).optional(),
+      ivaImporte: NUMERO.optional(),
+      ivaCuitEntidad: z.string().max(20).optional(),
+      ivaReferencia: z.string().max(80).optional(),
+      credito: NUMERO.optional(),
+    })
+    .strict(),
+  async ejecutar({ actor }, { egresoId, ...campos }) {
+    aceptado(
+      await guardarDatosDelExterior(
+        actor,
+        egresoId,
+        Object.fromEntries(
+          Object.entries(campos)
+            .filter(([, valor]) => valor !== undefined)
+            .map(([clave, valor]) => [clave, String(valor)]),
+        ),
+      ),
+    );
     return { ok: true as const };
   },
 });
@@ -242,6 +279,7 @@ export const OPERACIONES_DE_EGRESOS: readonly Operacion[] = [
   registrarPagoDeEgreso,
   anularPagoDeEgreso,
   guardarDetalleFiscal,
+  guardarDatosDelExteriorDeEgreso,
   aplicarAtajoFiscal,
   listarEgresos,
   verPagosDeEgreso,

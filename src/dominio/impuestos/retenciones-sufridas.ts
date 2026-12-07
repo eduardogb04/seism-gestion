@@ -4,6 +4,7 @@
  * facturas (compras), en pesos. Es crédito a favor de SeisM para IVA e IIBB.
  */
 
+import type { FilaDeImportacion } from "./importacion-servicios.ts";
 import type { FilaDeCompra } from "./libro-compras.ts";
 import { aPesos, type CambioDeComprobante, mesDelDia } from "./pesos.ts";
 
@@ -63,6 +64,7 @@ export function armarRetenciones(
   cobros: readonly CobroConRetencion[],
   compras: readonly FilaDeCompra[],
   mes: string,
+  importaciones: readonly FilaDeImportacion[] = [],
 ): RetencionesDelMes {
   const filas: FilaDeRetencion[] = [];
   for (const cobro of cobros) {
@@ -133,6 +135,38 @@ export function armarRetenciones(
       });
     }
   }
+  // La percepción RG 5617 es a cuenta de Ganancias: nunca va al IVA.
+  const conPercepcion = [
+    ...compras.map((c) => ({ ...c, ganancias: c.percepcionGanancias })),
+    ...importaciones
+      .filter((i) => i.periodo === mes)
+      .map((i) => ({
+        id: i.id,
+        proveedor: i.proveedor,
+        fecha: i.fecha,
+        numero: i.numero,
+        comprobanteId: i.comprobanteId,
+        sinTipoDeCambio: i.sinTipoDeCambio,
+        ganancias: i.percepcionGanancias,
+      })),
+  ];
+  for (const c of conPercepcion) {
+    if (c.ganancias !== 0n) {
+      filas.push({
+        origen: "percepcion",
+        tipo: "ganancias",
+        jurisdiccion: null,
+        certificado: null,
+        contraparte: c.proveedor,
+        fecha: c.fecha,
+        comprobante: c.numero,
+        importe: c.ganancias,
+        documentoId: c.comprobanteId,
+        enlace: `/egresos/${c.id}`,
+        sinTipoDeCambio: c.sinTipoDeCambio,
+      });
+    }
+  }
   filas.sort((a, b) => a.fecha.localeCompare(b.fecha));
   const de = (origen: string, tipo: string) =>
     filas
@@ -163,6 +197,8 @@ export interface ParaRevisar {
   readonly egresosASinDesglose: readonly ItemParaRevisar[];
   readonly retencionesSinDetalle: readonly ItemParaRevisar[];
   readonly retencionesIibbSinJurisdiccion: readonly ItemParaRevisar[];
+  /** Facturas del exterior sin IVA ingresado (B3). */
+  readonly importacionSinIva: readonly ItemParaRevisar[];
   /** Egresos del mes sin tipo de comprobante: no entran al libro. */
   readonly egresosSinTipo: number;
 }

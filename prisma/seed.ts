@@ -169,6 +169,7 @@ export async function sembrar(
     await sembrarServicios(prisma, opciones);
     await sembrarEgresos(prisma, opciones);
     await sembrarPagos(prisma, opciones.reloj);
+    await sembrarFacturaDelExterior(prisma);
     await sembrarCotizaciones(prisma, actorSemilla(), opciones);
     await sembrarOrdenesYFacturas(prisma, actorSemilla(), opciones);
     await sembrarCobros(prisma, actorSemilla(), opciones);
@@ -959,6 +960,7 @@ async function sembrarEgresos(
               telefono: null,
               clienteId: cliente.id,
               condicionIva: null,
+              delExterior: false,
               observaciones: null,
               paraRevisar: false,
               id: identificadorDesde<string>(
@@ -1303,5 +1305,73 @@ async function sembrarServicios(
         );
       }
     }
+  });
+}
+
+/** B3: una factura del exterior de ejemplo (USD 20, con VEP) de un proveedor ficticio; se carga una sola vez. */
+async function sembrarFacturaDelExterior(prisma: PrismaClient): Promise<void> {
+  const ahora = new Date("2026-12-07T12:00:00.000Z");
+  const dia = (texto: string) => new Date(`${texto}T00:00:00.000Z`);
+  const actor = { tipo: "sistema", proceso: "db-seed" } as const;
+  await prisma.$transaction(async (tx) => {
+    if (
+      (await tx.proveedor.findFirst({
+        where: { razonSocial: "Software Ejemplo Inc." },
+      })) !== null
+    ) {
+      return;
+    }
+    const centro = await tx.centroCosto.findFirst({
+      where: { eliminadoEn: null },
+      orderBy: { nombre: "asc" },
+    });
+    if (centro === null) {
+      return;
+    }
+    const auditoria = {
+      creadoEn: ahora,
+      creadoPor: actor,
+      actualizadoEn: ahora,
+      actualizadoPor: actor,
+    };
+    const proveedor = await tx.proveedor.create({
+      data: {
+        razonSocial: "Software Ejemplo Inc.",
+        delExterior: true,
+        ...auditoria,
+      },
+    });
+    const egreso = await tx.egreso.create({
+      data: {
+        fecha: dia("2026-11-10"),
+        concepto: "Suscripción de software (ejemplo)",
+        centroCostoId: centro.id,
+        proveedorId: proveedor.id,
+        numeroComprobante: "INV-1001",
+        importeCentavos: 2000n,
+        importeMoneda: "USD",
+        cambioNumerador: 1200n,
+        cambioDenominador: 1n,
+        cambioFuente: "Cotización de ejemplo",
+        tipoComprobante: "factura_exterior",
+        periodoFiscal: "2026-11",
+        ...auditoria,
+      },
+    });
+    await tx.egresoExterior.create({
+      data: {
+        egresoId: egreso.id,
+        pais: "estados_unidos",
+        cuitPais: "",
+        nif: "NIF-EJEMPLO",
+        ivaForma: "vep",
+        ivaFecha: dia("2026-11-20"),
+        ivaImporteCentavos: 504_000n,
+        ivaReferencia: "VEP 0001",
+        creditoCentavos: 504_000n,
+        actualizadoEn: ahora,
+        actualizadoPor: actor,
+      },
+    });
   });
 }

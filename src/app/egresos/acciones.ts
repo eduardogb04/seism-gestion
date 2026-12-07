@@ -114,6 +114,25 @@ export async function guardarDetalleFiscal(
   return { escrito, errores: {}, hecho: true };
 }
 
+/** Los datos de la factura del exterior (B3): país, NIF y el IVA de la importación. */
+export async function guardarDatosDelExterior(
+  egresoId: string,
+  _previo: EstadoFormulario,
+  formulario: FormData,
+): Promise<EstadoFormulario> {
+  const escrito = escritoEn(formulario);
+  const op = operaciones.guardarDatosDelExteriorDeEgreso;
+  const resultado = await ejecutarDesdePantalla(op, {
+    ...soloCamposDe(op.entrada, escrito),
+    egresoId,
+  });
+  if (!resultado.ok) {
+    return rechazo(escrito, resultado);
+  }
+  await volverEnElLugar(`/egresos/${egresoId}`, { conParametros: true });
+  return { escrito, errores: {}, hecho: true };
+}
+
 /** Un atajo del desglose: completa las líneas desde el total y refresca la pantalla. */
 export async function aplicarAtajoFiscal(
   egresoId: string,

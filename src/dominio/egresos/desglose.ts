@@ -30,6 +30,8 @@ export const TIPOS_DE_COMPROBANTE_EGRESO = [
   { valor: "nd_b", etiqueta: "Nota de débito B" },
   { valor: "nd_c", etiqueta: "Nota de débito C" },
   { valor: "ticket", etiqueta: "Ticket" },
+  { valor: "tique_factura_a", etiqueta: "Tique factura A" },
+  { valor: "liquidacion_a", etiqueta: "Liquidación A" },
   { valor: "recibo", etiqueta: "Recibo" },
   { valor: "liquidacion", etiqueta: "Liquidación" },
   { valor: "factura_exterior", etiqueta: "Factura del exterior" },
@@ -52,9 +54,13 @@ export function nombreDeTipoDeComprobanteEgreso(valor: string): string {
   );
 }
 
-/** Solo la factura A discrimina IVA y da crédito fiscal (las notas A también, pero se cargan a mano). */
+/** Factura, tique factura y liquidación A dan crédito fiscal (las notas A se cargan a mano). */
 export function esFacturaA(tipo: string | null): boolean {
-  return tipo === "factura_a";
+  return (
+    tipo === "factura_a" ||
+    tipo === "tique_factura_a" ||
+    tipo === "liquidacion_a"
+  );
 }
 
 export const CONCEPTOS_DE_DESGLOSE = [

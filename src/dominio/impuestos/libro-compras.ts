@@ -7,6 +7,7 @@
  */
 
 import { numeroFiscalConGuion } from "../compartido/fiscal.ts";
+import { esFacturaA } from "../egresos/desglose.ts";
 import { aPesos, type CambioDeComprobante, mesDelDia } from "./pesos.ts";
 
 export interface LineaDeDesglose {
@@ -95,6 +96,8 @@ export interface LibroDeCompras {
 
 const TIPOS_CON_COMPROBANTE = new Set([
   "factura_a",
+  "tique_factura_a",
+  "liquidacion_a",
   "factura_b",
   "factura_c",
   "nc_a",
@@ -111,7 +114,7 @@ export const tieneComprobante = (tipo: string | null): boolean =>
 
 /** Las A discriminan IVA y dan crédito fiscal. */
 export const esDeTipoA = (tipo: string | null): boolean =>
-  tipo === "factura_a" || tipo === "nc_a" || tipo === "nd_a";
+  esFacturaA(tipo) || tipo === "nc_a" || tipo === "nd_a";
 
 const esNotaDeCredito = (tipo: string): boolean => tipo.startsWith("nc_");
 

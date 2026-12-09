@@ -155,7 +155,7 @@ function LibroDeCompras({ datos }: { readonly datos: ImpuestosDelMes }) {
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <span className="min-w-0">
                 <Enlace href={`/egresos/${f.id}`}>
-                  {f.tipo.replace("_", " ").toUpperCase()} {f.numero}
+                  {f.tipo.replaceAll("_", " ").toUpperCase()} {f.numero}
                 </Enlace>
                 <span className="ml-2 text-texto-2">{f.proveedor}</span>
                 {f.sinDetalle ? (

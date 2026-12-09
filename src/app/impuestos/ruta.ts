@@ -2,6 +2,7 @@ export const PESTANAS = [
   ["resumen", "Resumen"],
   ["ventas", "Ventas"],
   ["compras", "Compras"],
+  ["arca", "Cruce con ARCA"],
   ["iva", "IVA"],
   ["iibb", "IIBB"],
   ["retenciones", "Retenciones"],
@@ -19,5 +20,5 @@ export const rutaDe = (mes: string, ver: Pestana) =>
 /** Un exporte del mes. */
 export const rutaDeExporte = (
   mes: string,
-  que: "excel" | "libro-iva" | "zip",
+  que: "excel" | "libro-iva" | "zip" | "faltantes-arca",
 ) => `/impuestos/exportar?mes=${mes}&que=${que}`;

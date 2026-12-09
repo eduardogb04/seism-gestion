@@ -621,6 +621,58 @@ model CentroCosto {
   @@map("centros_costo")
 }
 
+model CruceArca {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  mes String
+  desde DateTime @db.Date
+  hasta DateTime @db.Date
+  nombreArchivo String @map("nombre_archivo")
+  documentoId String @map("documento_id") @db.Uuid
+  documento Documento @relation(fields: [documentoId], references: [id], onDelete: Restrict)
+  cuitReceptor String @map("cuit_receptor")
+  lineas CruceArcaLinea[]
+  creadoEn DateTime @map("creado_en") @db.Timestamptz(3)
+  creadoPor Json @map("creado_por") @db.JsonB
+  actualizadoEn DateTime @map("actualizado_en") @db.Timestamptz(3)
+  actualizadoPor Json @map("actualizado_por") @db.JsonB
+
+  @@index([mes, creadoEn])
+  @@map("cruces_arca")
+}
+
+model CruceArcaLinea {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  cruceId String @map("cruce_id") @db.Uuid
+  cruce CruceArca @relation(fields: [cruceId], references: [id], onDelete: Restrict)
+  fila Int
+  clave String
+  fecha DateTime @db.Date
+  codigoTipo String @map("codigo_tipo")
+  textoTipo String @map("texto_tipo")
+  puntoVenta Int @map("punto_venta")
+  numero Int
+  cuit String
+  razonSocial String @map("razon_social")
+  moneda String
+  netoCentavos BigInt @map("neto_centavos")
+  noGravadoCentavos BigInt @map("no_gravado_centavos")
+  exentoCentavos BigInt @map("exento_centavos")
+  ivaCentavos BigInt @map("iva_centavos")
+  totalCentavos BigInt @map("total_centavos")
+  estado String
+  motivo String?
+  egresoId String? @map("egreso_id") @db.Uuid
+  egreso Egreso? @relation(fields: [egresoId], references: [id], onDelete: Restrict)
+  creadoEn DateTime @map("creado_en") @db.Timestamptz(3)
+  creadoPor Json @map("creado_por") @db.JsonB
+  actualizadoEn DateTime @map("actualizado_en") @db.Timestamptz(3)
+  actualizadoPor Json @map("actualizado_por") @db.JsonB
+
+  @@unique([cruceId, fila])
+  @@index([clave])
+  @@map("cruces_arca_lineas")
+}
+
 model Egreso {
   id                      String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   fecha                   DateTime         @db.Date
@@ -659,6 +711,7 @@ model Egreso {
   eliminadoEn             DateTime?        @map("eliminado_en") @db.Timestamptz(3)
   eliminadoPor            Json?            @map("eliminado_por") @db.JsonB
   importes                EgresoImporte[]
+  lineasCruceArca         CruceArcaLinea[]
   exterior                EgresoExterior?
   pagos                   Pago[]
   liquidacionesSueldos    Liquidacion[]    @relation("egresoSueldos")
@@ -1127,6 +1180,7 @@ model Documento {
   capturasDeReportes     Reporte[]
   acusesDeObligaciones   ObligacionVencimiento[]
   cierreDeMes            CierreDeMes?
+  crucesArca             CruceArca[]
 
   @@map("documentos")
 }

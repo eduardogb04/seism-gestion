@@ -5,12 +5,14 @@
  */
 
 import { evaluarAccesoDeAdministrador } from "../../../casos-uso/sesion/acceso.ts";
+import { excelSoloSistema } from "../../../server/impuestos/cruce-arca.ts";
 import { leerImpuestosDelMes } from "../../../server/impuestos.ts";
 import {
   excelDelMes,
   libroIvaDelMes,
   zipDelMes,
 } from "../../../server/impuestos-exporte.ts";
+import { RechazoPorCampos } from "../../../server/operaciones/operacion.ts";
 import { sesionActual } from "../../(auth)/sesion-de-cookie.ts";
 
 export const dynamic = "force-dynamic";
@@ -32,7 +34,6 @@ export async function GET(pedido: Request): Promise<Response> {
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(mes)) {
     return new Response("Mes inválido", { status: 400 });
   }
-  const datos = await leerImpuestosDelMes(mes);
   const archivo = (bytes: Buffer, tipo: string, nombre: string) =>
     new Response(new Uint8Array(bytes), {
       headers: {
@@ -42,6 +43,22 @@ export async function GET(pedido: Request): Promise<Response> {
         "Cache-Control": "private, no-store",
       },
     });
+  if (que === "faltantes-arca") {
+    try {
+      return archivo(
+        await excelSoloSistema(mes),
+        XLSX,
+        `Comprobantes faltantes en ARCA - ${mes}.xlsx`,
+      );
+    } catch (error) {
+      if (error instanceof RechazoPorCampos)
+        return new Response("Subí el Excel de ARCA para este mes.", {
+          status: 404,
+        });
+      throw error;
+    }
+  }
+  const datos = await leerImpuestosDelMes(mes);
   if (que === "excel") {
     return archivo(excelDelMes(datos), XLSX, `SeisM-impuestos-${mes}.xlsx`);
   }

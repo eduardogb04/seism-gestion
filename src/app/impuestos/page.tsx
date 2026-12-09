@@ -14,6 +14,7 @@ import {
 import { connection } from "next/server.js";
 import { nombreDelPeriodo } from "../../casos-uso/compartido/para-pantallas.ts";
 import { ultimoCierre } from "../../server/cierre-de-mes.ts";
+import { leerCruce } from "../../server/impuestos/cruce-arca.ts";
 import { desplazarMes, leerImpuestosDelMes } from "../../server/impuestos.ts";
 import { hoyISO } from "../_inicio/formato.ts";
 import { Boton, clasesDeBoton } from "../_ui/boton.tsx";
@@ -22,6 +23,7 @@ import { ErrorEnPantalla } from "../_ui/error-en-pantalla.tsx";
 import { Marco } from "../_ui/marco.tsx";
 import { Tarjeta } from "../_ui/tarjeta.tsx";
 import { accesoDeAdministrador } from "../(auth)/sesion-actual.ts";
+import { PestanaCruceArca } from "./pestana-cruce-arca.tsx";
 import { PestanaResumen } from "./pestana-resumen.tsx";
 import {
   PestanaIibb,
@@ -61,9 +63,10 @@ export default async function Impuestos({ searchParams }: Props) {
     : desplazarMes(hoyISO().slice(0, 7), -1);
   const verPedido = unico(parametros.ver);
   const ver = esPestana(verPedido) ? verPedido : "resumen";
-  const [datos, cierre] = await Promise.all([
+  const [datos, cierre, cruce] = await Promise.all([
     leerImpuestosDelMes(mes),
     ultimoCierre(mes),
+    ver === "arca" ? leerCruce(mes) : null,
   ]);
 
   return (
@@ -199,6 +202,13 @@ export default async function Impuestos({ searchParams }: Props) {
         {ver === "resumen" ? <PestanaResumen datos={datos} /> : null}
         {ver === "ventas" ? <PestanaVentas datos={datos} /> : null}
         {ver === "compras" ? <PestanaCompras datos={datos} /> : null}
+        {ver === "arca" ? (
+          <PestanaCruceArca
+            mes={mes}
+            cruce={cruce}
+            descartesDeVista={parametros.noEs}
+          />
+        ) : null}
         {ver === "iva" ? <PestanaIva datos={datos} /> : null}
         {ver === "iibb" ? <PestanaIibb datos={datos} /> : null}
         {ver === "retenciones" ? <PestanaRetenciones datos={datos} /> : null}

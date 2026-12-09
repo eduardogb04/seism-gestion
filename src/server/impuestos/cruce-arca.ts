@@ -16,6 +16,7 @@ import {
   crearImporte,
   formatearMonto,
 } from "../../dominio/compartido/importe.ts";
+import { nombreDelPeriodo } from "../../dominio/gastos-recurrentes/periodos.ts";
 import {
   claveDe,
   cruzar,
@@ -62,16 +63,25 @@ export async function subirCruce(
   const ultima = fechas.at(-1);
   if (!primera || !ultima)
     throw rechazoDeMensaje("El archivo no tiene comprobantes.");
-  // Meses enteros: ARCA lista desde el primer comprobante emitido, pero un egreso del día 1 o
-  // de fin de mes sin pareja en el archivo también tiene que aparecer como «solo en el sistema».
-  const [anioFin, mesFin] = ultima.split("-").map(Number);
+  // Un cruce es de un mes: el elegido arriba en la pantalla. En diciembre se hace el libro de
+  // noviembre, así que es fácil subir el archivo con el mes equivocado: se rechaza con aviso.
+  const delArchivo = primera.slice(0, 7);
+  if (delArchivo !== ultima.slice(0, 7))
+    throw rechazoDeMensaje(
+      "El Excel trae comprobantes de más de un mes. Bajá de ARCA un solo mes y subilo en ese mes.",
+    );
+  if (delArchivo !== mes)
+    throw rechazoDeMensaje(
+      `Este Excel es de ${nombreDelPeriodo(delArchivo)}. Elegí ${nombreDelPeriodo(delArchivo)} arriba y subilo de nuevo.`,
+    );
+  // El mes entero: un egreso del día 1 o de fin de mes sin pareja en el archivo también tiene
+  // que aparecer como «solo en el sistema».
+  const [anio, numeroDeMes] = mes.split("-").map(Number);
   const ultimoDia = new Date(
-    Date.UTC(anioFin ?? 0, mesFin ?? 1, 0),
+    Date.UTC(anio ?? 0, numeroDeMes ?? 1, 0),
   ).getUTCDate();
-  const desde = aFecha(`${primera.slice(0, 7)}-01`);
-  const hasta = aFecha(
-    `${ultima.slice(0, 7)}-${String(ultimoDia).padStart(2, "0")}`,
-  );
+  const desde = aFecha(`${mes}-01`);
+  const hasta = aFecha(`${mes}-${String(ultimoDia).padStart(2, "0")}`);
 
   return armado().conRepositorios(async ({ db, repos, adjuntos }) => {
     const configurado = await db.configuracion.findUnique({

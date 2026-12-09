@@ -8,7 +8,11 @@ import { crearCasosUsoPagos } from "../../src/casos-uso/egresos/pagos.ts";
 import { claveDe } from "../../src/dominio/impuestos/cruce-arca.ts";
 import type { Armado } from "../../src/infraestructura/arranque/armado.ts";
 import { aFecha, creado } from "../../src/server/bancos/comun.ts";
-import { cargarDesdeArca } from "../../src/server/impuestos/cruce-arca.ts";
+import { crearXlsx } from "../../src/server/formatos/xlsx.ts";
+import {
+  cargarDesdeArca,
+  subirCruce,
+} from "../../src/server/impuestos/cruce-arca.ts";
 import { ADMIN_UNO, sembrarUsuarios } from "./_arnes/administradores.ts";
 import { limpiarBase, uriBaseCompartida } from "./_arnes/base.ts";
 
@@ -173,4 +177,72 @@ test("el alta en lote es atómica y registra egresos pagados con su detalle fisc
   } finally {
     await prisma.$disconnect();
   }
+});
+
+function excelDeArca(fechas: readonly string[]) {
+  const encabezados = [
+    "Fecha",
+    "Tipo",
+    "Punto de Venta",
+    "Número Desde",
+    "Número Hasta",
+    "Tipo Doc. Vendedor",
+    "Nro. Doc. Vendedor",
+    "Denominación Vendedor",
+    "Tipo Cambio",
+    "Moneda",
+    "Neto Gravado",
+    "No Gravado",
+    "Exento",
+    "IVA",
+    "Total",
+  ];
+  const filas = fechas.map((fecha, i) => [
+    fecha,
+    "1 - Factura A",
+    "1",
+    String(i + 1),
+    "",
+    "CUIT",
+    "30000000007",
+    "PROVEEDOR EJEMPLO",
+    "1",
+    "$",
+    "100.00",
+    "0.00",
+    "0.00",
+    "21.00",
+    "121.00",
+  ]);
+  return {
+    nombre: "Comprobantes de Compras.xlsx",
+    bytes: crearXlsx([
+      {
+        nombre: "Hoja1",
+        columnas: ["Comprobantes de Compras - CUIT 30000000007"],
+        filas: [encabezados, ...filas],
+      },
+    ]),
+  };
+}
+
+test("el Excel tiene que ser del mes elegido en la pantalla", async () => {
+  const actor = { tipo: "persona", usuarioId: crypto.randomUUID() } as const;
+  const errorDe = (promesa: Promise<unknown>) =>
+    promesa.then(
+      () => null,
+      (e: unknown) => (e as { errores?: Record<string, string> }).errores?._,
+    );
+  expect(
+    await errorDe(subirCruce(actor, "2026-12", excelDeArca(["05/11/2026"]))),
+  ).toBe(
+    "Este Excel es de noviembre 2026. Elegí noviembre 2026 arriba y subilo de nuevo.",
+  );
+  expect(
+    await errorDe(
+      subirCruce(actor, "2026-11", excelDeArca(["05/11/2026", "02/12/2026"])),
+    ),
+  ).toBe(
+    "El Excel trae comprobantes de más de un mes. Bajá de ARCA un solo mes y subilo en ese mes.",
+  );
 });

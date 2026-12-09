@@ -227,7 +227,10 @@ function excelDeArca(fechas: readonly string[]) {
 }
 
 test("el Excel tiene que ser del mes elegido en la pantalla", async () => {
-  const actor = { tipo: "persona", usuarioId: crypto.randomUUID() } as const;
+  const actor = {
+    tipo: "persona",
+    usuarioId: crypto.randomUUID() as never,
+  } as const;
   const errorDe = (promesa: Promise<unknown>) =>
     promesa.then(
       () => null,

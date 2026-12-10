@@ -376,7 +376,7 @@ describe("pagos de egresos", () => {
       expect(await cantidadDePagos()).toBe(0);
       const { cuentas } = await pagos().detalle(egreso);
       expect(cuentas).toEqual([
-        { valor: activa, texto: "Caja en pesos · ARS" },
+        { valor: activa, texto: "Caja en pesos · ARS", tipoCuenta: "banco" },
       ]);
     });
 

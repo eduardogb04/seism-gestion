@@ -245,7 +245,14 @@ export async function sesionDesdeCookie(
   try {
     return await casos.validarSesion(valor);
   } catch (error) {
-    if (error instanceof ErrorSistema && error.codigo === "AUT-0002") {
+    // Por nombre y no con `instanceof`: en el build de Next la clase puede
+    // venir de otro chunk y `instanceof` da falso (la página tiraba 500 con
+    // una sesión vencida en vez de mandar a ingresar).
+    if (
+      error instanceof Error &&
+      error.name === "ErrorSistema" &&
+      (error as Error & { readonly codigo?: unknown }).codigo === "AUT-0002"
+    ) {
       return null;
     }
     throw error;

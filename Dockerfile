@@ -78,6 +78,9 @@ COPY --from=construccion /app/src/infraestructura ./src/infraestructura
 COPY --from=construccion /app/src/adaptadores ./src/adaptadores
 COPY --from=construccion /app/src/puertos ./src/puertos
 COPY --from=construccion /app/src/dominio ./src/dominio
+# El job `limpiar-subidas-vencidas` importa `server/subidas-*.ts` y estos, `casos-uso/documentos`.
+COPY --from=construccion /app/src/server ./src/server
+COPY --from=construccion /app/src/casos-uso ./src/casos-uso
 COPY --from=construccion /app/.next/standalone ./
 COPY --from=construccion /app/.next/static ./.next/static
 COPY --from=construccion /app/public ./public

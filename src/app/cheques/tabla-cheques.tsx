@@ -180,7 +180,7 @@ export function TablaCheques({
           alCerrar={borrarSeleccion}
         >
           <p className="mt-0 text-sm">
-            {seleccion.length} cheques para depositar.
+            {seleccion.length === 1 ? "1 cheque para depositar." : `${seleccion.length} cheques para depositar.`}
           </p>
           <FormularioAbm
             accion={confirmarDeposito.bind(

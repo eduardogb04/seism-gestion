@@ -2,6 +2,10 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { operacionesDelAsistente } from "../../src/server/asistente/operaciones.ts";
+import {
+  crearGastosBancariosDelMes,
+  verGastosBancariosDelMes,
+} from "../../src/server/operaciones/bancos.ts";
 import { verProyeccion } from "../../src/server/operaciones/proyeccion.ts";
 import {
   OPERACIONES,
@@ -44,6 +48,23 @@ const EXCLUIDOS = [
 
 /** Todavía sin migrar (próximas tandas). Un archivo nuevo tiene que entrar en una lista. */
 const PENDIENTES: string[] = [];
+
+it("publica la consulta y el alta de gastos bancarios del mes", () => {
+  expect(operacionPorNombre("bancos.ver_gastos_bancarios_del_mes")).toBe(
+    verGastosBancariosDelMes,
+  );
+  expect(operacionPorNombre("bancos.crear_gastos_bancarios_del_mes")).toBe(
+    crearGastosBancariosDelMes,
+  );
+  expect(verGastosBancariosDelMes).toMatchObject({
+    tipo: "lectura",
+    usaIa: false,
+  });
+  expect(crearGastosBancariosDelMes).toMatchObject({
+    tipo: "escritura",
+    usaIa: false,
+  });
+});
 
 function recorrer(carpeta: string): string[] {
   return readdirSync(carpeta, { withFileTypes: true }).flatMap((entrada) => {

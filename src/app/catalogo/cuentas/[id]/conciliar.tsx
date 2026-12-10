@@ -80,7 +80,7 @@ function AccionesDeLinea({
   );
 }
 
-type Abridor = (accion: string, id: string) => string;
+type Abridor = (accion: string, id?: string) => string;
 
 function ControlDeSaldo({
   control,
@@ -139,6 +139,7 @@ export function Conciliacion({
   cuentaId,
   moneda,
   puede,
+  gastosDelMes,
   consulta,
   abrir,
 }: {
@@ -146,6 +147,7 @@ export function Conciliacion({
   readonly cuentaId: string;
   readonly moneda: string;
   readonly puede: boolean;
+  readonly gastosDelMes: "disponible" | "elegir-mes" | null;
   readonly consulta: string;
   readonly abrir: Abridor;
 }) {
@@ -237,6 +239,16 @@ export function Conciliacion({
   );
   return (
     <>
+      {gastosDelMes === "disponible" ? (
+        <div>
+          <Abrir href={abrir("gastosDelMes")}>Gastos bancarios del mes</Abrir>
+        </div>
+      ) : null}
+      {gastosDelMes === "elegir-mes" ? (
+        <p className="m-0 text-sm text-texto-3">
+          Elegí un solo mes para cargar los gastos bancarios.
+        </p>
+      ) : null}
       {datos.control === null ? null : (
         <ControlDeSaldo control={datos.control} moneda={moneda} />
       )}

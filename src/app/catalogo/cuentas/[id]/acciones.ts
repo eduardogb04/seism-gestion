@@ -99,6 +99,36 @@ export async function guardarEnCuenta(
     : { escrito, errores: {}, error: pantallaDeCodigo(resultado.codigo) };
 }
 
+export async function confirmarGastosDelMes(
+  cuentaId: string,
+  mes: string,
+  consulta: string,
+  _previo: EstadoFormulario,
+  formulario: FormData,
+): Promise<EstadoFormulario> {
+  const escrito = escritoEn(formulario);
+  const resultado = await ejecutarDesdePantalla(
+    ops.crearGastosBancariosDelMes,
+    {
+      cuentaId,
+      mes,
+      centroCostoId: escrito.centroCostoId,
+      proveedorId: escrito.proveedorId || undefined,
+    },
+  );
+  if (!resultado.ok) {
+    return resultado.codigo === "ENTRADA"
+      ? { escrito, errores: resultado.errores ?? { _: resultado.mensaje } }
+      : { escrito, errores: {}, error: pantallaDeCodigo(resultado.codigo) };
+  }
+  const destino = new URLSearchParams(consulta);
+  destino.set(
+    "gastosCreados",
+    resultado.valor.egresos.map(({ id }) => id).join(","),
+  );
+  redirect(`/catalogo/cuentas/${encodeURIComponent(cuentaId)}?${destino}`);
+}
+
 function mapeoDe(formulario: FormData): Mapeo {
   const columna = (nombre: string) => {
     const v = formulario.get(nombre);

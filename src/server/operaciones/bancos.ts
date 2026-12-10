@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { camposDe } from "../../casos-uso/abm/definicion.ts";
 import { EGRESOS } from "../../casos-uso/abm/egresos.ts";
+import { esMes } from "../../dominio/compartido/periodo.ts";
 import { leerCashFlow } from "../bancos/cash-flow.ts";
 import { DIA_BANCARIO, exigirRegistro, ID_BANCARIO } from "../bancos/comun.ts";
 import {
@@ -15,6 +16,10 @@ import {
   vistaPrevia,
 } from "../bancos/extractos.ts";
 import { crearGasto, precargarGasto } from "../bancos/gastos.ts";
+import {
+  crearGastosDelMes,
+  verGastosDelMes,
+} from "../bancos/gastos-del-mes.ts";
 import {
   conciliacionDeCuenta,
   libroDeCuenta,
@@ -37,6 +42,10 @@ import { entradaDeCampos, escritoDeCampos } from "./campos.ts";
 import { definirOperacion, type Operacion } from "./operacion.ts";
 
 const cuenta = { cuentaId: ID_BANCARIO };
+const mesDeGastos = {
+  ...cuenta,
+  mes: z.string().refine(esMes, "Elegí un mes válido."),
+};
 const registro = z.string().refine((v) => {
   const [tipo, id, ...resto] = v.split(":");
   return (
@@ -278,6 +287,38 @@ export const crearGastoBancario = definirOperacion({
       escritoDeCampos(camposDe(EGRESOS), campos),
       archivo,
     );
+  },
+});
+
+export const verGastosBancariosDelMes = definirOperacion({
+  nombre: "bancos.ver_gastos_bancarios_del_mes",
+  descripcion:
+    "Propone el resumen y los impuestos bancarios a partir de los débitos pendientes del mes.",
+  tipo: "lectura",
+  usaIa: false,
+  entrada: z.object(mesDeGastos).strict(),
+  async ejecutar(llamador, { cuentaId, mes }) {
+    exigirRegistro(llamador);
+    return jsonPlano(await verGastosDelMes(cuentaId, mes));
+  },
+});
+
+export const crearGastosBancariosDelMes = definirOperacion({
+  nombre: "bancos.crear_gastos_bancarios_del_mes",
+  descripcion:
+    "Crea los egresos de gastos bancarios del mes, los paga por día y concilia los débitos correspondientes.",
+  tipo: "escritura",
+  usaIa: false,
+  entrada: z
+    .object({
+      ...mesDeGastos,
+      centroCostoId: ID_BANCARIO,
+      proveedorId: ID_BANCARIO.optional(),
+    })
+    .strict(),
+  async ejecutar(llamador, entrada) {
+    exigirRegistro(llamador);
+    return crearGastosDelMes(llamador.actor, entrada);
   },
 });
 

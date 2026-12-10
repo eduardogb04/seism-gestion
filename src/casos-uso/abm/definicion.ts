@@ -32,7 +32,12 @@ import type {
 } from "../../puertos/repositorios/abm.ts";
 import type { RepositoriosEnTransaccion } from "../../puertos/repositorios/transaccion.ts";
 import type { Rol } from "../../puertos/repositorios/usuarios.ts";
-import { cambioVisible, escritoDeCambio, leerCambio } from "./cambio.ts";
+import {
+  cambioVisible,
+  escritoDeCambio,
+  leerCambio,
+  nombreDeFuente,
+} from "./cambio.ts";
 
 export type OpcionAbm = { readonly valor: string; readonly etiqueta: string };
 
@@ -130,6 +135,7 @@ export type CampoAbm =
       readonly tipo: "tipoDeCambio";
       readonly etiqueta: string;
       readonly importe: string;
+      readonly permiteFaltante?: true;
     }
   /**
    * Una lista ordenada de textos de una línea (F6-02): el dato es un
@@ -325,6 +331,13 @@ export function leerCambioDeCampo(
   campo: Extract<CampoAbm, { tipo: "tipoDeCambio" }>,
   escrito: Escrito,
 ): ReturnType<typeof leerCambio> {
+  if (
+    campo.permiteFaltante &&
+    !escrito[nombre]?.trim() &&
+    !escrito[nombreDeFuente(nombre)]?.trim()
+  ) {
+    return { valor: null };
+  }
   return leerCambio(nombre, monedaEscrita(campo.importe, escrito), escrito);
 }
 

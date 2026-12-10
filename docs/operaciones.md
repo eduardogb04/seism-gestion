@@ -1456,6 +1456,7 @@ Da de alta un registro de Cuentas. Los campos obligatorios y sus reglas son los 
 | tipo | `banco` \| `efectivo` | no |  |
 | moneda | `ARS` \| `USD` | no |  |
 | observaciones | string | no | máx. largo 5000 |
+| proveedorId | string | no | máx. largo 64 |
 | activa | boolean o `si` \| `on` \| `true` \| `false` \| `` | no |  |
 
 ### cuentas.editar
@@ -1470,6 +1471,7 @@ Cambia un registro de Cuentas por su id. Se envían todos los campos, como en el
 | tipo | `banco` \| `efectivo` | no |  |
 | moneda | `ARS` \| `USD` | no |  |
 | observaciones | string | no | máx. largo 5000 |
+| proveedorId | string | no | máx. largo 64 |
 | activa | boolean o `si` \| `on` \| `true` \| `false` \| `` | no |  |
 | id | string | sí | máx. largo 64 |
 
@@ -1522,7 +1524,7 @@ Da de alta un registro de Egresos. Los campos obligatorios y sus reglas son los 
 | centroCostoId | string | no | máx. largo 64 |
 | servicioId | string | no | máx. largo 64 |
 | proveedorId | string | no | máx. largo 64 |
-| tipoComprobante | `factura_a` \| `factura_b` \| `factura_c` \| `nc_a` \| `nc_b` \| `nc_c` \| `nd_a` \| `nd_b` \| `nd_c` \| `ticket` \| `recibo` \| `liquidacion` \| `factura_exterior` \| `sin_comprobante` | no |  |
+| tipoComprobante | `factura_a` \| `factura_b` \| `factura_c` \| `nc_a` \| `nc_b` \| `nc_c` \| `nd_a` \| `nd_b` \| `nd_c` \| `ticket` \| `tique_factura_a` \| `liquidacion_a` \| `resumen_bancario` \| `recibo` \| `liquidacion` \| `factura_exterior` \| `sin_comprobante` | no |  |
 | puntoVenta | number o string | no |  |
 | numeroComprobanteFiscal | number o string | no |  |
 | numeroComprobante | string | no | máx. largo 500 |
@@ -1547,7 +1549,7 @@ Cambia un registro de Egresos por su id. Se envían todos los campos, como en el
 | centroCostoId | string | no | máx. largo 64 |
 | servicioId | string | no | máx. largo 64 |
 | proveedorId | string | no | máx. largo 64 |
-| tipoComprobante | `factura_a` \| `factura_b` \| `factura_c` \| `nc_a` \| `nc_b` \| `nc_c` \| `nd_a` \| `nd_b` \| `nd_c` \| `ticket` \| `recibo` \| `liquidacion` \| `factura_exterior` \| `sin_comprobante` | no |  |
+| tipoComprobante | `factura_a` \| `factura_b` \| `factura_c` \| `nc_a` \| `nc_b` \| `nc_c` \| `nd_a` \| `nd_b` \| `nd_c` \| `ticket` \| `tique_factura_a` \| `liquidacion_a` \| `resumen_bancario` \| `recibo` \| `liquidacion` \| `factura_exterior` \| `sin_comprobante` | no |  |
 | puntoVenta | number o string | no |  |
 | numeroComprobanteFiscal | number o string | no |  |
 | numeroComprobante | string | no | máx. largo 500 |
@@ -2246,7 +2248,7 @@ Da de alta un egreso con el formulario habitual, registra el pago de la línea d
 | centroCostoId | string | no | máx. largo 64 |
 | servicioId | string | no | máx. largo 64 |
 | proveedorId | string | no | máx. largo 64 |
-| tipoComprobante | `factura_a` \| `factura_b` \| `factura_c` \| `nc_a` \| `nc_b` \| `nc_c` \| `nd_a` \| `nd_b` \| `nd_c` \| `ticket` \| `recibo` \| `liquidacion` \| `factura_exterior` \| `sin_comprobante` | no |  |
+| tipoComprobante | `factura_a` \| `factura_b` \| `factura_c` \| `nc_a` \| `nc_b` \| `nc_c` \| `nd_a` \| `nd_b` \| `nd_c` \| `ticket` \| `tique_factura_a` \| `liquidacion_a` \| `resumen_bancario` \| `recibo` \| `liquidacion` \| `factura_exterior` \| `sin_comprobante` | no |  |
 | puntoVenta | number o string | no |  |
 | numeroComprobanteFiscal | number o string | no |  |
 | numeroComprobante | string | no | máx. largo 500 |
@@ -2259,6 +2261,83 @@ Da de alta un egreso con el formulario habitual, registra el pago de la línea d
 | observaciones | string | no | máx. largo 5000 |
 | cuentaId | string | sí | formato uuid |
 | lineaId | string | sí | formato uuid |
+
+### bancos.ver_gastos_bancarios_del_mes
+
+Tipo: lectura. Usa la IA del sistema: no.
+
+Propone el resumen y los impuestos bancarios a partir de los débitos pendientes del mes.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| cuentaId | string | sí | formato uuid |
+| mes | string | sí |  |
+
+### bancos.crear_gastos_bancarios_del_mes
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Crea los egresos de gastos bancarios del mes, los paga por día y concilia los débitos correspondientes.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| cuentaId | string | sí | formato uuid |
+| mes | string | sí |  |
+| centroCostoId | string | sí | formato uuid |
+| proveedorId | string | no | formato uuid |
+
+### impuestos.subir_cruce_arca
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Sube el Excel de Mis Comprobantes Recibidos y guarda un cruce para el mes.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| mes | string | sí | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
+
+### impuestos.ver_cruce_arca
+
+Tipo: lectura. Usa la IA del sistema: no.
+
+Devuelve el último cruce con ARCA del mes actualizado con los egresos vigentes.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| mes | string | sí | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
+
+### impuestos.cargar_desde_arca
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Registra y paga en una cuenta en pesos los comprobantes seleccionados que están solo en ARCA.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| cruceId | string | sí | formato uuid |
+| lineas | lista de string | sí | máx. elementos 500 |
+| cuentaId | string | sí | formato uuid |
+
+### impuestos.marcar_no_corresponde
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Marca un comprobante de ARCA como No corresponde para cruces actuales y futuros.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| lineaId | string | sí | formato uuid |
+
+### impuestos.confirmar_posible_coincidencia
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Copia los datos fiscales de ARCA a un egreso candidato sin número fiscal.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| lineaId | string | sí | formato uuid |
+| egresoId | string | sí | formato uuid |
 
 ### proyeccion.ver
 
@@ -2353,7 +2432,7 @@ Da de alta un egreso y lo vincula al vencimiento fiscal indicado, que queda paga
 | centroCostoId | string | no | máx. largo 64 |
 | servicioId | string | no | máx. largo 64 |
 | proveedorId | string | no | máx. largo 64 |
-| tipoComprobante | `factura_a` \| `factura_b` \| `factura_c` \| `nc_a` \| `nc_b` \| `nc_c` \| `nd_a` \| `nd_b` \| `nd_c` \| `ticket` \| `recibo` \| `liquidacion` \| `factura_exterior` \| `sin_comprobante` | no |  |
+| tipoComprobante | `factura_a` \| `factura_b` \| `factura_c` \| `nc_a` \| `nc_b` \| `nc_c` \| `nd_a` \| `nd_b` \| `nd_c` \| `ticket` \| `tique_factura_a` \| `liquidacion_a` \| `resumen_bancario` \| `recibo` \| `liquidacion` \| `factura_exterior` \| `sin_comprobante` | no |  |
 | puntoVenta | number o string | no |  |
 | numeroComprobanteFiscal | number o string | no |  |
 | numeroComprobante | string | no | máx. largo 500 |

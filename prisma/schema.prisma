@@ -308,6 +308,7 @@ model Proveedor {
   eliminadoPor      Json?             @map("eliminado_por") @db.JsonB
   egresos           Egreso[]
   gastosRecurrentes GastoRecurrente[]
+  cuentas           Cuenta[]
 
   @@unique([clienteId], map: "proveedores_cliente_id_unico", where: raw("eliminado_en IS NULL AND cliente_id IS NOT NULL"))
   @@map("proveedores")
@@ -482,6 +483,8 @@ model Cuenta {
   moneda         String
   observaciones  String?
   activa         Boolean
+  proveedorId    String?   @map("proveedor_id") @db.Uuid
+  proveedor      Proveedor? @relation(fields: [proveedorId], references: [id], onDelete: Restrict)
   creadoEn       DateTime  @map("creado_en") @db.Timestamptz(3)
   creadoPor      Json      @map("creado_por") @db.JsonB
   actualizadoEn  DateTime  @map("actualizado_en") @db.Timestamptz(3)
@@ -1452,7 +1455,7 @@ model EgresoImporte {
   egresoId        String    @map("egreso_id") @db.Uuid
   egreso          Egreso    @relation(fields: [egresoId], references: [id], onDelete: Restrict)
   // neto_21 | neto_105 | neto_27 | no_gravado | exento | iva_21 | iva_105 | iva_27 |
-  // percepcion_iva | percepcion_iibb | impuestos_internos | otros
+  // percepcion_iva | percepcion_iibb | impuestos_internos | impuesto_ley_25413 | otros
   concepto        String
   // Solo en la percepción de IIBB.
   jurisdiccion    String?

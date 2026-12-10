@@ -529,6 +529,7 @@ async function sembrarCuentas(
         crearAuditable(
           {
             ...datos,
+            proveedorId: null,
             observaciones: null,
             activa: true,
             id: identificadorDesde<string>(crearGeneradorIdCrypto().generar()),

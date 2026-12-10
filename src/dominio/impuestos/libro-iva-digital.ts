@@ -30,6 +30,7 @@ const TIPOS_DE_COMPRA: Record<string, string> = {
   factura_a: "001",
   tique_factura_a: "081",
   liquidacion_a: "063",
+  resumen_bancario: "039", // A verificar con contaduría.
   nd_a: "002",
   nc_a: "003",
   factura_b: "006",

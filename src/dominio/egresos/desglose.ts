@@ -32,6 +32,7 @@ export const TIPOS_DE_COMPROBANTE_EGRESO = [
   { valor: "ticket", etiqueta: "Ticket" },
   { valor: "tique_factura_a", etiqueta: "Tique factura A" },
   { valor: "liquidacion_a", etiqueta: "Liquidación A" },
+  { valor: "resumen_bancario", etiqueta: "Resumen bancario" },
   { valor: "recibo", etiqueta: "Recibo" },
   { valor: "liquidacion", etiqueta: "Liquidación" },
   { valor: "factura_exterior", etiqueta: "Factura del exterior" },
@@ -54,12 +55,13 @@ export function nombreDeTipoDeComprobanteEgreso(valor: string): string {
   );
 }
 
-/** Factura, tique factura y liquidación A dan crédito fiscal (las notas A se cargan a mano). */
+/** Factura, tique factura, liquidación A y resumen bancario dan crédito fiscal. */
 export function esFacturaA(tipo: string | null): boolean {
   return (
     tipo === "factura_a" ||
     tipo === "tique_factura_a" ||
-    tipo === "liquidacion_a"
+    tipo === "liquidacion_a" ||
+    tipo === "resumen_bancario"
   );
 }
 
@@ -79,6 +81,10 @@ export const CONCEPTOS_DE_DESGLOSE = [
     etiqueta: "Percepción Ganancias exterior",
   },
   { valor: "impuestos_internos", etiqueta: "Impuestos internos" },
+  {
+    valor: "impuesto_ley_25413",
+    etiqueta: "Impuesto a los débitos y créditos (ley 25.413)",
+  },
   { valor: "otros", etiqueta: "Otros" },
 ] as const;
 

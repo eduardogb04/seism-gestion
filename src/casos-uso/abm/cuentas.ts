@@ -33,6 +33,12 @@ export const CUENTAS: DefinicionAbm<"Cuenta"> = {
       })),
     },
     observaciones: { tipo: "textoLargo", etiqueta: "Observaciones" },
+    proveedorId: {
+      tipo: "relacion",
+      etiqueta: "Banco (proveedor)",
+      entidad: "Proveedor",
+      mostrar: "razonSocial",
+    },
     activa: { tipo: "siNo", etiqueta: "Activa", marcadaAlCrear: true },
   },
   validacion: z.object({
@@ -43,6 +49,7 @@ export const CUENTAS: DefinicionAbm<"Cuenta"> = {
       .max(80, "El nombre no puede pasar de 80 caracteres."),
     tipo: z.string(),
     moneda: z.string(),
+    proveedorId: z.string().nullable(),
     observaciones: z
       .string()
       .trim()

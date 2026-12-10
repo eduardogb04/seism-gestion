@@ -7,6 +7,7 @@
  */
 
 import type { Actor } from "../dominio/compartido/actor.ts";
+import { redondearMitadLejosDelCero } from "../dominio/compartido/importe.ts";
 import {
   armarImportacion,
   type EgresoDeImportacion,
@@ -26,6 +27,7 @@ import {
   type EgresoDeCompra,
   type FilaDeCompra,
   type LibroDeCompras,
+  periodoDeCompra,
 } from "../dominio/impuestos/libro-compras.ts";
 import {
   armarLibroIvaDigital,
@@ -38,6 +40,7 @@ import {
   type LibroDeVentas,
 } from "../dominio/impuestos/libro-ventas.ts";
 import {
+  aPesos,
   desplazarMes,
   mesDelDia,
   mesesEntre,
@@ -119,6 +122,8 @@ export interface ImpuestosDelMes {
   readonly configuracion: ConfiguracionImpuestos;
   readonly ventas: LibroDeVentas;
   readonly compras: LibroDeCompras;
+  readonly ley25413Centavos: bigint;
+  readonly ley25413Computable: bigint;
   /** Las facturas del exterior que computan su crédito este mes (B3). */
   readonly importacion: LibroDeImportacion;
   readonly posicion: PosicionDeIva;
@@ -361,6 +366,14 @@ export async function leerImpuestosDelMes(
 
   const ventas = libroDeVentas(mes);
   const libroCompras = libroDeCompras(mes);
+  const ley25413Centavos = compras.egresos
+    .filter((egreso) => periodoDeCompra(egreso) === mes)
+    .flatMap(({ desglose, moneda, cambio }) =>
+      desglose
+        .filter(({ concepto }) => concepto === "impuesto_ley_25413")
+        .map(({ centavos }) => aPesos(centavos, moneda, cambio) ?? 0n),
+    )
+    .reduce((total, centavos) => total + centavos, 0n);
   const importacion = armarImportacion(importaciones, mes);
   const retenciones = armarRetenciones(
     cobros,
@@ -451,6 +464,11 @@ export async function leerImpuestosDelMes(
     configuracion,
     ventas,
     compras: libroCompras,
+    ley25413Centavos,
+    ley25413Computable: redondearMitadLejosDelCero(
+      ley25413Centavos * 33n,
+      100n,
+    ),
     importacion,
     posicion,
     saldoAnteriorEncadenado: desde !== mes,

@@ -20,7 +20,7 @@ import {
 } from "./comun.ts";
 import { conciliarEn, lineaPendiente } from "./conciliaciones.ts";
 
-const NOTA_IMPUESTO =
+export const NOTA_IMPUESTO =
   "Impuesto a los débitos y créditos: el contador puede computar una parte a cuenta de Ganancias";
 
 async function datosDelGasto(

@@ -101,6 +101,7 @@ type EntidadesAbm = {
     readonly nombre: string;
     readonly tipo: string;
     readonly moneda: string;
+    readonly proveedorId: string | null;
     readonly observaciones: string | null;
     readonly activa: boolean;
   };

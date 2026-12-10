@@ -20,6 +20,7 @@ import { Tabla } from "../../../_ui/tabla.tsx";
 import { sesionExigida } from "../../../(auth)/sesion-actual.ts";
 import type { PropsListado } from "../../_abm/paginas.tsx";
 import { Conciliacion } from "./conciliar.tsx";
+import { VentanaGastosDelMes } from "./gastos-del-mes.tsx";
 import { Abrir, Cifra, diaDePantalla } from "./presentacion.tsx";
 import { VentanasDeCuenta } from "./ventanas.tsx";
 
@@ -55,6 +56,9 @@ export default async function CuentaBancaria({ params, searchParams }: Props) {
     return `${ruta}?${q}`;
   };
   const puede = puedeRegistrar(usuario.rol);
+  const mes = periodo.periodo.desde;
+  const puedeCargarGastos = puede && cuenta.activa && cuenta.tipo === "banco";
+  const unSoloMes = mes === periodo.periodo.hasta;
   const admin = usuario.rol === "administrador";
   const tipo =
     typeof parametros.movimiento === "string"
@@ -68,7 +72,14 @@ export default async function CuentaBancaria({ params, searchParams }: Props) {
       : typeof parametros.item === "string"
         ? parametros.item
         : undefined;
-  const [libro, datos, otras, movimientos] = await Promise.all([
+  const idsCreados =
+    typeof parametros.gastosCreados === "string"
+      ? parametros.gastosCreados
+          .split(",")
+          .slice(0, 2)
+          .filter((valor) => ID_BANCARIO.safeParse(valor).success)
+      : [];
+  const [libro, datos, otras, gastosCreados, movimientos] = await Promise.all([
     tab === "libro" ? libroDeCuenta(id, periodo.rango) : null,
     tab === "conciliar" ? conciliacionDeCuenta(id) : null,
     (tipo === "transferir" || tipo === "transferirLinea") && puede
@@ -76,6 +87,17 @@ export default async function CuentaBancaria({ params, searchParams }: Props) {
           where: { id: { not: id }, eliminadoEn: null, activa: true },
           orderBy: { nombre: "asc" },
           select: { id: true, nombre: true, moneda: true },
+        })
+      : [],
+    tab === "conciliar" && puedeCargarGastos && idsCreados.length > 0
+      ? prisma.egreso.findMany({
+          where: {
+            id: { in: idsCreados },
+            eliminadoEn: null,
+            pagos: { some: { cuentaId: id } },
+          },
+          orderBy: { concepto: "desc" },
+          select: { id: true, concepto: true },
         })
       : [],
     (tipo === "ver" || tipo === "anular") &&
@@ -199,6 +221,27 @@ export default async function CuentaBancaria({ params, searchParams }: Props) {
         )}
         {datos === null ? null : (
           <>
+            {puedeCargarGastos ? (
+              <FiltroDePeriodo hoy={periodo.hoy} periodo={periodo.periodo} />
+            ) : null}
+            {gastosCreados.length > 0 ? (
+              <div role="status" className="text-sm text-exito">
+                <p className="m-0">
+                  Se crearon, pagaron y conciliaron los egresos.
+                </p>
+                <ul className="m-0 list-disc pl-5">
+                  {gastosCreados.map(({ id, concepto }) => (
+                    <li key={id}>
+                      <Enlace href={`/egresos/${id}`}>{concepto}</Enlace>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : parametros.gastosCreados === "" ? (
+              <p role="status" className="m-0 text-sm text-texto-3">
+                No quedan gastos bancarios pendientes para crear.
+              </p>
+            ) : null}
             {resumen ? (
               <p role="status" className="m-0 text-sm text-exito">
                 {parametros.nuevas} nuevas · {parametros.posibles} posibles
@@ -210,12 +253,30 @@ export default async function CuentaBancaria({ params, searchParams }: Props) {
               cuentaId={id}
               moneda={cuenta.moneda}
               puede={puede}
+              gastosDelMes={
+                puedeCargarGastos
+                  ? unSoloMes
+                    ? "disponible"
+                    : "elegir-mes"
+                  : null
+              }
               consulta={String(consulta)}
               abrir={abrir}
             />
           </>
         )}
       </main>
+      {tab === "conciliar" &&
+      tipo === "gastosDelMes" &&
+      puedeCargarGastos &&
+      unSoloMes ? (
+        <VentanaGastosDelMes
+          key={mes}
+          cuentaId={id}
+          mes={mes}
+          consulta={String(consulta)}
+        />
+      ) : null}
       <VentanasDeCuenta
         key={`${tipo ?? ""}:${item ?? ""}`}
         cuenta={cuenta}

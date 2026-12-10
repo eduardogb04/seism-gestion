@@ -43,6 +43,8 @@ const datos: ImpuestosDelMes = {
   configuracion: CONFIGURACION_POR_DEFECTO,
   ventas: armarLibroDeVentas([], mes),
   compras: armarLibroDeCompras([], mes),
+  ley25413Centavos: 0n,
+  ley25413Computable: 0n,
   importacion: armarImportacion([], mes),
   posicion: posicionDeIva(
     {

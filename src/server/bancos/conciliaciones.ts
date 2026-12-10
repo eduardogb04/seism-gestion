@@ -17,7 +17,9 @@ import {
 } from "./comun.ts";
 import { registrosBancarios } from "./lecturas.ts";
 
-const libres = { none: { conciliacion: { eliminadoEn: null } } };
+export const LINEA_SIN_CONCILIACION = {
+  none: { conciliacion: { eliminadoEn: null } },
+};
 
 export async function lineaPendiente(
   tx: BaseBancos,
@@ -30,7 +32,7 @@ export async function lineaPendiente(
       cuentaId,
       eliminadoEn: null,
       estado: "pendiente",
-      vinculos: libres,
+      vinculos: LINEA_SIN_CONCILIACION,
     },
   });
   if (linea === null)
@@ -54,7 +56,7 @@ async function candidatos(
       moneda,
       eliminadoEn: null,
       estado: "pendiente",
-      vinculos: libres,
+      vinculos: LINEA_SIN_CONCILIACION,
       ...(seleccion ? { id: { in: [...seleccion.lineas] } } : {}),
     },
   });
@@ -273,7 +275,7 @@ export async function decidirLinea(
         cuentaId,
         eliminadoEn: null,
         estado: decision === "ignorar" ? "pendiente" : "posible_repetida",
-        vinculos: libres,
+        vinculos: LINEA_SIN_CONCILIACION,
       },
     });
     if (linea === null) throw rechazoDeMensaje("La línea ya cambió de estado.");

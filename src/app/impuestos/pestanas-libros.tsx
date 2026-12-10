@@ -134,13 +134,32 @@ function BloqueImportacion({ datos }: { readonly datos: ImpuestosDelMes }) {
 
 export function PestanaCompras({ datos }: { readonly datos: ImpuestosDelMes }) {
   const { filas } = datos.compras;
-  if (filas.length === 0 && datos.importacion.filas.length === 0) {
+  if (
+    filas.length === 0 &&
+    datos.importacion.filas.length === 0 &&
+    datos.ley25413Centavos === 0n
+  ) {
     return <Vacio titulo="No hay compras con comprobante en el mes" />;
   }
   return (
     <>
       {filas.length === 0 ? null : <LibroDeCompras datos={datos} />}
       <BloqueImportacion datos={datos} />
+      {datos.ley25413Centavos === 0n ? null : (
+        <section className={SECCION}>
+          <h2 className="m-0 text-base font-semibold">
+            Impuesto a los débitos y créditos
+          </h2>
+          <p className="m-0 text-sm">
+            Total del mes <Pesos centavos={datos.ley25413Centavos} /> ·
+            Computable a cuenta de Ganancias (33 %){" "}
+            <Pesos centavos={datos.ley25413Computable} />
+          </p>
+          <Secundario>
+            Alícuota general 0,6 %. A verificar con el contador.
+          </Secundario>
+        </section>
+      )}
     </>
   );
 }

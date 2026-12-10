@@ -9,6 +9,7 @@ const select = {
   nombre: true,
   tipo: true,
   moneda: true,
+  proveedorId: true,
   observaciones: true,
   activa: true,
   creadoEn: true,

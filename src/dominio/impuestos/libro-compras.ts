@@ -98,6 +98,7 @@ const TIPOS_CON_COMPROBANTE = new Set([
   "factura_a",
   "tique_factura_a",
   "liquidacion_a",
+  "resumen_bancario",
   "factura_b",
   "factura_c",
   "nc_a",
@@ -172,7 +173,7 @@ function filaDe(e: EgresoDeCompra, tipo: string): FilaDeCompra {
     percepcionIva: suma("percepcion_iva"),
     impuestosInternos: suma("impuestos_internos"),
     percepcionGanancias: suma("percepcion_ganancias_exterior"),
-    otros: suma("otros"),
+    otros: suma("otros") + suma("impuesto_ley_25413"),
   };
   const total = conDesglose
     ? base.neto21 +

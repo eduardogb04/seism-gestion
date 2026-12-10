@@ -906,6 +906,7 @@ export function crearCasosUsoAbm({
             repos,
             null,
             validado.datos,
+            escrito,
           )),
         };
         if (Object.keys(errores).length > 0) {
@@ -933,6 +934,7 @@ export function crearCasosUsoAbm({
           registro,
           reloj,
           generadorId,
+          escrito,
         });
         return { ok: true, registro };
       });
@@ -971,7 +973,12 @@ export function crearCasosUsoAbm({
         const errores = {
           ...errorDeAdjunto(adjunto),
           ...(await erroresDeBase(repos, definicion, datos, actual)),
-          ...(await definicion.rechazosAlGuardar?.(repos, actual, datos)),
+          ...(await definicion.rechazosAlGuardar?.(
+            repos,
+            actual,
+            datos,
+            escrito,
+          )),
         };
         if (Object.keys(errores).length > 0) {
           return { ok: false, errores };

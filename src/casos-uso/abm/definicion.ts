@@ -179,6 +179,8 @@ export type DespuesDeCrear<E extends EntidadAbm> = {
   readonly registro: RegistroAbm<E>;
   readonly reloj: Reloj;
   readonly generadorId: GeneradorId;
+  /** Lo que se escribió en el alta (las líneas del desglose de un egreso, por ejemplo). */
+  readonly escrito: Escrito;
 };
 
 export type DefinicionAbm<E extends EntidadAbm> = {
@@ -246,12 +248,14 @@ export type DefinicionAbm<E extends EntidadAbm> = {
    * Lo que solo otra tabla sabe y rechaza un alta o una edición, por campo (un
    * egreso con pagos no baja de lo pagado; uno de proyecto lleva servicio). Lo
    * corren `crear` y `guardar` antes de escribir, con la transacción abierta;
-   * `actual` es `null` en el alta. Sin errores, devuelve `{}`.
+   * `actual` es `null` en el alta; `escrito` es lo que llegó del formulario
+   * (las líneas del desglose del alta de un egreso). Sin errores, devuelve `{}`.
    */
   readonly rechazosAlGuardar?: (
     repos: RepositoriosEnTransaccion,
     actual: RegistroAbm<E> | null,
     nuevos: DatosAbm<E>,
+    escrito: Escrito,
   ) => Promise<Readonly<Record<string, string>>>;
 };
 

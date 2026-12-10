@@ -281,17 +281,25 @@ describe("semilla", () => {
     await sembrar(db, opciones());
 
     const sembrados = await egresos();
-    expect(sembrados).toHaveLength(6);
+    // Seis del molde, la factura del exterior (B3) y la factura A de combustible con desglose.
+    expect(sembrados).toHaveLength(8);
     expect(
       new Set(sembrados.map(({ importeMoneda }) => importeMoneda)),
     ).toEqual(new Set(["ARS", "USD"]));
     expect(
       new Set(sembrados.map(({ fecha }) => fecha.toISOString().slice(0, 7))),
-    ).toEqual(new Set(["2026-09", "2026-10"]));
+    ).toEqual(new Set(["2026-09", "2026-10", "2026-11", "2026-12"]));
     expect(sembrados.some(({ proveedorId }) => proveedorId !== null)).toBe(
       true,
     );
     expect(await db.auditoria.count({ where: { entidad: "Egreso" } })).toBe(6);
+    const combustible = await db.egreso.findFirstOrThrow({
+      where: { concepto: "Combustible camioneta (ejemplo)" },
+      include: { importes: true },
+    });
+    expect(
+      combustible.importes.reduce((s, l) => s + l.importeCentavos, 0n),
+    ).toBe(combustible.importeCentavos);
   });
 
   test("el egreso de un centro de proyecto dice de qué servicio es y lleva su comprobante; los demás, ninguno", async () => {

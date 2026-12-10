@@ -156,6 +156,34 @@ export async function guardarDetalleFiscal(
   return { escrito, errores: {}, hecho: true };
 }
 
+/**
+ * El alta común de un egreso, con el desglose fiscal en el mismo formulario
+ * (`egresos.crear` con sus líneas). Si el desglose no cierra con el importe no
+ * se crea nada y vuelve lo escrito con el error en `desglose`. Al guardar vuelve
+ * al listado, como el alta del molde.
+ */
+export async function crearEgreso(
+  vuelta: string,
+  _previo: EstadoFormulario,
+  formulario: FormData,
+): Promise<EstadoFormulario> {
+  const escrito = escritoEn(formulario);
+  const op = escriturasDe("Egreso")?.crear;
+  if (op === undefined) {
+    return { escrito, errores: {}, error: pantallaDeCodigo("DOM-0009") };
+  }
+  const resultado = await ejecutarDesdePantalla(
+    op,
+    { ...soloCamposDe(op.entrada, escrito), lineas: lineasDe(escrito) },
+    await archivoSubidoEn(formulario),
+  );
+  if (!resultado.ok) {
+    return rechazo(escrito, resultado);
+  }
+  await volverEnElLugar(`/egresos?${vuelta}`, { conParametros: true });
+  return { escrito, errores: {}, hecho: true };
+}
+
 /** Los datos de la factura del exterior (B3): país, NIF y el IVA de la importación. */
 export async function guardarDatosDelExterior(
   egresoId: string,

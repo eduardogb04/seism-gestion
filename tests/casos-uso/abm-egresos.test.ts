@@ -737,6 +737,65 @@ describe("egresos y los tipos de campo que trajeron", () => {
     });
   });
 
+  describe("alta con desglose fiscal", () => {
+    // Factura A de combustible ficticia: neto 21 %, IVA, ICL + IDC en no gravado y percepción de Catamarca.
+    const lineas = {
+      "linea.0.concepto": "neto_21",
+      "linea.0.importe": "100.000,00",
+      "linea.1.concepto": "iva_21",
+      "linea.1.importe": "21.000,00",
+      "linea.2.concepto": "no_gravado",
+      "linea.2.importe": "18.500,00",
+      "linea.3.concepto": "percepcion_iibb",
+      "linea.3.jurisdiccion": "catamarca",
+      "linea.3.importe": "3.000,00",
+    } as const;
+
+    test("si cierra con el importe, crea el egreso y sus líneas juntos", async () => {
+      const centro = await altaDeCentro("Administración");
+      const id = await altaDeEgreso(centro, {
+        tipoComprobante: "factura_a",
+        importe: "142.500,00",
+        ...lineas,
+      });
+      const filas = await cliente().egresoImporte.findMany({
+        where: { egresoId: id, eliminadoEn: null },
+        orderBy: { importeCentavos: "desc" },
+      });
+      expect(
+        filas.map(({ concepto, jurisdiccion, importeCentavos }) => [
+          concepto,
+          jurisdiccion,
+          importeCentavos,
+        ]),
+      ).toEqual([
+        ["neto_21", null, 10_000_000n],
+        ["iva_21", null, 2_100_000n],
+        ["no_gravado", null, 1_850_000n],
+        ["percepcion_iibb", "catamarca", 300_000n],
+      ]);
+    });
+
+    test("si no cierra, no crea nada y dice por qué en el desglose", async () => {
+      const centro = await altaDeCentro("Administración");
+      const resultado = await casos().crear(
+        admin,
+        EGRESOS,
+        escritoDeEgreso(centro, {
+          tipoComprobante: "factura_a",
+          importe: "150.000,00",
+          ...lineas,
+        }),
+      );
+      expect(resultado.ok).toBe(false);
+      if (!resultado.ok) {
+        expect(resultado.errores.desglose).toContain("no es igual al total");
+      }
+      expect(await cliente().egreso.count()).toBe(0);
+      expect(await cliente().egresoImporte.count()).toBe(0);
+    });
+  });
+
   test("una moneda que la base no conoce no pasa en silencio", async () => {
     const centro = await altaDeCentro("Administración");
     const id = await altaDeEgreso(centro);

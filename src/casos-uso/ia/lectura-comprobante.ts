@@ -181,8 +181,10 @@ ${REGLAS_COMUNES}
 - fecha: la «Fecha de Emisión» (o «Fecha»). NO es la de vencimiento, ni la del período facturado, ni la del CAE. vencimiento: la «Fecha de Vto. para el pago» o «Vencimiento» (no el «Vto. de CAE»), o null.
 - puntoVenta y numero: los de «Punto de Venta» y «Comp. Nro» (0003-00001235 es puntoVenta 3, numero 1235). En un ticket, los que figuren; si no hay, null.
 - Estos comprobantes son COMPRAS de SeisM: SeisM SRL es siempre el RECEPTOR (el cliente), nunca el emisor. emisorCuit y emisorRazonSocial son los de quien vende: el bloque de arriba (Razón Social, Domicilio Comercial, Condición frente al IVA, y el CUIT junto a Punto de Venta, Ingresos Brutos e Inicio de Actividades). receptorCuit es el del bloque del cliente («Apellido y Nombre / Razón Social», «Señor(es)», «Cliente»), que es el de SeisM. Si el único CUIT que ves es el de SeisM, emisorCuit va null.
-- netos: una entrada por alícuota de IVA discriminada (21, 10.5, 27, 5, 2.5 o 0) con su neto gravado y su IVA. Solo en facturas y notas A o M; en B, C y tickets dejá netos vacío.
+- netos: una entrada por alícuota de IVA discriminada (21, 10.5, 27, 5, 2.5 o 0) con su neto gravado y su IVA. Solo en facturas y notas A o M; en B, C y tickets dejá netos vacío. Una entrada en netos por cada alícuota discriminada; si la factura trae dos alícuotas (por ejemplo 21 % y 10,5 %), van dos entradas.
 - noGravado, exento, percepcionIva, impuestosInternos y otros: los importes impresos, o null.
+- Combustibles: el Impuesto a los Combustibles Líquidos (ICL) y el Impuesto al Dióxido de Carbono (IDC) van en noGravado (sumados), nunca en impuestosInternos ni dentro del neto. Tasas viales o municipales van en otros.
+- impuestosInternos es solo el impuesto que la factura llama "Impuestos internos".
 - percepcionesIibb: cada percepción de Ingresos Brutos con su jurisdicción (nombre de la provincia en minúsculas con guion bajo: catamarca, buenos_aires, caba, cordoba, santa_fe, etc.) o null si no se sabe.
 - total: «Importe Total». moneda: ARS (pesos) o USD (dólares); tipoCambio solo si el comprobante lo informa.`;
 

@@ -133,3 +133,18 @@ it("publica Proyección para MCP y el asistente como lectura con selector de mon
     false,
   );
 });
+
+it("egresos.crear y egresos.guardar_detalle_fiscal aceptan las líneas del desglose con los conceptos del sistema", () => {
+  for (const nombre of ["egresos.crear", "egresos.guardar_detalle_fiscal"]) {
+    const { entrada } = operacionPorNombre(nombre) ?? {};
+    expect(entrada, nombre).toBeDefined();
+    const conLineas = (concepto: string) =>
+      entrada?.safeParse({
+        ...(nombre === "egresos.crear" ? {} : { egresoId: "x" }),
+        lineas: [{ concepto, importe: "1.000,00" }, {}],
+      }).success;
+    expect(conLineas("neto_5"), nombre).toBe(true);
+    expect(conLineas("iva_25"), nombre).toBe(true);
+    expect(conLineas("neto_19"), nombre).toBe(false);
+  }
+});

@@ -8,7 +8,8 @@
  * campos marcados y guarda con el botón de siempre.
  *
  * Va en la ventana de alta (`modo="alta"`) y en el detalle fiscal
- * (`modo="detalle"`, con el desglose de IVA y percepciones).
+ * (`modo="detalle"`). En los dos completa también las líneas del desglose de
+ * IVA y percepciones (`EVENTO_DE_FILAS`).
  */
 
 import { ScanText } from "lucide-react";
@@ -106,7 +107,7 @@ export function LectorDeComprobante({
       for (const nombre of lectura.dudosos) {
         marcarDudoso(destino, nombre);
       }
-      if (modo === "detalle" && lectura.desglose.length > 0) {
+      if (lectura.desglose.length > 0) {
         destino.dispatchEvent(
           new CustomEvent(EVENTO_DE_FILAS, {
             detail: { prefijo: "linea", filas: lectura.desglose },
@@ -191,12 +192,6 @@ export function LectorDeComprobante({
                 .map((campo) => ETIQUETA_DE_CAMPO[campo] ?? campo)
                 .join(", ")}
               .
-            </p>
-          ) : null}
-          {modo === "alta" && estado.lectura.desglose.length > 0 ? (
-            <p className="text-texto-3">
-              El desglose de IVA y percepciones se carga después, en el detalle
-              fiscal del egreso, con este mismo botón.
             </p>
           ) : null}
           <p className="text-texto-3">

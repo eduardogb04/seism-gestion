@@ -528,4 +528,31 @@ describe("Libro IVA Digital: largos de línea", () => {
     expect(l.comprasComprobantes).toBe("");
     expect(l.omitidos.map((o) => o.libro)).toEqual(["ventas", "compras"]);
   });
+  it("compras a 5 % y 2,5 %: una línea de alícuota por cada una, con sus códigos 0008 y 0009", () => {
+    const filas = armarLibroDeCompras(
+      [
+        egreso({
+          importeCentavos: 14600n,
+          desglose: [
+            { concepto: "neto_5", jurisdiccion: null, centavos: 10000n },
+            { concepto: "iva_5", jurisdiccion: null, centavos: 500n },
+            { concepto: "neto_25", jurisdiccion: null, centavos: 4000n },
+            { concepto: "iva_25", jurisdiccion: null, centavos: 100n },
+          ],
+        }),
+      ],
+      "2026-11",
+    );
+    expect(filas.totales.creditoFiscal).toBe(600n);
+    expect(filas.totales.neto).toBe(14000n);
+    expect(filas.totales.iva).toBe(600n);
+    expect(filas.totales.total).toBe(14600n);
+    const digital = armarLibroIvaDigital([], filas.filas);
+    const a = lineas(digital.comprasAlicuotas);
+    expect(a).toHaveLength(2);
+    for (const x of a) expect(x).toHaveLength(LARGO_COMPRAS_ALICUOTAS);
+    expect(a.map((x) => x.slice(-19, -15))).toEqual(["0008", "0009"]);
+    expect(a[0]?.endsWith("000000000000500")).toBe(true);
+    expect(a[1]?.endsWith("000000000000100")).toBe(true);
+  });
 });

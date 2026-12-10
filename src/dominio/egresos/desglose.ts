@@ -69,11 +69,15 @@ export const CONCEPTOS_DE_DESGLOSE = [
   { valor: "neto_21", etiqueta: "Neto gravado 21 %" },
   { valor: "neto_105", etiqueta: "Neto gravado 10,5 %" },
   { valor: "neto_27", etiqueta: "Neto gravado 27 %" },
+  { valor: "neto_5", etiqueta: "Neto gravado 5 %" },
+  { valor: "neto_25", etiqueta: "Neto gravado 2,5 %" },
   { valor: "no_gravado", etiqueta: "No gravado" },
   { valor: "exento", etiqueta: "Exento" },
   { valor: "iva_21", etiqueta: "IVA 21 %" },
   { valor: "iva_105", etiqueta: "IVA 10,5 %" },
   { valor: "iva_27", etiqueta: "IVA 27 %" },
+  { valor: "iva_5", etiqueta: "IVA 5 %" },
+  { valor: "iva_25", etiqueta: "IVA 2,5 %" },
   { valor: "percepcion_iva", etiqueta: "Percepción de IVA" },
   { valor: "percepcion_iibb", etiqueta: "Percepción de Ingresos Brutos" },
   {
@@ -120,6 +124,8 @@ const ALICUOTAS = [
   { neto: "neto_21", iva: "iva_21", milesimas: 210n, nombre: "21 %" },
   { neto: "neto_105", iva: "iva_105", milesimas: 105n, nombre: "10,5 %" },
   { neto: "neto_27", iva: "iva_27", milesimas: 270n, nombre: "27 %" },
+  { neto: "neto_5", iva: "iva_5", milesimas: 50n, nombre: "5 %" },
+  { neto: "neto_25", iva: "iva_25", milesimas: 25n, nombre: "2,5 %" },
 ] as const;
 
 /** La tolerancia entre el IVA cargado y el calculado: un peso (por el redondeo del proveedor). */

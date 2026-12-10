@@ -59,7 +59,12 @@ import {
   ventanaPedida,
 } from "../catalogo/_abm/paginas.tsx";
 import { LectorDeComprobante } from "../ia/lector-de-comprobante.tsx";
-import { crearDesdeExtracto, registrarEgresoFiscal } from "./acciones.ts";
+import {
+  crearDesdeExtracto,
+  crearEgreso,
+  registrarEgresoFiscal,
+} from "./acciones.ts";
+import { FilasDeDesglose } from "./filas-de-desglose.tsx";
 
 const { ruta } = EGRESOS;
 
@@ -465,12 +470,23 @@ export default async function Egresos({ searchParams }: PropsListado) {
             origen !== null
               ? crearDesdeExtracto.bind(null, origen.cuentaId, origen.lineaId)
               : fiscal === null
-                ? undefined
+                ? crearEgreso.bind(null, consultaDe(vista))
                 : registrarEgresoFiscal.bind(
                     null,
                     fiscal.vencimiento.id,
                     Number(fiscal.vencimiento.periodo.slice(0, 4)),
                   )
+          }
+          // El alta común lleva el desglose fiscal en el mismo formulario: lo
+          // completa el lector o la persona, y se guarda junto con el egreso.
+          despuesDeAlta={
+            origen === null && fiscal === null
+              ? {
+                  importe: (
+                    <FilasDeDesglose titulo="Desglose fiscal (opcional; en la moneda del importe)" />
+                  ),
+                }
+              : undefined
           }
           antesDelAlta={
             gastoBancario?.ok ? (

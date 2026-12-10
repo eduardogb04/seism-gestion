@@ -19,7 +19,6 @@ import { marcarActualizado } from "../../dominio/compartido/auditable.ts";
 import { catalogo } from "../../dominio/compartido/errores/catalogo.ts";
 import { nuevoError } from "../../dominio/compartido/errores/error-sistema.ts";
 import {
-  esJurisdiccion,
   esNumeroFiscal,
   esPeriodoFiscal,
   nombreDeJurisdiccion,
@@ -29,11 +28,9 @@ import {
   crearImporte,
   formatearImporte,
   formatearMonto,
-  parsearImporte,
 } from "../../dominio/compartido/importe.ts";
 import type { Reloj } from "../../dominio/compartido/reloj.ts";
 import {
-  conceptoConJurisdiccion,
   creditoFiscalIva,
   erroresDeDesglose,
   esConceptoDeDesglose,
@@ -53,16 +50,15 @@ import type {
 import type { ErroresPorCampo } from "../abm/abm.ts";
 import type { Escrito } from "../abm/definicion.ts";
 import { EGRESOS } from "../abm/egresos.ts";
-import { filasEscritas, nombreDeFila } from "../compartido/filas-escritas.ts";
 import { exigirRol } from "../usuarios/reglas.ts";
 import {
   type AtajoFiscal,
   filasDelAtajo,
+  lineasEscritas,
   reemplazarDesglose,
 } from "./desglose-de-egreso.ts";
 
-/** El prefijo de los controles de cada línea del desglose. */
-export const PREFIJO_DE_LINEA = "linea";
+export { PREFIJO_DE_LINEA } from "./desglose-de-egreso.ts";
 
 /** Una línea del desglose como se muestra y se edita. */
 export type LineaVisible = {
@@ -117,9 +113,6 @@ type Dependencias = {
   readonly reloj: Reloj;
   readonly generadorId: GeneradorId;
 };
-
-const MENSAJE_IMPORTE =
-  "Escribí el importe con coma para los decimales (por ejemplo 2.100,00).";
 
 const esquemaId = z.uuid();
 
@@ -238,35 +231,9 @@ export function crearCasosUsoDetalleFiscal({
           errores.periodoFiscal = "Escribí el mes como aaaa-mm (2026-12).";
         }
 
-        const filas: FilaDeDesglose[] = [];
-        for (const { indice, campos } of filasEscritas(
-          escrito,
-          PREFIJO_DE_LINEA,
-        )) {
-          const concepto = (campos.concepto ?? "").trim();
-          const jurisdiccion = (campos.jurisdiccion ?? "").trim();
-          const importe = parsearImporte(campos.importe ?? "", moneda);
-          if (!esConceptoDeDesglose(concepto)) {
-            errores[nombreDeFila(PREFIJO_DE_LINEA, indice, "concepto")] =
-              "Elegí el concepto.";
-            continue;
-          }
-          const lleva = conceptoConJurisdiccion(concepto);
-          if (lleva && !esJurisdiccion(jurisdiccion)) {
-            errores[nombreDeFila(PREFIJO_DE_LINEA, indice, "jurisdiccion")] =
-              "Elegí la jurisdicción.";
-          }
-          if (!importe.ok) {
-            errores[nombreDeFila(PREFIJO_DE_LINEA, indice, "importe")] =
-              MENSAJE_IMPORTE;
-            continue;
-          }
-          filas.push({
-            concepto,
-            jurisdiccion: lleva && jurisdiccion !== "" ? jurisdiccion : null,
-            centavos: importe.valor.centavos,
-          });
-        }
+        const leidas = lineasEscritas(escrito, moneda);
+        const filas = leidas.filas;
+        Object.assign(errores, leidas.errores);
         if (Object.keys(errores).length === 0) {
           const motivos = erroresDeDesglose(actual.valor.importe, filas);
           if (motivos.length > 0) {

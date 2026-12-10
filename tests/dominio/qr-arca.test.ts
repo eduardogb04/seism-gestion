@@ -236,10 +236,38 @@ describe("cruzarComprobante", () => {
 test("desgloseDe manda las alícuotas que no conoce a «Otros»", () => {
   const { filas, avisos } = desgloseDe({
     ...vacia,
-    netos: [{ alicuota: "5", netoCentavos: 1000n, ivaCentavos: 50n }],
+    netos: [{ alicuota: "19", netoCentavos: 1000n, ivaCentavos: 190n }],
     percepcionesIibb: [{ jurisdiccion: "catamarca", centavos: 300n }],
   });
   expect(filas.map((f) => f.concepto)).toEqual(["percepcion_iibb", "otros"]);
+  expect(avisos).toHaveLength(1);
+});
+
+test("desgloseDe discrimina 5 % y 2,5 % sin aviso", () => {
+  const { filas, avisos } = desgloseDe({
+    ...vacia,
+    netos: [
+      { alicuota: "5", netoCentavos: 1000n, ivaCentavos: 50n },
+      { alicuota: "2.5", netoCentavos: 2000n, ivaCentavos: 50n },
+    ],
+  });
+  expect(filas).toEqual([
+    { concepto: "neto_5", jurisdiccion: null, centavos: 1000n },
+    { concepto: "iva_5", jurisdiccion: null, centavos: 50n },
+    { concepto: "neto_25", jurisdiccion: null, centavos: 2000n },
+    { concepto: "iva_25", jurisdiccion: null, centavos: 50n },
+  ]);
+  expect(avisos).toEqual([]);
+});
+
+test("desgloseDe manda el 0 % a no gravado con aviso", () => {
+  const { filas, avisos } = desgloseDe({
+    ...vacia,
+    netos: [{ alicuota: "0", netoCentavos: 1000n, ivaCentavos: 0n }],
+  });
+  expect(filas).toEqual([
+    { concepto: "no_gravado", jurisdiccion: null, centavos: 1000n },
+  ]);
   expect(avisos).toHaveLength(1);
 });
 

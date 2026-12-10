@@ -120,6 +120,7 @@ export async function ContenidoDeVentana<E extends EntidadAbm>({
   preseleccion,
   antesDelAlta,
   accionDeAlta,
+  despuesDeAlta,
 }: {
   readonly definicion: DefinicionAbm<E>;
   readonly pedida: VentanaPedida;
@@ -132,6 +133,8 @@ export async function ContenidoDeVentana<E extends EntidadAbm>({
   readonly accionDeAlta?:
     | Parameters<typeof FormularioAbm>[0]["accion"]
     | undefined;
+  /** Lo que el formulario del alta muestra después de un campo, por su nombre (el desglose del egreso, después del importe). */
+  readonly despuesDeAlta?: Parameters<typeof FormularioAbm>[0]["despuesDe"];
 }) {
   const { entidad, singular } = definicion;
   const elegibles = await armado().abm.opciones(
@@ -160,6 +163,7 @@ export async function ContenidoDeVentana<E extends EntidadAbm>({
             )}
             elegibles={elegibles}
             archivo={archivoDe(definicion)}
+            despuesDe={despuesDeAlta}
             inicial={{
               escrito: { ...valoresDeAlta(definicion), ...preseleccion },
               errores: {},

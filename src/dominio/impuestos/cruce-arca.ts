@@ -187,6 +187,8 @@ const alicuotas = [
   ["neto_21", "iva_21", 210n],
   ["neto_105", "iva_105", 105n],
   ["neto_27", "iva_27", 270n],
+  ["neto_5", "iva_5", 50n],
+  ["neto_25", "iva_25", 25n],
 ] as const;
 
 const cercaEnPesos = (uno: bigint, otro: bigint) =>

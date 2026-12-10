@@ -9,11 +9,6 @@
 import type { CampoAbm } from "../../../casos-uso/abm/definicion.ts";
 import { EGRESOS } from "../../../casos-uso/abm/egresos.ts";
 import {
-  CONCEPTOS_DE_DESGLOSE,
-  conceptoConJurisdiccion,
-  JURISDICCIONES,
-} from "../../../casos-uso/compartido/para-pantallas.ts";
-import {
   FORMAS_DE_IVA_IMPORTACION,
   nombreDePais,
   PAISES_DEL_EXTERIOR,
@@ -21,7 +16,6 @@ import {
 import { armado } from "../../../infraestructura/arranque/armado.ts";
 import { verDatosDelExterior } from "../../../server/egresos-exterior.ts";
 import { Boton } from "../../_ui/boton.tsx";
-import { CampoFilas, ErrorGeneral } from "../../_ui/campo-filas.tsx";
 import { FormularioAbm } from "../../_ui/formulario-abm.tsx";
 import { LectorDeComprobante } from "../../ia/lector-de-comprobante.tsx";
 import {
@@ -29,6 +23,7 @@ import {
   guardarDatosDelExterior,
   guardarDetalleFiscal,
 } from "../acciones.ts";
+import { FilasDeDesglose } from "../filas-de-desglose.tsx";
 
 const CAMPOS_DEL_EXTERIOR: readonly (readonly [string, CampoAbm])[] = [
   [
@@ -212,28 +207,10 @@ export async function DetalleFiscalDelEgreso({
           }}
           despuesDe={{
             periodoFiscal: (
-              <>
-                <CampoFilas
-                  key={JSON.stringify(detalle.lineas)}
-                  prefijo="linea"
-                  titulo={`Desglose del importe (${detalle.moneda})`}
-                  campoSelector="concepto"
-                  etiquetaSelector="Concepto"
-                  opciones={CONCEPTOS_DE_DESGLOSE}
-                  conJurisdiccion={CONCEPTOS_DE_DESGLOSE.map(
-                    ({ valor }) => valor,
-                  ).filter(conceptoConJurisdiccion)}
-                  jurisdicciones={JURISDICCIONES}
-                  conCertificado={false}
-                  agregar="Agregar línea"
-                  inicial={detalle.lineas.map((linea) => ({
-                    selector: linea.concepto,
-                    jurisdiccion: linea.jurisdiccion,
-                    importe: linea.importe,
-                  }))}
-                />
-                <ErrorGeneral campo="desglose" />
-              </>
+              <FilasDeDesglose
+                titulo={`Desglose del importe (${detalle.moneda})`}
+                inicial={detalle.lineas}
+              />
             ),
           }}
           enviar={{ texto: "Guardar detalle fiscal", variante: "primario" }}

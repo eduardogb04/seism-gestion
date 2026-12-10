@@ -111,6 +111,15 @@ export function CampoFilas({
   const conjunto = useRef<HTMLFieldSetElement>(null);
   const entradas = useRef(new Map<number, HTMLInputElement>());
 
+  // Al volver de la acción con errores, React reinicia el formulario y los
+  // selectores quedan en blanco aunque el estado tenga el concepto: un render
+  // más los vuelve a mostrar con lo elegido.
+  useEffect(() => {
+    if (Object.keys(errores).length > 0) {
+      setFilas((previas) => [...previas]);
+    }
+  }, [errores]);
+
   // El lector de comprobantes (A1) le pasa el desglose leído por un evento del formulario.
   useEffect(() => {
     const formulario = conjunto.current?.closest("form");

@@ -90,6 +90,8 @@ const ALICUOTAS: Readonly<
   "21": { neto: "neto_21", iva: "iva_21" },
   "10.5": { neto: "neto_105", iva: "iva_105" },
   "27": { neto: "neto_27", iva: "iva_27" },
+  "5": { neto: "neto_5", iva: "iva_5" },
+  "2.5": { neto: "neto_25", iva: "iva_25" },
 };
 
 /** `1234567` centavos → `12.345,67`. Solo para los avisos. */

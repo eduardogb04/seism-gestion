@@ -197,6 +197,27 @@ describe("desglose fiscal de un egreso", () => {
     ).toEqual([]);
   });
 
+  it("5 % y 2,5 %: validan el IVA contra su neto y suman al crédito fiscal", () => {
+    const filas = [
+      fila("neto_5", 10_000_00n),
+      fila("iva_5", 500_00n),
+      fila("neto_25", 4_000_00n),
+      fila("iva_25", 100_00n),
+    ];
+    expect(erroresDeDesglose(ars(14_600_00n), filas)).toEqual([]);
+    expect(creditoFiscalIva(filas)).toBe(600_00n);
+    const mal5 = erroresDeDesglose(ars(10_600_00n), [
+      fila("neto_5", 10_000_00n),
+      fila("iva_5", 600_00n),
+    ]);
+    expect(mal5.join(" ")).toContain("IVA 5 %");
+    const mal25 = erroresDeDesglose(ars(10_500_00n), [
+      fila("neto_25", 10_000_00n),
+      fila("iva_25", 500_00n),
+    ]);
+    expect(mal25.join(" ")).toContain("IVA 2,5 %");
+  });
+
   it("21 % más una percepción de IIBB de Salta suma el total", () => {
     expect(
       erroresDeDesglose(ars(12_400_00n), [

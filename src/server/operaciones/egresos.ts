@@ -8,6 +8,11 @@
 import { z } from "zod";
 import { cabecerasDe } from "../../casos-uso/abm/definicion.ts";
 import { EGRESOS } from "../../casos-uso/abm/egresos.ts";
+import { PREFIJO_DE_LINEA } from "../../casos-uso/egresos/desglose-de-egreso.ts";
+import {
+  CONCEPTOS_DE_DESGLOSE,
+  type ConceptoDeDesglose,
+} from "../../dominio/egresos/desglose.ts";
 import { armado } from "../../infraestructura/arranque/armado.ts";
 import { guardarDatosDelExterior } from "../egresos-exterior.ts";
 import { generarPendientes } from "../gastos-recurrentes.ts";
@@ -21,13 +26,38 @@ import { definirOperacion, type Operacion } from "./operacion.ts";
 
 const ID = z.string().max(64);
 const NUMERO = z.union([z.number(), z.string().max(30)]);
-const LINEA = z
+const CONCEPTOS = CONCEPTOS_DE_DESGLOSE.map(({ valor }) => valor) as [
+  ConceptoDeDesglose,
+  ...ConceptoDeDesglose[],
+];
+
+/** Una línea del desglose fiscal; `concepto` opcional para la fila vacía que conserva el lugar. */
+export const LINEA = z
   .object({
-    concepto: z.string().max(60).optional(),
+    // El formulario manda "" en una fila sin concepto: el caso de uso lo pide por campo.
+    concepto: z.preprocess(
+      (valor) => (valor === "" ? undefined : valor),
+      z.enum(CONCEPTOS).optional(),
+    ),
     jurisdiccion: z.string().max(60).optional(),
     importe: NUMERO.optional(),
   })
   .strict();
+
+/** Las líneas como las escribe el formulario: `linea.<n>.<campo>`, en su orden. */
+export function escritoDeLineas(
+  lineas: readonly z.infer<typeof LINEA>[] | undefined,
+): Record<string, string> {
+  const escrito: Record<string, string> = {};
+  (lineas ?? []).forEach((linea, indice) => {
+    for (const [campo, valor] of Object.entries(linea)) {
+      if (valor !== undefined) {
+        escrito[`${PREFIJO_DE_LINEA}.${indice}.${campo}`] = String(valor);
+      }
+    }
+  });
+  return escrito;
+}
 
 export const registrarPagoDeEgreso = definirOperacion({
   nombre: "egresos.registrar_pago",
@@ -80,7 +110,7 @@ export const anularPagoDeEgreso = definirOperacion({
 export const guardarDetalleFiscal = definirOperacion({
   nombre: "egresos.guardar_detalle_fiscal",
   descripcion:
-    "Guarda el detalle fiscal de un egreso: tipo de comprobante, punto de venta, número, período fiscal (aaaa-mm) y el desglose en líneas (concepto, jurisdicción si corresponde e importe). Reemplaza el desglose anterior.",
+    "Guarda el detalle fiscal de un egreso: tipo de comprobante, punto de venta, número, período fiscal (aaaa-mm) y el desglose en líneas (concepto, jurisdicción si corresponde e importe). Reemplaza el desglose anterior. Reglas: una línea neto_* y su iva_* por cada alícuota de la factura (21, 10,5, 27, 5 o 2,5 %); lo que no integra el neto gravado va en no_gravado (en combustibles, el ICL y el IDC); exento en exento; cada percepción de IIBB en su línea con su jurisdicción; la suma de las líneas es exactamente el total del egreso y el IVA de cada alícuota tiene que coincidir con su neto. Facturas B, C y tickets: una sola línea no_gravado por el total (o el atajo sin_credito). Ejemplo, factura A de combustible: neto_21 100.000; iva_21 21.000; no_gravado 18.500 (ICL + IDC); percepcion_iibb 3.000 (Catamarca); total 142.500.",
   tipo: "escritura",
   usaIa: false,
   entrada: z
@@ -95,19 +125,12 @@ export const guardarDetalleFiscal = definirOperacion({
     })
     .strict(),
   async ejecutar({ actor }, { egresoId, lineas, ...campos }) {
-    const escrito: Record<string, string> = {};
+    const escrito: Record<string, string> = escritoDeLineas(lineas);
     for (const [clave, valor] of Object.entries(campos)) {
       if (valor !== undefined) {
         escrito[clave] = String(valor);
       }
     }
-    (lineas ?? []).forEach((linea, indice) => {
-      for (const [campo, valor] of Object.entries(linea)) {
-        if (valor !== undefined) {
-          escrito[`linea.${indice}.${campo}`] = String(valor);
-        }
-      }
-    });
     aceptado(await armado().detalleFiscal.guardar(actor, egresoId, escrito));
     return { ok: true as const };
   },

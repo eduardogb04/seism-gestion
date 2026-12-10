@@ -6,20 +6,40 @@ import {
   esPeriodoFiscal,
   periodoFiscalDe,
 } from "../../dominio/compartido/fiscal.ts";
+import type { Importe, Moneda } from "../../dominio/compartido/importe.ts";
 import { MONEDAS } from "../../dominio/compartido/importe.ts";
 import {
+  erroresDeDesglose,
   esFacturaA,
   TIPOS_DE_COMPROBANTE_EGRESO,
 } from "../../dominio/egresos/desglose.ts";
 import {
   filasDelAtajo,
+  lineasEscritas,
   reemplazarDesglose,
 } from "../egresos/desglose-de-egreso.ts";
 import { rechazosPorPagos } from "../egresos/edicion-con-pagos.ts";
 import { rechazosPorServicio } from "../egresos/servicio-del-egreso.ts";
 import { cambioVisible } from "./cambio.ts";
-import type { DefinicionAbm } from "./definicion.ts";
+import type { DefinicionAbm, Escrito } from "./definicion.ts";
 import { cambioDeDocumento, obligatorio, opcional } from "./validaciones.ts";
+
+/**
+ * El desglose escrito en el alta: lo que hay que corregir en cada línea y, si
+ * las líneas están bien, que cierre con el importe y la moneda del alta (en
+ * `desglose`). Sin líneas no hay nada que reprochar: queda «sin detalle fiscal».
+ */
+function rechazosDelDesglose(
+  importe: Importe<Moneda>,
+  escrito: Escrito,
+): Readonly<Record<string, string>> {
+  const { filas, errores } = lineasEscritas(escrito, importe.moneda);
+  if (Object.keys(errores).length > 0) {
+    return errores;
+  }
+  const motivos = erroresDeDesglose(importe, filas);
+  return motivos.length > 0 ? { desglose: motivos.join(" ") } : {};
+}
 
 export const EGRESOS: DefinicionAbm<"Egreso"> = {
   entidad: "Egreso",
@@ -132,16 +152,29 @@ export const EGRESOS: DefinicionAbm<"Egreso"> = {
           : datos.numeroComprobante,
     })),
   soloEnEdicion: ["periodoFiscal", "numeroComprobante"],
-  // Una factura A se carga con el IVA al 21 %: se corrige después en el detalle del egreso.
-  despuesDeCrear: async ({ repos, actor, registro, reloj, generadorId }) => {
-    if (esFacturaA(registro.valor.tipoComprobante)) {
+  // Con líneas de desglose en el alta (las que leyó el lector o escribió la
+  // persona), esas: ya se validó en `rechazosAlGuardar` que cierran con el
+  // importe. Sin líneas, una factura A se carga con el IVA al 21 % y se corrige
+  // después en el detalle del egreso.
+  despuesDeCrear: async ({
+    repos,
+    actor,
+    registro,
+    reloj,
+    generadorId,
+    escrito,
+  }) => {
+    const { filas } = lineasEscritas(escrito, registro.valor.importe.moneda);
+    if (filas.length > 0 || esFacturaA(registro.valor.tipoComprobante)) {
       await reemplazarDesglose(
         repos,
         actor,
         reloj,
         generadorId,
         registro.valor.id,
-        filasDelAtajo("factura_a_21", registro.valor.importe),
+        filas.length > 0
+          ? filas
+          : filasDelAtajo("factura_a_21", registro.valor.importe),
       );
     }
   },
@@ -160,9 +193,10 @@ export const EGRESOS: DefinicionAbm<"Egreso"> = {
     "numeroComprobante",
     "observaciones",
   ],
-  rechazosAlGuardar: async (repos, actual, nuevos) => ({
+  rechazosAlGuardar: async (repos, actual, nuevos, escrito) => ({
     ...(actual === null ? {} : await rechazosPorPagos(repos, actual, nuevos)),
     ...(await rechazosPorServicio(repos, nuevos)),
+    ...(actual === null ? rechazosDelDesglose(nuevos.importe, escrito) : {}),
   }),
   listado: [
     "fecha",

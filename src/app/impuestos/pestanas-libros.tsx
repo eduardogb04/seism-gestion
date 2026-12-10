@@ -166,6 +166,11 @@ export function PestanaCompras({ datos }: { readonly datos: ImpuestosDelMes }) {
 
 function LibroDeCompras({ datos }: { readonly datos: ImpuestosDelMes }) {
   const { filas, totales } = datos.compras;
+  // 5 % y 2,5 % solo aparecen si alguna compra del período las tiene.
+  const con5 = filas.some((f) => f.neto5 !== 0n || f.iva5 !== 0n);
+  const con25 = filas.some((f) => f.neto25 !== 0n || f.iva25 !== 0n);
+  const iva5 = filas.reduce((s, f) => s + f.iva5, 0n);
+  const iva25 = filas.reduce((s, f) => s + f.iva25, 0n);
   return (
     <section className={SECCION}>
       <ul className="m-0 flex list-none flex-col divide-y divide-borde p-0">
@@ -201,6 +206,29 @@ function LibroDeCompras({ datos }: { readonly datos: ImpuestosDelMes }) {
                 ) : null}
               </Secundario>
             </div>
+            {f.neto5 !== 0n ||
+            f.iva5 !== 0n ||
+            f.neto25 !== 0n ||
+            f.iva25 !== 0n ? (
+              <Secundario>
+                {f.neto5 !== 0n || f.iva5 !== 0n ? (
+                  <>
+                    Neto 5 % <Pesos centavos={f.neto5} /> · IVA 5 %{" "}
+                    <Pesos centavos={f.iva5} />
+                  </>
+                ) : null}
+                {(f.neto5 !== 0n || f.iva5 !== 0n) &&
+                (f.neto25 !== 0n || f.iva25 !== 0n)
+                  ? " · "
+                  : null}
+                {f.neto25 !== 0n || f.iva25 !== 0n ? (
+                  <>
+                    Neto 2,5 % <Pesos centavos={f.neto25} /> · IVA 2,5 %{" "}
+                    <Pesos centavos={f.iva25} />
+                  </>
+                ) : null}
+              </Secundario>
+            ) : null}
           </li>
         ))}
       </ul>
@@ -217,6 +245,22 @@ function LibroDeCompras({ datos }: { readonly datos: ImpuestosDelMes }) {
             <Pesos centavos={totales.creditoFiscal} />
           </dd>
         </div>
+        {con5 ? (
+          <div className="flex justify-between font-normal">
+            <dt>de IVA 5 %</dt>
+            <dd className="m-0">
+              <Pesos centavos={iva5} />
+            </dd>
+          </div>
+        ) : null}
+        {con25 ? (
+          <div className="flex justify-between font-normal">
+            <dt>de IVA 2,5 %</dt>
+            <dd className="m-0">
+              <Pesos centavos={iva25} />
+            </dd>
+          </div>
+        ) : null}
         <div className="flex justify-between">
           <dt>Percepciones (IVA e IIBB)</dt>
           <dd className="m-0">

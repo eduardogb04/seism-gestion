@@ -60,6 +60,8 @@ const CODIGO_DE_ALICUOTA: Record<number, string> = {
   105: "0004",
   210: "0005",
   270: "0006",
+  50: "0008",
+  25: "0009",
 };
 
 /** Número a la derecha con ceros; si no entra, queda con sus últimos dígitos. */
@@ -272,6 +274,8 @@ export function armarLibroIvaDigital(
       { neto: f.neto21, iva: f.iva21, codigo: "0005" },
       { neto: f.neto105, iva: f.iva105, codigo: "0004" },
       { neto: f.neto27, iva: f.iva27, codigo: "0006" },
+      { neto: f.neto5, iva: f.iva5, codigo: "0008" },
+      { neto: f.neto25, iva: f.iva25, codigo: "0009" },
     ].filter((l) => l.neto !== 0n || l.iva !== 0n);
     const operacion =
       lineas.length > 0

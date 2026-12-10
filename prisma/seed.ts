@@ -180,6 +180,7 @@ export async function sembrar(
     await sembrarEgresos(prisma, opciones);
     await sembrarPagos(prisma, opciones.reloj);
     await sembrarFacturaDelExterior(prisma);
+    await sembrarFacturaDeCombustible(prisma);
     await sembrarCotizaciones(prisma, actorSemilla(), opciones);
     await sembrarOrdenesYFacturas(prisma, actorSemilla(), opciones);
     await sembrarCobros(prisma, actorSemilla(), opciones);
@@ -1418,5 +1419,87 @@ async function sembrarFacturaDelExterior(prisma: PrismaClient): Promise<void> {
         actualizadoPor: actor,
       },
     });
+  });
+}
+
+/**
+ * Una factura A de combustible ficticia con su desglose: neto e IVA al 21 %,
+ * el impuesto a los combustibles y al dióxido de carbono en no gravado y una
+ * percepción de Ingresos Brutos de Catamarca; cierra con el total. Se carga
+ * una sola vez (si el proveedor ya está, no hace nada).
+ */
+async function sembrarFacturaDeCombustible(
+  prisma: PrismaClient,
+): Promise<void> {
+  const ahora = new Date("2026-12-10T12:00:00.000Z");
+  const actor = { tipo: "sistema", proceso: "db-seed" } as const;
+  await prisma.$transaction(async (tx) => {
+    const concepto = "Combustible camioneta (ejemplo)";
+    // Uno que ya hubo (aunque lo hayan dado de baja) no se repone.
+    if ((await tx.egreso.findFirst({ where: { concepto } })) !== null) {
+      return;
+    }
+    const centro = await tx.centroCosto.findFirst({
+      where: { eliminadoEn: null },
+      orderBy: { nombre: "asc" },
+    });
+    if (centro === null) {
+      return;
+    }
+    const auditoria = {
+      creadoEn: ahora,
+      creadoPor: actor,
+      actualizadoEn: ahora,
+      actualizadoPor: actor,
+    };
+    // El CUIT es único: si una base local ya tiene un proveedor con él, se usa ese.
+    const proveedor =
+      (await tx.proveedor.findFirst({
+        where: { cuit: "30000000007", eliminadoEn: null },
+      })) ??
+      (await tx.proveedor.create({
+        data: {
+          razonSocial: "Estación de Servicio Ejemplo S.R.L.",
+          cuit: "30000000007",
+          condicionIva: "responsable_inscripto",
+          ...auditoria,
+        },
+      }));
+    const egreso = await tx.egreso.create({
+      data: {
+        fecha: new Date("2026-12-04T00:00:00.000Z"),
+        concepto,
+        centroCostoId: centro.id,
+        proveedorId: proveedor.id,
+        tipoComprobante: "factura_a",
+        puntoVenta: 7,
+        numeroComprobanteFiscal: 4521,
+        numeroComprobante: "0007-00004521",
+        periodoFiscal: "2026-12",
+        importeCentavos: 14_250_000n,
+        importeMoneda: "ARS",
+        ...auditoria,
+      },
+    });
+    const lineas = [
+      { concepto: "neto_21", jurisdiccion: null, importeCentavos: 10_000_000n },
+      { concepto: "iva_21", jurisdiccion: null, importeCentavos: 2_100_000n },
+      // ICL + IDC.
+      {
+        concepto: "no_gravado",
+        jurisdiccion: null,
+        importeCentavos: 1_850_000n,
+      },
+      {
+        concepto: "percepcion_iibb",
+        jurisdiccion: "catamarca",
+        importeCentavos: 300_000n,
+      },
+    ];
+    for (const linea of lineas) {
+      await tx.egresoImporte.create({
+        data: { egresoId: egreso.id, ...linea, ...auditoria },
+      });
+    }
   });
 }

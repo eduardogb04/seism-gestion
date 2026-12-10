@@ -27,6 +27,7 @@ import {
   sinAusentes,
 } from "./ayudas.ts";
 import { entradaDeCampos, escritoDeCampos } from "./campos.ts";
+import { escritoDeLineas, LINEA } from "./egresos.ts";
 import { definirOperacion, type Operacion } from "./operacion.ts";
 
 /** El módulo (prefijo del nombre) de cada entidad del molde. */
@@ -74,19 +75,35 @@ function operacionesDe<E extends EntidadAbm>(
     }
   };
 
+  // El alta de un egreso puede traer el desglose fiscal (las líneas), como el formulario de la pantalla.
+  const esEgreso = definicion.entidad === "Egreso";
   const crear = definirOperacion({
     nombre: `${modulo}.crear`,
-    descripcion: `Da de alta un registro de ${plural}. Los campos obligatorios y sus reglas son los del formulario de la pantalla. Devuelve el id del registro creado.`,
+    descripcion: esEgreso
+      ? "Da de alta un egreso. Los campos obligatorios y sus reglas son los del formulario de la pantalla. Puede traer el detalle fiscal (tipoComprobante, puntoVenta, numeroComprobanteFiscal, periodoFiscal aaaa-mm y lineas del desglose, con las mismas reglas que egresos.guardar_detalle_fiscal); si trae líneas, tienen que cerrar con el importe o no se crea. Devuelve el id del egreso creado."
+      : `Da de alta un registro de ${plural}. Los campos obligatorios y sus reglas son los del formulario de la pantalla. Devuelve el id del registro creado.`,
     tipo: "escritura",
     usaIa: false,
-    entrada: entradaDeCampos(campos),
+    entrada: entradaDeCampos(campos, {
+      ...(esEgreso
+        ? {
+            /** En el orden del formulario; una fila vacía conserva el lugar de las que siguen. */
+            lineas: z.array(LINEA).max(100).optional(),
+          }
+        : {}),
+    }),
     adjunto: conArchivo ? "opcional" : "no",
     async ejecutar({ actor }, entrada, archivo) {
       const { registro } = aceptado(
         await armado().abm.crear(
           actor,
           definicion,
-          escritoDeCampos(campos, entrada),
+          {
+            ...escritoDeCampos(campos, entrada),
+            ...(esEgreso
+              ? escritoDeLineas(z.array(LINEA).optional().parse(entrada.lineas))
+              : {}),
+          },
           archivo,
         ),
       );

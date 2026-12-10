@@ -1521,7 +1521,7 @@ Muestra un registro de Cuentas por su id, con los valores de los campos como los
 
 Tipo: escritura. Usa la IA del sistema: no.
 
-Da de alta un registro de Egresos. Los campos obligatorios y sus reglas son los del formulario de la pantalla. Devuelve el id del registro creado.
+Da de alta un egreso. Los campos obligatorios y sus reglas son los del formulario de la pantalla. Puede traer el detalle fiscal (tipoComprobante, puntoVenta, numeroComprobanteFiscal, periodoFiscal aaaa-mm y lineas del desglose, con las mismas reglas que egresos.guardar_detalle_fiscal); si trae líneas, tienen que cerrar con el importe o no se crea. Devuelve el id del egreso creado.
 
 | Campo | Tipo | Obligatorio | Restricciones |
 |---|---|---|---|
@@ -1541,6 +1541,7 @@ Da de alta un registro de Egresos. Los campos obligatorios y sus reglas son los 
 | cambioFuente | string | no | máx. largo 20 |
 | vencimiento | string | no | máx. largo 10 |
 | observaciones | string | no | máx. largo 5000 |
+| lineas | lista de object | no | máx. elementos 100 |
 
 ### egresos.editar
 
@@ -1970,7 +1971,7 @@ Anula un pago de un egreso por el id del pago: el saldo del egreso vuelve a subi
 
 Tipo: escritura. Usa la IA del sistema: no.
 
-Guarda el detalle fiscal de un egreso: tipo de comprobante, punto de venta, número, período fiscal (aaaa-mm) y el desglose en líneas (concepto, jurisdicción si corresponde e importe). Reemplaza el desglose anterior.
+Guarda el detalle fiscal de un egreso: tipo de comprobante, punto de venta, número, período fiscal (aaaa-mm) y el desglose en líneas (concepto, jurisdicción si corresponde e importe). Reemplaza el desglose anterior. Reglas: una línea neto_* y su iva_* por cada alícuota de la factura (21, 10,5, 27, 5 o 2,5 %); lo que no integra el neto gravado va en no_gravado (en combustibles, el ICL y el IDC); exento en exento; cada percepción de IIBB en su línea con su jurisdicción; la suma de las líneas es exactamente el total del egreso y el IVA de cada alícuota tiene que coincidir con su neto. Facturas B, C y tickets: una sola línea no_gravado por el total (o el atajo sin_credito). Ejemplo, factura A de combustible: neto_21 100.000; iva_21 21.000; no_gravado 18.500 (ICL + IDC); percepcion_iibb 3.000 (Catamarca); total 142.500.
 
 | Campo | Tipo | Obligatorio | Restricciones |
 |---|---|---|---|

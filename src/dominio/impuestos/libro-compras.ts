@@ -51,9 +51,13 @@ export interface FilaDeCompra {
   readonly neto21: bigint;
   readonly neto105: bigint;
   readonly neto27: bigint;
+  readonly neto5: bigint;
+  readonly neto25: bigint;
   readonly iva21: bigint;
   readonly iva105: bigint;
   readonly iva27: bigint;
+  readonly iva5: bigint;
+  readonly iva25: bigint;
   readonly noGravado: bigint;
   readonly exento: bigint;
   readonly percepcionIva: bigint;
@@ -147,6 +151,8 @@ function filaDe(e: EgresoDeCompra, tipo: string): FilaDeCompra {
   const iva21 = suma("iva_21");
   const iva105 = suma("iva_105");
   const iva27 = suma("iva_27");
+  const iva5 = suma("iva_5");
+  const iva25 = suma("iva_25");
   const porJurisdiccion = new Map<string | null, bigint>();
   for (const l of e.desglose) {
     if (l.concepto === "percepcion_iibb") {
@@ -165,9 +171,13 @@ function filaDe(e: EgresoDeCompra, tipo: string): FilaDeCompra {
     neto21: suma("neto_21"),
     neto105: suma("neto_105"),
     neto27: suma("neto_27"),
+    neto5: suma("neto_5"),
+    neto25: suma("neto_25"),
     iva21,
     iva105,
     iva27,
+    iva5,
+    iva25,
     noGravado: sinCredito ? totalSinDesglose : suma("no_gravado"),
     exento: suma("exento"),
     percepcionIva: suma("percepcion_iva"),
@@ -179,9 +189,13 @@ function filaDe(e: EgresoDeCompra, tipo: string): FilaDeCompra {
     ? base.neto21 +
       base.neto105 +
       base.neto27 +
+      base.neto5 +
+      base.neto25 +
       iva21 +
       iva105 +
       iva27 +
+      iva5 +
+      iva25 +
       base.noGravado +
       base.exento +
       base.percepcionIva +
@@ -207,7 +221,8 @@ function filaDe(e: EgresoDeCompra, tipo: string): FilaDeCompra {
     percepcionesIibb,
     percepcionIibb,
     total,
-    creditoFiscal: tipoA && conDesglose ? iva21 + iva105 + iva27 : 0n,
+    creditoFiscal:
+      tipoA && conDesglose ? iva21 + iva105 + iva27 + iva5 + iva25 : 0n,
     sinDetalle: tipoA && !conDesglose,
     sinTipoDeCambio,
     sinNumeracion: e.puntoVenta === null || e.numeroFiscal === null,
@@ -231,8 +246,8 @@ export function sumarCompras(filas: readonly FilaDeCompra[]): TotalesDeCompras {
     creditoFiscal: 0n,
   };
   for (const f of filas) {
-    t.neto += f.neto21 + f.neto105 + f.neto27;
-    t.iva += f.iva21 + f.iva105 + f.iva27;
+    t.neto += f.neto21 + f.neto105 + f.neto27 + f.neto5 + f.neto25;
+    t.iva += f.iva21 + f.iva105 + f.iva27 + f.iva5 + f.iva25;
     t.noGravado += f.noGravado;
     t.exento += f.exento;
     t.percepcionIva += f.percepcionIva;

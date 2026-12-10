@@ -13,7 +13,7 @@ import {
   type BaseBancos,
   bloquearCuentas,
   creado,
-  cuentaVigente,
+  cuentaBancaria,
 } from "./comun.ts";
 import { registrosBancarios } from "./lecturas.ts";
 
@@ -26,6 +26,7 @@ export async function lineaPendiente(
   cuentaId: string,
   id: string,
 ) {
+  await cuentaBancaria(tx, cuentaId);
   const linea = await tx.extractoLinea.findFirst({
     where: {
       id,
@@ -162,7 +163,9 @@ export async function conciliarEn(
   }
   if (!grupoValido(cuentaId, lineas, registros))
     throw rechazoDeMensaje(
-      "Las líneas y los registros tienen que sumar exactamente lo mismo.",
+      idsRegistros.length === 0
+        ? "Elegí al menos dos líneas pendientes que sumen cero."
+        : "Las líneas y los registros tienen que sumar exactamente lo mismo.",
     );
   return guardarGrupo(tx, actor, cuentaId, idsLineas, idsRegistros);
 }
@@ -175,7 +178,7 @@ export async function conciliarGrupo(
 ) {
   return armado().prisma.$transaction(async (tx) => {
     await bloquearCuentas(tx, [cuentaId]);
-    const cuenta = await cuentaVigente(tx, cuentaId);
+    const cuenta = await cuentaBancaria(tx, cuentaId);
     return {
       id: await conciliarEn(
         tx,
@@ -189,6 +192,14 @@ export async function conciliarGrupo(
   });
 }
 
+export async function anularEntreSi(
+  actor: Actor,
+  cuentaId: string,
+  idsLineas: readonly string[],
+) {
+  return conciliarGrupo(actor, cuentaId, idsLineas, []);
+}
+
 export async function conciliarPropuestas(
   actor: Actor,
   cuentaId: string,
@@ -200,7 +211,7 @@ export async function conciliarPropuestas(
   return armado().prisma.$transaction(
     async (tx) => {
       await bloquearCuentas(tx, [cuentaId]);
-      const cuenta = await cuentaVigente(tx, cuentaId);
+      const cuenta = await cuentaBancaria(tx, cuentaId);
       await bloquearRegistros(
         tx,
         esperadas.map((p) => p.registroId),
@@ -236,6 +247,7 @@ export async function conciliarPropuestas(
 export async function desconciliar(actor: Actor, cuentaId: string, id: string) {
   return armado().prisma.$transaction(async (tx) => {
     await bloquearCuentas(tx, [cuentaId]);
+    await cuentaBancaria(tx, cuentaId);
     const autoria = actualizado(actor);
     const { count } = await tx.conciliacion.updateMany({
       where: { id, cuentaId, eliminadoEn: null },
@@ -269,6 +281,7 @@ export async function decidirLinea(
 ) {
   return armado().prisma.$transaction(async (tx) => {
     await bloquearCuentas(tx, [cuentaId]);
+    await cuentaBancaria(tx, cuentaId);
     const linea = await tx.extractoLinea.findFirst({
       where: {
         id,

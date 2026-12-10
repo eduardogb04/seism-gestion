@@ -5,6 +5,7 @@ export type SaldoInicial = {
 export type Asiento = SaldoInicial & {
   readonly id: string;
   readonly cuentaId: string;
+  readonly fechaParaProponer?: string;
 };
 export type Rango = { readonly desde: string; readonly hasta: string };
 

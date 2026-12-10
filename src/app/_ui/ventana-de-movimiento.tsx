@@ -17,9 +17,11 @@ import {
   pantallaDeCodigo,
 } from "../../casos-uso/sesion/errores.ts";
 import { armado } from "../../infraestructura/arranque/armado.ts";
+import { listarCheques } from "../../server/bancos/cheques.ts";
 import { registrarPagoDeEgreso } from "../egresos/acciones.ts";
 import { cobrarFactura } from "../servicios/acciones.ts";
 import { CampoFilas } from "./campo-filas.tsx";
+import { CamposDeCheque } from "./campos-de-cheque.tsx";
 import { ErrorEnPantalla } from "./error-en-pantalla.tsx";
 import { FormularioAbm } from "./formulario-abm.tsx";
 import { Ventana } from "./ventana.tsx";
@@ -55,8 +57,20 @@ export function VentanaDePago({
   readonly rutaAlCerrar: string;
 }) {
   return ventanaCon("Registrar pago", rutaAlCerrar, async () => {
-    const { concepto, saldo, saldado, campos, cuentas } =
+    const { concepto, saldo, saldado, moneda, campos, cuentas } =
       await armado().pagos.detalle(egresoId);
+    const carteras = cuentas
+      .filter((cuenta) => cuenta.tipoCuenta === "cartera")
+      .map((cuenta) => cuenta.valor);
+    const cheques =
+      !saldado && carteras.length > 0
+        ? (
+            await listarCheques({
+              direccion: "recibido",
+              estados: ["en_cartera"],
+            })
+          ).cheques.filter((c) => c.moneda === moneda)
+        : [];
     return saldado ? (
       <p>El egreso «{concepto}» ya está pagado.</p>
     ) : (
@@ -69,6 +83,10 @@ export function VentanaDePago({
           accion={registrarPagoDeEgreso.bind(null, egresoId, rutaAlCerrar)}
           campos={campos}
           elegibles={{ cuentaId: cuentas }}
+          ocultarCampos={{ importe: { campo: "cuentaId", valores: carteras } }}
+          despuesDe={{
+            cuentaId: <CamposDeCheque cuentas={cuentas} cheques={cheques} />,
+          }}
           inicial={{ escrito: {}, errores: {} }}
           enviar={{ texto: "Registrar pago", variante: "primario" }}
           rutaAlCancelar={rutaAlCerrar}
@@ -108,6 +126,9 @@ export function VentanaDeCobro({
           elegibles={elegibles}
           inicial={{ escrito, errores: {} }}
           despuesDe={{
+            cuentaId: (
+              <CamposDeCheque cuentas={elegibles.cuentaId ?? []} recibido />
+            ),
             importe: (
               <CampoFilas
                 prefijo="retencion"

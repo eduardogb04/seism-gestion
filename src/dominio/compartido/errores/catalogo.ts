@@ -336,6 +336,12 @@ export const catalogo = definirCatalogo({
       "Las facturas del exterior no usan atajos: cargá el IVA ingresado en su bloque",
     queHacer: "Completá el bloque «Factura del exterior».",
   },
+  DOM_0051: {
+    codigo: "DOM-0051",
+    tipo: "persona",
+    descripcion: "El cheque del cobro tiene un depósito o endoso vigente.",
+    queHacer: "Anulá primero el depósito o el pago del endoso.",
+  },
   AUT_0001: {
     codigo: "AUT-0001",
     tipo: "persona",

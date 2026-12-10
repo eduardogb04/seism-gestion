@@ -17,6 +17,7 @@ import {
   crearRepositorioInspeccionesPrisma,
   crearRepositorioServiciosCamionesPrisma,
 } from "./camiones-del-cliente.ts";
+import { crearRepositorioChequesPrisma } from "./cheques.ts";
 import { crearRepositorioCobrosPrisma } from "./cobros.ts";
 import { crearRepositorioCotizacionesPrisma } from "./cotizaciones.ts";
 import { crearRepositorioCuotasPrisma } from "./cuotas.ts";
@@ -61,6 +62,7 @@ export function repositoriosPrisma(
     ajustesFacturacion: crearRepositorioAjustesFacturacionPrisma(tx),
     facturas: crearRepositorioFacturasPrisma(tx),
     cobros: crearRepositorioCobrosPrisma(tx),
+    cheques: crearRepositorioChequesPrisma(tx),
     retenciones: crearRepositorioRetencionesPrisma(tx),
     desgloseDeEgresos: crearRepositorioDesgloseDeEgresosPrisma(tx),
     sucesos: crearRepositorioSucesosPrisma(tx),

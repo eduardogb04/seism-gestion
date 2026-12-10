@@ -15,7 +15,10 @@ import {
 } from "vitest";
 import { crearGeneradorIdCrypto } from "../../src/adaptadores/memoria/generador-id.ts";
 import { crearClientePrisma } from "../../src/adaptadores/prisma/cliente.ts";
-import { crearTransaccionalPrisma } from "../../src/adaptadores/prisma/transaccion.ts";
+import {
+  crearTransaccionalPrisma,
+  repositoriosPrisma,
+} from "../../src/adaptadores/prisma/transaccion.ts";
 import { crearCasosUsoAbm } from "../../src/casos-uso/abm/abm.ts";
 import { CUENTAS } from "../../src/casos-uso/abm/cuentas.ts";
 import type { Escrito } from "../../src/casos-uso/abm/definicion.ts";
@@ -31,6 +34,12 @@ import {
 } from "../../src/dominio/compartido/reloj.ts";
 import { nuevaClaveDocumento } from "../../src/infraestructura/arranque/almacen.ts";
 import type { AlmacenDocumentos } from "../../src/puertos/almacen-documentos.ts";
+import {
+  depositarCheques,
+  listarCheques,
+  marcarRechazado,
+} from "../../src/server/bancos/cheques.ts";
+import { registrosBancarios } from "../../src/server/bancos/lecturas.ts";
 import {
   ADMIN_UNO,
   EX_ADMIN,
@@ -177,13 +186,14 @@ async function altaDeCuenta(
   nombre: string,
   moneda: "ARS" | "USD",
   activa = true,
+  tipo = "banco",
 ): Promise<string> {
   const resultado = await crearCasosUsoAbm(dependencias()).crear(
     admin,
     CUENTAS,
     {
       nombre,
-      tipo: "banco",
+      tipo,
       moneda,
       observaciones: "",
       activa: activa ? "si" : "",
@@ -272,6 +282,77 @@ function enEjecucion(id: string): Promise<void> {
     HOY,
   );
 }
+
+test("cobra un ECHEQ en cartera, lo deposita y al rechazarlo vuelve el saldo de la factura", async () => {
+  const facturaId = await cargarFactura();
+  const cartera = await altaDeCuenta(
+    "Cartera de ejemplo",
+    "ARS",
+    true,
+    "cartera",
+  );
+  const banco = await altaDeCuenta("Banco Imaginario", "ARS");
+  const prisma = cliente();
+  const datos = cobro(cartera, {
+    chequeFormato: "echeq",
+    chequeNumero: "ECHEQ-00071",
+    chequeBanco: "Banco Horizonte Ficticio",
+    chequeCuitLibrador: "30-00000000-7",
+    chequeFechaPago: "2031-07-20",
+  });
+  expect(
+    await cobros().registrar(admin, facturaId, { ...datos, cuentaId: banco }),
+  ).toMatchObject({
+    ok: false,
+    errores: {
+      cuentaId: "El cheque recibido va a una cuenta de cheques en cartera.",
+    },
+  });
+  expect(await cobros().registrar(admin, facturaId, datos)).toEqual({
+    ok: true,
+  });
+  const leer = () =>
+    listarCheques({ direccion: "recibido" }, prisma, "2031-07-10");
+  const [cheque] = (await leer()).cheques;
+  if (cheque === undefined) throw new Error("Falta el cheque recibido.");
+  expect(cheque).toMatchObject({
+    estado: "en_cartera",
+    importeCentavos: 40000n,
+    fechaEmision: "2031-07-09",
+    cuitLibrador: "30000000007",
+  });
+  await depositarCheques(
+    admin,
+    { ids: [cheque.id], cuentaBancoId: banco, fecha: "2031-07-10" },
+    prisma,
+  );
+  expect((await leer()).cheques).toMatchObject([{ estado: "depositado" }]);
+  expect(await registrosBancarios(prisma, [banco])).toMatchObject([
+    { fecha: "2031-07-20", centavos: 40000n },
+  ]);
+  await marcarRechazado(
+    admin,
+    { id: cheque.id, fecha: "2031-07-21", motivo: "Rechazo de ejemplo" },
+    {
+      prisma,
+      cobrosEn(tx) {
+        return crearCasosUsoCobros({
+          ...dependencias(),
+          transaccional: {
+            ejecutar: (trabajo) => trabajo(repositoriosPrisma(tx)),
+          },
+          almacen,
+          nuevaClave: nuevaClaveDocumento,
+        });
+      },
+    },
+  );
+  expect((await leer()).cheques).toMatchObject([
+    { estado: "rechazado", motivoRechazo: "Rechazo de ejemplo" },
+  ]);
+  expect((await cobros().formulario(facturaId)).saldo).toBe("ARS 1.210,00");
+  expect(await registrosBancarios(prisma, [cartera, banco])).toEqual([]);
+});
 
 describe("cobrar una factura", () => {
   test("un cobro parcial guarda sus datos con su auditoría y la factura muestra cobrado, retenido y saldo", async () => {

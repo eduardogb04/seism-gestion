@@ -16,6 +16,7 @@ import {
 const MIGRADOS = [
   "src/app/configuracion/usuarios/acciones.ts",
   "src/app/calendario/acciones.ts",
+  "src/app/cheques/acciones.ts",
   "src/app/configuracion/conexiones-ia/acciones-de-calendario.ts",
   "src/app/catalogo/_abm/acciones.ts",
   "src/app/catalogo/cuentas/[id]/acciones.ts",
@@ -64,6 +65,23 @@ it("publica la consulta y el alta de gastos bancarios del mes", () => {
     tipo: "escritura",
     usaIa: false,
   });
+});
+
+it("publica las operaciones de cheques y la conciliación entre líneas", () => {
+  expect(operacionPorNombre("cheques.listar")).toMatchObject({
+    tipo: "lectura",
+    usaIa: false,
+  });
+  for (const nombre of [
+    "cheques.depositar",
+    "cheques.marcar_rechazado",
+    "bancos.anular_entre_si",
+  ]) {
+    expect(operacionPorNombre(nombre)).toMatchObject({
+      tipo: "escritura",
+      usaIa: false,
+    });
+  }
 });
 
 function recorrer(carpeta: string): string[] {

@@ -5,6 +5,7 @@ import { esMes } from "../../dominio/compartido/periodo.ts";
 import { leerCashFlow } from "../bancos/cash-flow.ts";
 import { DIA_BANCARIO, exigirRegistro, ID_BANCARIO } from "../bancos/comun.ts";
 import {
+  anularEntreSi,
   conciliarGrupo,
   conciliarPropuestas,
   decidirLinea,
@@ -205,6 +206,24 @@ export const confirmarGrupo = definirOperacion({
   },
 });
 
+export const anularLineasEntreSi = definirOperacion({
+  nombre: "bancos.anular_entre_si",
+  descripcion:
+    "Concilia entre sí dos o más líneas pendientes de una cuenta bancaria que suman cero.",
+  tipo: "escritura",
+  usaIa: false,
+  entrada: z
+    .object({
+      cuentaId: ID_BANCARIO,
+      idsLineas: z.array(ID_BANCARIO).min(2).max(500),
+    })
+    .strict(),
+  async ejecutar(llamador, { cuentaId, idsLineas }) {
+    exigirRegistro(llamador);
+    return anularEntreSi(llamador.actor, cuentaId, idsLineas);
+  },
+});
+
 export const confirmarPropuestas = definirOperacion({
   nombre: "bancos.conciliar_propuestas",
   descripcion:
@@ -333,6 +352,7 @@ export const OPERACIONES_DE_BANCOS: readonly Operacion[] = [
   previsualizarExtracto,
   guardarExtracto,
   confirmarGrupo,
+  anularLineasEntreSi,
   confirmarPropuestas,
   deshacerGrupo,
   resolverLinea,

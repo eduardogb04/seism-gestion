@@ -10,6 +10,7 @@ import {
 } from "./bancos.ts";
 import { OPERACIONES_DE_CALENDARIO } from "./calendario.ts";
 import { OPERACIONES_DE_CATALOGO } from "./catalogo.ts";
+import { OPERACIONES_DE_CHEQUES } from "./cheques.ts";
 import { OPERACIONES_DE_CONFIGURACION } from "./configuracion.ts";
 import { OPERACIONES_DE_CRUCE_ARCA } from "./cruce-arca.ts";
 import { OPERACIONES_DE_DATOS } from "./datos.ts";
@@ -32,6 +33,7 @@ export const OPERACIONES: readonly Operacion[] = [
   ...OPERACIONES_DE_CATALOGO,
   ...OPERACIONES_DE_EGRESOS,
   ...OPERACIONES_DE_BANCOS,
+  ...OPERACIONES_DE_CHEQUES,
   verGastosBancariosDelMes,
   crearGastosBancariosDelMes,
   ...OPERACIONES_DE_CRUCE_ARCA,

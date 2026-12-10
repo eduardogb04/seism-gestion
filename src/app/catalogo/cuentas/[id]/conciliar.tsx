@@ -4,6 +4,7 @@ import { Enlace } from "../../../_ui/enlace-next.ts";
 import { FormularioAbm } from "../../../_ui/formulario-abm.tsx";
 import { guardarEnCuenta } from "./acciones.ts";
 import { Abrir, Cifra, diaDePantalla, Panel } from "./presentacion.tsx";
+import { SeleccionConciliable } from "./seleccion-conciliable.tsx";
 
 export type DatosConciliacion = Awaited<
   ReturnType<typeof conciliacionDeCuenta>
@@ -151,9 +152,13 @@ export function Conciliacion({
   readonly consulta: string;
   readonly abrir: Abridor;
 }) {
-  const pendientes = datos.banco.filter((l) => l.estado === "pendiente");
+  const pendientes = datos.banco.filter(
+    (l) => l.estado === "pendiente" && l.moneda === moneda,
+  );
   const puedeAgrupar =
-    puede && pendientes.length > 0 && datos.disponibles.length > 0;
+    puede &&
+    pendientes.length > 0 &&
+    (pendientes.length >= 2 || datos.disponibles.length > 0);
   const repetidas = datos.banco.filter((l) => l.estado === "posible_repetida");
   const ignoradas = datos.banco.filter((l) => l.estado === "ignorada");
   const propuestas = datos.propuestas.slice(0, 500);
@@ -304,18 +309,16 @@ export function Conciliacion({
         </Panel>
       ) : null}
       {puedeAgrupar ? (
-        <FormularioAbm
+        <SeleccionConciliable
           accion={guardarEnCuenta.bind(null, cuentaId, consulta, {
             tipo: "grupo",
           })}
-          campos={[]}
-          elegibles={{}}
-          inicial={vacio}
-          rutaAlCancelar={ruta}
-          enviar={{ texto: "Conciliar selección", variante: "primario" }}
+          ruta={ruta}
+          lineas={pendientes.map(({ id, centavos }) => ({ id, centavos }))}
+          hayRegistros={datos.disponibles.length > 0}
         >
           {selecciones}
-        </FormularioAbm>
+        </SeleccionConciliable>
       ) : (
         selecciones
       )}

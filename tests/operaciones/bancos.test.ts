@@ -47,6 +47,7 @@ function memoriaBancaria() {
     {
       id: cuentaId,
       nombre: "Banco Ficticio",
+      tipo: "banco",
       moneda: "ARS",
       activa: true,
       eliminadoEn: null,
@@ -57,6 +58,7 @@ function memoriaBancaria() {
     {
       id: cajaId,
       nombre: "Caja Ficticia",
+      tipo: "efectivo",
       moneda: "ARS",
       activa: true,
       eliminadoEn: null,
@@ -156,7 +158,9 @@ function memoriaBancaria() {
     proveedor: { findFirst: vi.fn(async () => null) },
     pago: {
       findMany: vi.fn(async ({ where }) =>
-        pagos.filter((p) => enCuenta(p, where)),
+        pagos
+          .filter((p) => enCuenta(p, where))
+          .map((p) => ({ ...p, cheques: [] })),
       ),
       findFirstOrThrow: vi.fn(async ({ where }) =>
         pagos.find((p) => p.egresoId === where.egresoId),

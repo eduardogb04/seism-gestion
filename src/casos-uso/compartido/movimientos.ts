@@ -257,5 +257,6 @@ export async function cuentasActivas(
   return registros.map(({ valor }) => ({
     valor: valor.id,
     texto: `${valor.nombre} · ${valor.moneda}`,
+    tipoCuenta: valor.tipo,
   }));
 }

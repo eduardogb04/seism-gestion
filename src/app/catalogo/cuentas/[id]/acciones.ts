@@ -47,11 +47,17 @@ export async function guardarEnCuenta(
       });
       break;
     case "grupo":
-      resultado = await ejecutarDesdePantalla(ops.confirmarGrupo, {
-        cuentaId,
-        lineas: formulario.getAll("lineas"),
-        registros: formulario.getAll("registros"),
-      });
+      resultado =
+        formulario.get("modo") === "anular"
+          ? await ejecutarDesdePantalla(ops.anularLineasEntreSi, {
+              cuentaId,
+              idsLineas: formulario.getAll("lineas"),
+            })
+          : await ejecutarDesdePantalla(ops.confirmarGrupo, {
+              cuentaId,
+              lineas: formulario.getAll("lineas"),
+              registros: formulario.getAll("registros"),
+            });
       break;
     case "propuestas":
       resultado = await ejecutarDesdePantalla(ops.confirmarPropuestas, {

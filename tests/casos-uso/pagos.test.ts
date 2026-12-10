@@ -25,6 +25,7 @@ import type {
 } from "../../src/casos-uso/abm/definicion.ts";
 import { EGRESOS } from "../../src/casos-uso/abm/egresos.ts";
 import { crearCasosUsoPagos } from "../../src/casos-uso/egresos/pagos.ts";
+import { proponerConciliaciones } from "../../src/dominio/bancos/conciliacion.ts";
 import type { Actor } from "../../src/dominio/compartido/actor.ts";
 import { catalogo } from "../../src/dominio/compartido/errores/catalogo.ts";
 import {
@@ -32,6 +33,7 @@ import {
   RelojFijo,
 } from "../../src/dominio/compartido/reloj.ts";
 import type { EntidadAbm } from "../../src/puertos/repositorios/abm.ts";
+import { registrosBancarios } from "../../src/server/bancos/lecturas.ts";
 import {
   ADMIN_UNO,
   EX_ADMIN,
@@ -178,6 +180,33 @@ describe("pagos de egresos", () => {
 
   afterAll(async () => {
     await prisma?.$disconnect();
+  });
+
+  test("propone conciliar un cheque emitido por su fecha de pago", async () => {
+    const egresoId = await altaDeEgreso();
+    const cuentaId = await altaDeCuenta("Banco Imaginario", "ARS");
+    await pagado(egresoId, cuentaId, {
+      chequeFormato: "fisico",
+      chequeNumero: "000039",
+      chequeFechaPago: "2031-07-20",
+    });
+    const registros = await registrosBancarios(cliente(), [cuentaId]);
+    expect(registros).toMatchObject([
+      { fecha: "2031-07-01", fechaParaProponer: "2031-07-20" },
+    ]);
+    expect(
+      proponerConciliaciones(
+        [
+          {
+            id: "linea-de-ejemplo",
+            cuentaId,
+            fecha: "2031-07-22",
+            centavos: -40000n,
+          },
+        ],
+        registros,
+      ),
+    ).toEqual([{ lineaId: "linea-de-ejemplo", registroId: registros[0]?.id }]);
   });
 
   describe("pago parcial, pago que salda", () => {

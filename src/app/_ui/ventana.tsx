@@ -57,10 +57,12 @@ export function Ventana({
   titulo,
   rutaAlCerrar,
   children,
+  alCerrar,
 }: {
   readonly titulo: string;
   readonly rutaAlCerrar: string;
   readonly children: ReactNode;
+  readonly alCerrar?: (() => void) | undefined;
 }) {
   const dialogo = useRef<HTMLDialogElement>(null);
   const cuerpo = useRef<HTMLDivElement>(null);
@@ -86,16 +88,17 @@ export function Ventana({
       objetivo?.focus();
     }
     // Se cerró desde el navegador (Escape, afuera) o con el botón: la URL manda.
-    const alCerrar = () => {
-      router.push(ruta.current, { scroll: false });
+    const cerrar = () => {
+      if (alCerrar === undefined) router.push(ruta.current, { scroll: false });
+      else alCerrar();
     };
-    elemento.addEventListener("close", alCerrar);
+    elemento.addEventListener("close", cerrar);
     const soltarAfuera = cierreTocandoAfuera(elemento);
     return () => {
-      elemento.removeEventListener("close", alCerrar);
+      elemento.removeEventListener("close", cerrar);
       soltarAfuera();
     };
-  }, [router]);
+  }, [router, alCerrar]);
 
   return (
     <dialog

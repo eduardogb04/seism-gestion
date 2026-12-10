@@ -12,13 +12,13 @@ export function proponerConciliaciones(
     grupo.push(registro);
     porImporte.set(clave(registro), grupo);
   }
-  const fecha = (a: Asiento) => parsearISO(`${a.fecha}T00:00:00.000`);
+  const fecha = (dia: string) => parsearISO(`${dia}T00:00:00.000`);
   const candidatosPorRegistro = new Map<string, number>();
   const pares = lineas.map((linea) => {
-    const dia = fecha(linea);
+    const dia = fecha(linea.fecha);
     const candidatos = (porImporte.get(clave(linea)) ?? []).filter(
       (registro) => {
-        const otro = fecha(registro);
+        const otro = fecha(registro.fechaParaProponer ?? registro.fecha);
         return (
           dia.ok &&
           otro.ok &&
@@ -55,6 +55,8 @@ export function grupoValido(
   const sumar = (grupo: readonly Asiento[]) =>
     grupo.reduce((total, { centavos }) => total + centavos, 0n);
   return (
-    valido(lineas) && valido(registros) && sumar(lineas) === sumar(registros)
+    valido(lineas) &&
+    (registros.length === 0 ? lineas.length >= 2 : valido(registros)) &&
+    sumar(lineas) === sumar(registros)
   );
 }

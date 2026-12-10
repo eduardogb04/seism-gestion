@@ -32,7 +32,7 @@ const LINEA = z
 export const registrarPagoDeEgreso = definirOperacion({
   nombre: "egresos.registrar_pago",
   descripcion:
-    "Registra un pago de un egreso: fecha (aaaa-mm-dd), importe en la moneda del egreso, id de la cuenta desde la que se paga y observaciones opcionales. No puede superar el saldo. Devuelve ok.",
+    "Registra un pago de un egreso: fecha (aaaa-mm-dd), importe en la moneda del egreso, id de la cuenta desde la que se paga y observaciones opcionales. No puede superar el saldo. Para emitir desde un banco, usá chequeFormato (fisico o echeq), chequeNumero y chequeFechaPago. Para endosar desde una cartera, indicá chequeId y el importe completo en la misma moneda del egreso. Devuelve ok.",
   tipo: "escritura",
   usaIa: false,
   entrada: z
@@ -41,6 +41,10 @@ export const registrarPagoDeEgreso = definirOperacion({
       fecha: z.string().max(10).optional(),
       importe: NUMERO.optional(),
       cuentaId: ID.optional(),
+      chequeId: ID.optional(),
+      chequeFormato: z.enum(["fisico", "echeq"]).optional(),
+      chequeNumero: z.string().max(40).optional(),
+      chequeFechaPago: z.string().max(10).optional(),
       observaciones: z.string().max(5000).optional(),
     })
     .strict(),

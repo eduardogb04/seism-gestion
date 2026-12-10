@@ -61,6 +61,7 @@ const CAUSAS = [
   "ordenDeCompra",
   "anulacionDeOrdenDeCompra",
   "cobrado",
+  "rechazoDeCheque",
 ] as const;
 
 /** Lo que dispara una transición automática; `cobrado`: lo cobrado alcanzó lo facturado. */
@@ -74,6 +75,7 @@ const AUTOMATICAS: Readonly<
   // Sin orden vigente no queda adjudicado (F3-03, ADR 0041).
   anulacionDeOrdenDeCompra: { de: "adjudicado", a: "cotizado" },
   cobrado: { de: "finalizado", a: "cerrado" },
+  rechazoDeCheque: { de: "cerrado", a: "finalizado" },
 };
 
 const PIDEN_MOTIVO: readonly EstadoServicio[] = [

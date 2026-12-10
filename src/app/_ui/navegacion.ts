@@ -1,5 +1,6 @@
 import {
   Activity,
+  Banknote,
   Briefcase,
   Building2,
   CalendarDays,
@@ -89,6 +90,7 @@ export const GRUPOS: readonly Grupo[] = [
         tambien: ["/egresos"],
       },
       { texto: "Cash flow", ruta: "/cash-flow", Icono: Activity },
+      { texto: "Cheques", ruta: "/cheques", Icono: Banknote },
       { texto: "Proyección", ruta: "/proyeccion", Icono: TrendingUp },
       // Pestañas de las dos de arriba (encabezado de Plata).
       {

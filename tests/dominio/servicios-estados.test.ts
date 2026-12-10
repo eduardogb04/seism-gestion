@@ -52,6 +52,7 @@ const AUTOMATICAS: Readonly<
   ordenDeCompra: ["cotizado", "adjudicado"],
   anulacionDeOrdenDeCompra: ["adjudicado", "cotizado"],
   cobrado: ["finalizado", "cerrado"],
+  rechazoDeCheque: ["cerrado", "finalizado"],
 };
 
 const CAUSAS: readonly Causa[] = [

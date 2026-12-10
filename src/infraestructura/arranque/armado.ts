@@ -198,6 +198,9 @@ export type Armado = {
   readonly ajustesDeFacturacion: CasosUsoAjustesDeFacturacion;
   /** Los cobros de las facturas, el avance y *Por cobrar* (F2-07). */
   readonly cobros: CasosUsoCobros;
+  readonly cobrosEn: (
+    tx: Parameters<typeof repositoriosPrisma>[0],
+  ) => CasosUsoCobros;
   /** El registro de sucesos de un servicio (F3-01). */
   readonly sucesos: CasosUsoSucesos;
   /** La modalidad de facturación, la cuota mensual y lo devengado (F3-03). */
@@ -352,6 +355,16 @@ function armar(): Armado {
       almacen,
       nuevaClave: nuevaClaveDocumento,
     }),
+    cobrosEn(tx) {
+      const repos = repositoriosPrisma(tx);
+      return crearCasosUsoCobros({
+        transaccional: { ejecutar: (trabajo) => trabajo(repos) },
+        reloj,
+        generadorId,
+        almacen,
+        nuevaClave: nuevaClaveDocumento,
+      });
+    },
     cobros: crearCasosUsoCobros({
       transaccional,
       reloj,

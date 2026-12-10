@@ -789,7 +789,7 @@ const FILA_DE_RETENCION = z
 export const cobrarFactura = definirOperacion({
   nombre: "servicios.cobrar_factura",
   descripcion:
-    "Registra el cobro de una factura: fecha, importe en la moneda de la factura, cuenta donde entra, tipo de cambio si la cuenta es de otra moneda, número de orden de pago y observaciones. Las retenciones van en la lista retenciones (tipo, jurisdicción, importe, certificado). El documento de la orden de pago es opcional y va como adjunto.",
+    "Registra el cobro de una factura: fecha, importe en la moneda de la factura, cuenta donde entra, tipo de cambio si la cuenta es de otra moneda, número de orden de pago y observaciones. Las retenciones van en la lista retenciones (tipo, jurisdicción, importe, certificado). El documento de la orden de pago es opcional y va como adjunto. Para cobrar en una cuenta cartera, cargá chequeFormato (fisico o echeq), chequeNumero, chequeBanco, chequeFechaPago, chequeCuitLibrador opcional y chequeFechaEmision opcional (por defecto la fecha del cobro).",
   tipo: "escritura",
   usaIa: false,
   adjunto: "opcional",
@@ -806,6 +806,12 @@ export const cobrarFactura = definirOperacion({
       observaciones: texto(),
       retencion: texto(40),
       retenciones: z.array(FILA_DE_RETENCION).max(50).optional(),
+      chequeFormato: texto(10),
+      chequeNumero: texto(40),
+      chequeBanco: texto(80),
+      chequeCuitLibrador: texto(13),
+      chequeFechaEmision: texto(10),
+      chequeFechaPago: texto(10),
     })
     .strict(),
   async ejecutar(

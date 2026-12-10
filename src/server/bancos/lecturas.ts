@@ -14,6 +14,7 @@ import {
   aDia,
   aFecha,
   type BaseBancos,
+  cuentaBancaria,
   cuentaVigente,
   diaAnterior,
 } from "./comun.ts";
@@ -84,7 +85,14 @@ export async function registrosBancarios(
   // En serie: dentro de una transacción, pg no admite consultas en paralelo.
   const pagos = await tx.pago.findMany({
     where: { ...vigente, cuentaId, fecha, ...ids("pago"), egreso: vigente },
-    include: { egreso: { include: { centroCosto: true } } },
+    include: {
+      egreso: { include: { centroCosto: true } },
+      cheques: {
+        where: { direccion: "emitido", eliminadoEn: null },
+        select: { fechaPago: true },
+        take: 1,
+      },
+    },
   });
   const cobros = await tx.cobro.findMany({
     where: { ...vigente, cuentaId, fecha, ...ids("cobro"), factura: vigente },
@@ -118,6 +126,9 @@ export async function registrosBancarios(
       centavos: -p.salidaCentavos,
       moneda: p.salidaMoneda,
       fecha: aDia(p.fecha),
+      ...(p.cheques[0] === undefined
+        ? {}
+        : { fechaParaProponer: aDia(p.cheques[0].fechaPago) }),
       concepto: p.egreso.concepto,
       enlace: `/egresos/${p.egresoId}`,
       categoria: p.egreso.centroCosto.nombre,
@@ -247,7 +258,7 @@ export async function libroDeCuenta(cuentaId: string, rango: Rango) {
 
 export async function conciliacionDeCuenta(cuentaId: string) {
   const prisma = armado().prisma;
-  const cuenta = await cuentaVigente(prisma, cuentaId);
+  const cuenta = await cuentaBancaria(prisma, cuentaId);
   const [lineas, registros, grupos, lote] = await Promise.all([
     prisma.extractoLinea.findMany({
       where: { cuentaId, ...vigente },

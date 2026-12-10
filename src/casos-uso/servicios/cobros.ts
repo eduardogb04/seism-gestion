@@ -24,6 +24,7 @@
  */
 
 import { z } from "zod";
+import { leerCheque, traeDatosDeCheque } from "../../dominio/bancos/cheques.ts";
 import type { Actor } from "../../dominio/compartido/actor.ts";
 import {
   crearAuditable,
@@ -100,7 +101,7 @@ import type {
   DependenciasDeAdjuntos,
 } from "../documentos/documentos.ts";
 import { exigirRol } from "../usuarios/reglas.ts";
-import { cerrarSiEstaCobrado, exigirEtapa } from "./ciclo.ts";
+import { cambiarPorCausa, cerrarSiEstaCobrado, exigirEtapa } from "./ciclo.ts";
 import {
   comprobanteDe,
   conCobrosDe,
@@ -298,7 +299,11 @@ export type CasosUsoCobros = {
     certificados?: Readonly<Record<number, ArchivoSubido>>,
   ): Promise<ResultadoDeCobro>;
   /** La anula (baja lógica, con el documento de su orden de pago): el saldo vuelve. */
-  marcarAnulado(actor: Actor, cobroId: string): Promise<void>;
+  marcarAnulado(
+    actor: Actor,
+    cobroId: string,
+    rechazoDeCheque?: string,
+  ): Promise<void>;
 };
 
 function camposDeCobro(moneda: Moneda): CamposAbm {
@@ -638,6 +643,14 @@ export function crearCasosUsoCobros({
           errores.cuentaId = MENSAJE_CUENTA;
         }
 
+        const cheque =
+          cuenta?.valor.tipo === "cartera" ? leerCheque(escrito, dia) : null;
+        if (cheque !== null) Object.assign(errores, cheque.errores);
+        else if (cuenta !== null && traeDatosDeCheque(escrito)) {
+          errores.cuentaId =
+            "El cheque recibido va a una cuenta de cheques en cartera.";
+        }
+
         const { moneda } = factura.valor.importe;
         const importeLeido = parsearImporte(escrito.importe ?? "", moneda);
         let importe: Importe<Moneda> | null = null;
@@ -763,6 +776,9 @@ export function crearCasosUsoCobros({
           textos: TEXTOS,
         });
         Object.assign(errores, deCambio);
+        if (cheque !== null && enCuenta?.centavos === 0n) {
+          errores.importe = "El cheque tiene que tener un importe positivo.";
+        }
 
         if (
           aceptado === null ||
@@ -801,6 +817,15 @@ export function crearCasosUsoCobros({
             reloj,
           ),
         );
+        if (cheque?.datos != null) {
+          await repos.cheques.crear(actor, {
+            ...cheque.datos,
+            direccion: "recibido",
+            cobroId,
+            importeCentavos: enCuenta.centavos,
+            moneda: enCuenta.moneda,
+          });
+        }
         for (const fila of filasDeRetencion) {
           await repos.retenciones.crear(
             actor,
@@ -830,7 +855,7 @@ export function crearCasosUsoCobros({
       });
     },
 
-    marcarAnulado(actor, cobroId) {
+    marcarAnulado(actor, cobroId, rechazoDeCheque) {
       return transaccional.ejecutar(async (repos) => {
         await exigirRol(
           repos.usuarios,
@@ -838,28 +863,48 @@ export function crearCasosUsoCobros({
           ROLES_QUE_ESCRIBEN_SERVICIOS,
           catalogo.AUT_0009,
         );
-        const registro = esquemaId.safeParse(cobroId).success
+        const noExiste = () =>
+          nuevoError(catalogo.DOM_0009, { entidad: "Cobro", id: cobroId });
+        const inicial = esquemaId.safeParse(cobroId).success
           ? await repos.cobros.buscarPorId(cobroId)
           : null;
-        const anulado =
-          registro === null ? null : marcarEliminado(registro, actor, reloj);
-        if (registro === null || anulado === null || !anulado.ok) {
-          throw nuevoError(catalogo.DOM_0009, {
-            entidad: "Cobro",
-            id: cobroId,
-          });
-        }
+        if (inicial === null || inicial.eliminadoEn !== undefined)
+          throw noExiste();
         const { servicioId } = (
-          await facturaVigenteBloqueada(repos, registro.valor.facturaId)
+          await facturaVigenteBloqueada(repos, inicial.valor.facturaId)
         ).valor;
-        await exigirEtapa(repos, servicioId, "cobro");
-        await repos.cobros.actualizar(actor, anulado.valor, "eliminar");
+        const registro = await repos.cobros.buscarPorId(cobroId);
+        if (registro === null) throw noExiste();
+        const anulado = marcarEliminado(registro, actor, reloj);
+        if (!anulado.ok) throw noExiste();
+        if (rechazoDeCheque === undefined) {
+          await exigirEtapa(repos, servicioId, "cobro");
+        }
+        if (!(await repos.cheques.bajaPorCobro(actor, cobroId))) {
+          throw nuevoError(catalogo.DOM_0051, {});
+        }
+        await repos.cobros.actualizar(
+          actor,
+          anulado.valor,
+          "eliminar",
+          rechazoDeCheque,
+        );
         await bajaDeAdjuntoOpcional(
           actor,
           repos,
           reloj,
           registro.valor.ordenPagoDocumentoId,
         );
+        if (rechazoDeCheque !== undefined) {
+          await cambiarPorCausa(
+            actor,
+            repos,
+            reloj,
+            servicioId,
+            "rechazoDeCheque",
+            rechazoDeCheque,
+          );
+        }
         // Las retenciones del cobro anulado se dan de baja con sus certificados.
         for (const retencion of await repos.retenciones.listarDe([cobroId])) {
           const baja = marcarEliminado(retencion, actor, reloj);

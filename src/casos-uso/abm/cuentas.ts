@@ -21,6 +21,7 @@ export const CUENTAS: DefinicionAbm<"Cuenta"> = {
       etiqueta: "Tipo",
       opciones: [
         { valor: "banco", etiqueta: "Banco" },
+        { valor: "cartera", etiqueta: "Cheques en cartera" },
         { valor: "efectivo", etiqueta: "Efectivo" },
       ],
     },

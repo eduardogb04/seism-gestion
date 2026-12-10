@@ -266,6 +266,7 @@ export type RepositorioDe<D> = {
     actor: Actor,
     registro: RegistroDe<D>,
     accion: AccionAuditoria,
+    motivo?: string,
   ): Promise<void>;
 };
 

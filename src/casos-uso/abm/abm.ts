@@ -122,6 +122,7 @@ type ParametrosListado = Readonly<Record<string, unknown>>;
 
 /** Un registro elegible en el selector de una relación. */
 export type OpcionDeRelacion = {
+  readonly tipoCuenta?: string;
   readonly valor: string;
   readonly texto: string;
 };

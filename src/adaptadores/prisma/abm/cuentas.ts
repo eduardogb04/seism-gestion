@@ -31,7 +31,18 @@ export function crearRepositorioCuentasPrisma(
     findFirst: (args) => tabla.findFirst({ ...args, select }),
     findUnique: (args) => tabla.findUnique({ ...args, select }),
     count: (args) => tabla.count(args),
-    create: (args) => tabla.create(args),
+    create: (args) =>
+      tabla.create({
+        ...args,
+        data:
+          args.data.tipo === "cartera"
+            ? {
+                ...args.data,
+                saldoInicialCentavos: 0n,
+                saldoInicialFecha: new Date("0001-01-01T00:00:00Z"),
+              }
+            : args.data,
+      }),
     update: (args) => tabla.update(args),
   });
   return {

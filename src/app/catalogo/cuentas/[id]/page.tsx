@@ -39,7 +39,9 @@ export default async function CuentaBancaria({ params, searchParams }: Props) {
   });
   if (cuenta === null) notFound();
   const periodo = periodoDePantalla(parametros, "este-mes");
-  const tab = parametros.tab === "conciliar" ? "conciliar" : "libro";
+  const bancaria = cuenta.tipo === "banco";
+  const tab =
+    bancaria && parametros.tab === "conciliar" ? "conciliar" : "libro";
   const ruta = `${CATALOGO}/${id}`;
   const consulta = new URLSearchParams({
     tab,
@@ -57,15 +59,16 @@ export default async function CuentaBancaria({ params, searchParams }: Props) {
   };
   const puede = puedeRegistrar(usuario.rol);
   const mes = periodo.periodo.desde;
-  const puedeCargarGastos = puede && cuenta.activa && cuenta.tipo === "banco";
+  const puedeCargarGastos = puede && cuenta.activa && bancaria;
   const unSoloMes = mes === periodo.periodo.hasta;
   const admin = usuario.rol === "administrador";
-  const tipo =
+  const ventana =
     typeof parametros.movimiento === "string"
       ? "ver"
       : typeof parametros.ventana === "string"
         ? parametros.ventana
         : undefined;
+  const tipo = !bancaria && ventana === "importar" ? undefined : ventana;
   const item =
     typeof parametros.movimiento === "string"
       ? parametros.movimiento
@@ -133,7 +136,7 @@ export default async function CuentaBancaria({ params, searchParams }: Props) {
                 <Abrir href={abrir("movimiento")}>Movimiento</Abrir>
               </>
             ) : null}
-            {puede ? (
+            {puede && bancaria ? (
               <Abrir href={abrir("importar", undefined, "conciliar")} principal>
                 Importar extracto
               </Abrir>
@@ -151,15 +154,17 @@ export default async function CuentaBancaria({ params, searchParams }: Props) {
           >
             Libro
           </Enlace>
-          <Enlace
-            href={navegar("conciliar")}
-            aria-current={tab === "conciliar" ? "page" : undefined}
-            className={clasesDeBoton(
-              tab === "conciliar" ? "secundario" : "fantasma",
-            )}
-          >
-            Conciliar
-          </Enlace>
+          {bancaria ? (
+            <Enlace
+              href={navegar("conciliar")}
+              aria-current={tab === "conciliar" ? "page" : undefined}
+              className={clasesDeBoton(
+                tab === "conciliar" ? "secundario" : "fantasma",
+              )}
+            >
+              Conciliar
+            </Enlace>
+          ) : null}
         </nav>
         {libro === null ? null : (
           <>

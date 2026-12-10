@@ -300,7 +300,7 @@ export function crearEscrituraPrisma<F extends FilaAuditable, D>(
       });
     },
 
-    async actualizar(actor, registro, accion) {
+    async actualizar(actor, registro, accion, motivo) {
       const { id } = registro.valor;
       const antes = await tabla.findUnique({ where: { id } });
       if (antes === null) {
@@ -314,7 +314,8 @@ export function crearEscrituraPrisma<F extends FilaAuditable, D>(
         id,
         accion,
         antes: foto(aRegistro(antes)),
-        despues: foto(registro),
+        despues:
+          motivo === undefined ? foto(registro) : { ...foto(registro), motivo },
         actor,
         en: registro.actualizadoEn,
       });

@@ -24,7 +24,7 @@ import {
   auditar,
   bloquearCuentas,
   creado,
-  cuentaVigente,
+  cuentaBancaria,
 } from "./comun.ts";
 
 const columna = z
@@ -117,7 +117,7 @@ export async function vistaPrevia(
   archivo: ArchivoSubido,
   elegir?: Mapeo,
 ) {
-  const cuenta = await cuentaVigente(armado().prisma, cuentaId);
+  const cuenta = await cuentaBancaria(armado().prisma, cuentaId);
   const guardado = ESQUEMA_MAPEO.safeParse(cuenta.mapeoExtracto);
   const preferido = elegir ?? (guardado.success ? guardado.data : null);
   const decimal =
@@ -161,7 +161,7 @@ export async function importarExtracto(
   return armado().prisma.$transaction(
     async (tx) => {
       await bloquearCuentas(tx, [cuentaId]);
-      const cuenta = await cuentaVigente(tx, cuentaId);
+      const cuenta = await cuentaBancaria(tx, cuentaId);
       const anteriores = await tx.extractoLinea.findMany({
         where: { cuentaId, eliminadoEn: null, moneda: cuenta.moneda },
         select: {

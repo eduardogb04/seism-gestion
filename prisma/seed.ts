@@ -491,7 +491,7 @@ async function sembrarPlantillasDeHitos(
 
 const CUENTAS_DE_DEMOSTRACION: readonly {
   readonly nombre: string;
-  readonly tipo: "banco" | "efectivo";
+  readonly tipo: "banco" | "efectivo" | "cartera";
   readonly moneda: Moneda;
 }[] = [
   {
@@ -504,6 +504,7 @@ const CUENTAS_DE_DEMOSTRACION: readonly {
     tipo: "banco",
     moneda: "ARS",
   },
+  { nombre: "Cheques en cartera", tipo: "cartera", moneda: "ARS" },
   { nombre: "Banco Ejemplo Uno — dólares", tipo: "banco", moneda: "USD" },
   { nombre: "Caja", tipo: "efectivo", moneda: "ARS" },
 ];

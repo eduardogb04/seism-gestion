@@ -526,6 +526,8 @@ model MovimientoCuenta {
   eliminadoEn DateTime? @map("eliminado_en") @db.Timestamptz(3)
   eliminadoPor Json? @map("eliminado_por") @db.JsonB
 
+  cheques Cheque[]
+
   @@index([cuentaSalidaId, fechaSalida])
   @@index([cuentaEntradaId, fechaEntrada])
   @@map("movimientos_cuenta")
@@ -864,6 +866,8 @@ model Pago {
   actualizadoPor    Json      @map("actualizado_por") @db.JsonB
   eliminadoEn       DateTime? @map("eliminado_en") @db.Timestamptz(3)
   eliminadoPor      Json?     @map("eliminado_por") @db.JsonB
+
+  cheques Cheque[]
 
   @@index([egresoId])
   @@index([cuentaId])
@@ -1415,6 +1419,8 @@ model Cobro {
   eliminadoPor         Json?            @map("eliminado_por") @db.JsonB
   retenciones          CobroRetencion[]
 
+  cheques Cheque[]
+
   @@index([facturaId])
   @@index([cuentaId])
   @@index([ordenPagoDocumentoId])
@@ -1807,4 +1813,35 @@ model CorreoEnviado {
 
   @@index([en])
   @@map("correos_enviados")
+}
+
+model Cheque {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  direccion String
+  formato String
+  numero String @db.VarChar(40)
+  banco String? @db.VarChar(80)
+  cuitLibrador String? @map("cuit_librador") @db.VarChar(11)
+  fechaEmision DateTime @map("fecha_emision") @db.Date
+  fechaPago DateTime @map("fecha_pago") @db.Date
+  importeCentavos BigInt @map("importe_centavos")
+  moneda String
+  cobroId String? @map("cobro_id") @db.Uuid
+  cobro Cobro? @relation(fields: [cobroId], references: [id], onDelete: Restrict)
+  pagoId String? @map("pago_id") @db.Uuid
+  pago Pago? @relation(fields: [pagoId], references: [id], onDelete: Restrict)
+  depositoId String? @map("deposito_id") @db.Uuid
+  deposito MovimientoCuenta? @relation(fields: [depositoId], references: [id], onDelete: Restrict)
+  rechazadoEn DateTime? @map("rechazado_en") @db.Date
+  motivoRechazo String? @map("motivo_rechazo")
+  creadoEn DateTime @map("creado_en") @db.Timestamptz(3)
+  creadoPor Json @map("creado_por") @db.JsonB
+  actualizadoEn DateTime @map("actualizado_en") @db.Timestamptz(3)
+  actualizadoPor Json @map("actualizado_por") @db.JsonB
+  eliminadoEn DateTime? @map("eliminado_en") @db.Timestamptz(3)
+  eliminadoPor Json? @map("eliminado_por") @db.JsonB
+
+  @@unique([cobroId], map: "cheques_cobro_vigente_unico", where: raw("eliminado_en IS NULL AND cobro_id IS NOT NULL"))
+  @@index([direccion, fechaPago])
+  @@map("cheques")
 }

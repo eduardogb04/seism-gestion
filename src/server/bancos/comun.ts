@@ -87,6 +87,27 @@ export async function cuentaVigente(tx: BaseBancos, id: string) {
   return cuenta;
 }
 
+export async function cuentaBancaria(tx: BaseBancos, id: string) {
+  const cuenta = await cuentaVigente(tx, id);
+  if (cuenta.tipo !== "banco")
+    throw rechazoDeMensaje("Elegí una cuenta bancaria.");
+  return cuenta;
+}
+
+export async function vinculacionVigente(
+  tx: BaseBancos,
+  cuentaId: string | null,
+  registro: string,
+) {
+  if (cuentaId === null) return false;
+  return (
+    (await tx.conciliacionVinculo.findFirst({
+      where: { registro, conciliacion: { cuentaId, eliminadoEn: null } },
+      select: { id: true },
+    })) !== null
+  );
+}
+
 export async function cuentaActiva(tx: BaseBancos, id: string) {
   const cuenta = await cuentaVigente(tx, id);
   if (!cuenta.activa) throw rechazoDeMensaje("Elegí una cuenta activa.");

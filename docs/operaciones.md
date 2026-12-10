@@ -589,7 +589,7 @@ Anula un recargo o descuento propuesto que todavía está pendiente; solo quien 
 
 Tipo: escritura. Usa la IA del sistema: no.
 
-Registra el cobro de una factura: fecha, importe en la moneda de la factura, cuenta donde entra, tipo de cambio si la cuenta es de otra moneda, número de orden de pago y observaciones. Las retenciones van en la lista retenciones (tipo, jurisdicción, importe, certificado). El documento de la orden de pago es opcional y va como adjunto.
+Registra el cobro de una factura: fecha, importe en la moneda de la factura, cuenta donde entra, tipo de cambio si la cuenta es de otra moneda, número de orden de pago y observaciones. Las retenciones van en la lista retenciones (tipo, jurisdicción, importe, certificado). El documento de la orden de pago es opcional y va como adjunto. Para cobrar en una cuenta cartera, cargá chequeFormato (fisico o echeq), chequeNumero, chequeBanco, chequeFechaPago, chequeCuitLibrador opcional y chequeFechaEmision opcional (por defecto la fecha del cobro).
 
 | Campo | Tipo | Obligatorio | Restricciones |
 |---|---|---|---|
@@ -603,6 +603,12 @@ Registra el cobro de una factura: fecha, importe en la moneda de la factura, cue
 | observaciones | string | no | máx. largo 5000 |
 | retencion | string | no | máx. largo 40 |
 | retenciones | lista de object | no | máx. elementos 50 |
+| chequeFormato | string | no | máx. largo 10 |
+| chequeNumero | string | no | máx. largo 40 |
+| chequeBanco | string | no | máx. largo 80 |
+| chequeCuitLibrador | string | no | máx. largo 13 |
+| chequeFechaEmision | string | no | máx. largo 10 |
+| chequeFechaPago | string | no | máx. largo 10 |
 
 ### servicios.anular_cobro
 
@@ -1453,7 +1459,7 @@ Da de alta un registro de Cuentas. Los campos obligatorios y sus reglas son los 
 | Campo | Tipo | Obligatorio | Restricciones |
 |---|---|---|---|
 | nombre | string | no | máx. largo 500 |
-| tipo | `banco` \| `efectivo` | no |  |
+| tipo | `banco` \| `cartera` \| `efectivo` | no |  |
 | moneda | `ARS` \| `USD` | no |  |
 | observaciones | string | no | máx. largo 5000 |
 | proveedorId | string | no | máx. largo 64 |
@@ -1468,7 +1474,7 @@ Cambia un registro de Cuentas por su id. Se envían todos los campos, como en el
 | Campo | Tipo | Obligatorio | Restricciones |
 |---|---|---|---|
 | nombre | string | no | máx. largo 500 |
-| tipo | `banco` \| `efectivo` | no |  |
+| tipo | `banco` \| `cartera` \| `efectivo` | no |  |
 | moneda | `ARS` \| `USD` | no |  |
 | observaciones | string | no | máx. largo 5000 |
 | proveedorId | string | no | máx. largo 64 |
@@ -1936,7 +1942,7 @@ Muestra la ficha de un camión con sus inspecciones y el estado de cada reloj de
 
 Tipo: escritura. Usa la IA del sistema: no.
 
-Registra un pago de un egreso: fecha (aaaa-mm-dd), importe en la moneda del egreso, id de la cuenta desde la que se paga y observaciones opcionales. No puede superar el saldo. Devuelve ok.
+Registra un pago de un egreso: fecha (aaaa-mm-dd), importe en la moneda del egreso, id de la cuenta desde la que se paga y observaciones opcionales. No puede superar el saldo. Para emitir desde un banco, usá chequeFormato (fisico o echeq), chequeNumero y chequeFechaPago. Para endosar desde una cartera, indicá chequeId y el importe completo en la misma moneda del egreso. Devuelve ok.
 
 | Campo | Tipo | Obligatorio | Restricciones |
 |---|---|---|---|
@@ -1944,6 +1950,10 @@ Registra un pago de un egreso: fecha (aaaa-mm-dd), importe en la moneda del egre
 | fecha | string | no | máx. largo 10 |
 | importe | number o string | no |  |
 | cuentaId | string | no | máx. largo 64 |
+| chequeId | string | no | máx. largo 64 |
+| chequeFormato | `fisico` \| `echeq` | no |  |
+| chequeNumero | string | no | máx. largo 40 |
+| chequeFechaPago | string | no | máx. largo 10 |
 | observaciones | string | no | máx. largo 5000 |
 
 ### egresos.anular_pago
@@ -2189,6 +2199,17 @@ Concilia las líneas y los registros seleccionados de una cuenta si ambas sumas 
 | lineas | lista de string | sí | máx. elementos 100 |
 | registros | lista de string | sí | máx. elementos 100 |
 
+### bancos.anular_entre_si
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Concilia entre sí dos o más líneas pendientes de una cuenta bancaria que suman cero.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| cuentaId | string | sí | formato uuid |
+| idsLineas | lista de string | sí | máx. elementos 500 |
+
 ### bancos.conciliar_propuestas
 
 Tipo: escritura. Usa la IA del sistema: no.
@@ -2261,6 +2282,44 @@ Da de alta un egreso con el formulario habitual, registra el pago de la línea d
 | observaciones | string | no | máx. largo 5000 |
 | cuentaId | string | sí | formato uuid |
 | lineaId | string | sí | formato uuid |
+
+### cheques.listar
+
+Tipo: lectura. Usa la IA del sistema: no.
+
+Lista cheques recibidos o emitidos con su estado y totales por moneda. Permite filtrar por estados y por fecha de pago.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| direccion | `recibido` \| `emitido` | sí |  |
+| estados | lista de `en_cartera` \| `depositado` \| `acreditado` \| `endosado` \| `rechazado` \| `a_debitar` \| `debitado` \| `anulado` | no |  |
+| desde | string | no |  |
+| hasta | string | no |  |
+
+### cheques.depositar
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Deposita cheques en cartera en una cuenta bancaria de la misma moneda. Indicá fecha de depósito y, opcionalmente, de acreditación.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| ids | lista de string | sí | máx. elementos 500 |
+| cuentaBancoId | string | sí | formato uuid |
+| fecha | string | sí |  |
+| fechaAcreditacion | string | no |  |
+
+### cheques.marcar_rechazado
+
+Tipo: escritura. Usa la IA del sistema: no.
+
+Marca rechazado un cheque recibido en cartera o depositado. Anula el depósito vigente y el cobro. Requiere fecha y motivo.
+
+| Campo | Tipo | Obligatorio | Restricciones |
+|---|---|---|---|
+| id | string | sí | formato uuid |
+| fecha | string | sí |  |
+| motivo | string | sí | mín. largo 1, máx. largo 500 |
 
 ### bancos.ver_gastos_bancarios_del_mes
 

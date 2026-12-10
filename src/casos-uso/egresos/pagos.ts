@@ -16,6 +16,7 @@
  */
 
 import { z } from "zod";
+import { leerCheque, traeDatosDeCheque } from "../../dominio/bancos/cheques.ts";
 import type { Actor } from "../../dominio/compartido/actor.ts";
 import {
   crearAuditable,
@@ -123,6 +124,7 @@ type PagoVisible = {
 
 export type DetalleEgreso = {
   readonly concepto: string;
+  readonly moneda: Moneda;
   /** Los datos del egreso, de solo lectura: se editan desde su listado. */
   readonly datos: readonly {
     readonly etiqueta: string;
@@ -337,6 +339,7 @@ export function crearCasosUsoPagos({
           pagado: formatearImporte(saldo.pagado),
           saldo: formatearImporte(saldo.saldo),
           saldado: saldo.saldo.centavos === 0n,
+          moneda: datos.importe.moneda,
           pagos: registros.map(({ valor, creadoPor }) => ({
             id: valor.id,
             fecha: diaConBarras(valor.fecha),
@@ -477,7 +480,30 @@ export function crearCasosUsoPagos({
           errores.cuentaId = MENSAJE_CUENTA;
         }
 
+        const chequeId = escrito.chequeId ?? "";
+        const endoso =
+          cuenta?.valor.tipo === "cartera" &&
+          esquemaId.safeParse(chequeId).success
+            ? await repos.cheques.paraEndosar(chequeId, cuentaId)
+            : null;
+        const emitido =
+          cuenta?.valor.tipo === "banco" &&
+          traeDatosDeCheque(escrito) &&
+          chequeId === ""
+            ? leerCheque(escrito, dia, cuenta.valor.nombre)
+            : null;
         const { moneda } = egreso.valor.importe;
+        if (cuenta?.valor.tipo === "cartera") {
+          if (endoso === null || endoso.moneda !== moneda) {
+            errores.chequeId =
+              "Elegí un cheque en cartera de la misma moneda que el egreso.";
+          }
+        } else if (emitido !== null) {
+          Object.assign(errores, emitido.errores);
+        } else if (cuenta !== null && traeDatosDeCheque(escrito)) {
+          errores.cuentaId =
+            "Elegí una cuenta bancaria para emitir un cheque o una cartera para endosarlo.";
+        }
         const leido = parsearImporte(escrito.importe ?? "", moneda);
         let importe: Importe<Moneda> | null = null;
         if (!leido.ok) {
@@ -507,7 +533,15 @@ export function crearCasosUsoPagos({
           textos: TEXTOS,
         });
         Object.assign(errores, deCambio);
-
+        if (
+          endoso !== null &&
+          salida !== null &&
+          (salida.moneda !== endoso.moneda ||
+            salida.centavos !== endoso.importeCentavos)
+        ) {
+          errores.chequeId =
+            "El pago tiene que ser por el importe completo del cheque.";
+        }
         if (
           importe === null ||
           salida === null ||
@@ -516,11 +550,12 @@ export function crearCasosUsoPagos({
         ) {
           return { ok: false, errores };
         }
+        const pagoId = identificadorDesde<string>(generadorId.generar());
         await repos.pagos.crear(
           actor,
           crearAuditable(
             {
-              id: identificadorDesde<string>(generadorId.generar()),
+              id: pagoId,
               egresoId,
               fecha: dia,
               importe,
@@ -534,6 +569,17 @@ export function crearCasosUsoPagos({
             reloj,
           ),
         );
+        if (endoso !== null)
+          await repos.cheques.endosar(actor, chequeId, pagoId);
+        if (emitido?.datos != null) {
+          await repos.cheques.crear(actor, {
+            ...emitido.datos,
+            direccion: "emitido",
+            pagoId,
+            importeCentavos: salida.centavos,
+            moneda: salida.moneda,
+          });
+        }
         return { ok: true };
       });
     },

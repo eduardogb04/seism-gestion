@@ -16,6 +16,7 @@ import type {
   RepositorioInspecciones,
   RepositorioServiciosCamiones,
 } from "./camiones-del-cliente.ts";
+import type { RepositorioCheques } from "./cheques.ts";
 import type { RepositorioCobros } from "./cobros.ts";
 import type { RepositorioCotizaciones } from "./cotizaciones.ts";
 import type { RepositorioCuotas } from "./cuotas.ts";
@@ -61,6 +62,7 @@ export type RepositoriosEnTransaccion = {
   readonly facturas: RepositorioFacturas;
   /** Los cobros de las facturas (F2-07). */
   readonly cobros: RepositorioCobros;
+  readonly cheques: RepositorioCheques;
   /** Las retenciones de cada cobro, por tipo y con certificado (B1). */
   readonly retenciones: RepositorioRetenciones;
   /** El desglose fiscal de los egresos (B1). */

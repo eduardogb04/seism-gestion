@@ -260,7 +260,8 @@ export function FormularioAbm({
   archivo,
   children,
   despuesDe,
-  enviar: { texto, variante },
+  ocultarCampos,
+  enviar: { texto, variante, oculto },
   rutaAlCancelar,
   alCancelar,
 }: {
@@ -284,9 +285,13 @@ export function FormularioAbm({
   readonly children?: ReactNode;
   /** Algo más justo debajo de un campo, por su nombre: lo que se calcula con él o un control propio. */
   readonly despuesDe?: Readonly<Record<string, ReactNode>> | undefined;
+  readonly ocultarCampos?: Readonly<
+    Record<string, { campo: string; valores: readonly string[] }>
+  >;
   readonly enviar: {
     readonly texto: string;
     readonly variante: VarianteDeBoton;
+    readonly oculto?: boolean;
   };
   readonly rutaAlCancelar: string;
   /** Cancelar sin navegar (una ventana que no es de la URL): en vez del enlace, un botón. */
@@ -335,11 +340,15 @@ export function FormularioAbm({
 
   const [tecleado, tecleo] = useState<Escrito>({});
   const vivo = { ...estado.escrito, ...tecleado };
-  const visibles = campos.filter(
-    ([, campo]) =>
+  const visibles = campos.filter(([nombre, campo]) => {
+    const regla = ocultarCampos?.[nombre];
+    return (
       campo.tipo !== "archivo" &&
-      (campo.tipo !== "tipoDeCambio" || seOfreceElCambio(campo, vivo)),
-  );
+      (regla === undefined ||
+        !regla.valores.includes(vivo[regla.campo] ?? "")) &&
+      (campo.tipo !== "tipoDeCambio" || seOfreceElCambio(campo, vivo))
+    );
+  });
   const plegados = visibles.filter(([, campo]) => esPlegado(campo));
   return (
     <form
@@ -436,9 +445,11 @@ export function FormularioAbm({
         </ErroresEnVivo>
       </EscritoEnVivo>
       <div className="flex flex-wrap items-center gap-2 border-t border-borde pt-4 in-[.ventana]:sticky in-[.ventana]:bottom-0 in-[.ventana]:-mx-5 in-[.ventana]:-mb-6 in-[.ventana]:bg-superficie/95 in-[.ventana]:px-5 in-[.ventana]:pb-5 in-[.ventana]:backdrop-blur-sm">
-        <Boton variante={variante} type="submit" cargando={enviando}>
-          {enviando ? "Guardando…" : texto}
-        </Boton>
+        {oculto ? null : (
+          <Boton variante={variante} type="submit" cargando={enviando}>
+            {enviando ? "Guardando…" : texto}
+          </Boton>
+        )}
         {/* La baja no tiene campos: el foco entra por *Cancelar*, la salida segura. */}
         {alCancelar === undefined ? (
           <Enlace

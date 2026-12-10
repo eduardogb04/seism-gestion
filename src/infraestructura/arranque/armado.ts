@@ -310,6 +310,7 @@ function armar(): Armado {
       transaccional,
       reloj,
       generadorId,
+      adjuntos: { almacen, nuevaClave: nuevaClaveDocumento },
     }),
     servicios: crearCasosUsoServicios({ transaccional, reloj, generadorId }),
     egresosDeServicio: crearCasosUsoEgresosDeServicio({ transaccional }),

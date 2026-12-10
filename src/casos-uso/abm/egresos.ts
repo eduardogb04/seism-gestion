@@ -8,10 +8,13 @@ import {
 } from "../../dominio/compartido/fiscal.ts";
 import type { Importe, Moneda } from "../../dominio/compartido/importe.ts";
 import { MONEDAS } from "../../dominio/compartido/importe.ts";
+import { nombreDeComprobante } from "../../dominio/documentos/nombre-de-comprobante.ts";
 import {
   erroresDeDesglose,
   esFacturaA,
+  pideArchivoDelComprobante,
   TIPOS_DE_COMPROBANTE_EGRESO,
+  TIPOS_QUE_PIDEN_ARCHIVO,
 } from "../../dominio/egresos/desglose.ts";
 import {
   filasDelAtajo,
@@ -39,6 +42,17 @@ function rechazosDelDesglose(
   }
   const motivos = erroresDeDesglose(importe, filas);
   return motivos.length > 0 ? { desglose: motivos.join(" ") } : {};
+}
+
+/** Un comprobante fiscal (factura, tique, nota, liquidación A) que quedó sin su archivo. */
+export function sinArchivoDelComprobante(egreso: {
+  readonly tipoComprobante: string | null;
+  readonly comprobanteId: string | null;
+}): boolean {
+  return (
+    egreso.comprobanteId === null &&
+    pideArchivoDelComprobante(egreso.tipoComprobante)
+  );
 }
 
 export const EGRESOS: DefinicionAbm<"Egreso"> = {
@@ -178,11 +192,32 @@ export const EGRESOS: DefinicionAbm<"Egreso"> = {
       );
     }
   },
+  // El documento se nombra por su comprobante, venga de donde venga (pantalla, conector, extracto).
+  nombreDelArchivo: async (repos, datos, original) => {
+    const proveedor =
+      datos.proveedorId === null
+        ? null
+        : await repos.abm("Proveedor").buscarPorId(datos.proveedorId);
+    return nombreDeComprobante(
+      { ...datos, proveedor: proveedor?.valor.razonSocial ?? null },
+      original,
+    );
+  },
   unicos: [],
   busqueda: ["concepto", "numeroComprobante"],
   orden: ["fecha", "importe", "concepto"],
   direccionInicial: "desc",
   filtros: ["centroCostoId", "proveedorId", "fecha"],
+  // Un comprobante fiscal (factura, tique, nota, liquidación A) sin su archivo.
+  filtrosPropios: [
+    {
+      nombre: "sinComprobante",
+      etiqueta: "Comprobante",
+      opcion: "Sin comprobante",
+      vacias: ["comprobanteId"],
+      entre: [{ columna: "tipoComprobante", valores: TIPOS_QUE_PIDEN_ARCHIVO }],
+    },
+  ],
   rolesQueEscriben: ["administrador", "operador"],
   rutaDeFila: (id) => `/egresos/${id}`,
   historial: [

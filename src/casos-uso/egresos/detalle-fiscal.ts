@@ -10,6 +10,9 @@
  *   (`desglose.ts` del dominio); si no, **no se guarda** y vuelve el motivo.
  * - Cambiar el desglose da de baja las líneas que había y crea las nuevas, en
  *   una transacción, con su auditoría.
+ * - Puede traer el archivo del comprobante (el que leyó el lector de la
+ *   pantalla o el que manda el conector): si el egreso no tiene comprobante, lo
+ *   adjunta con el nombre automático; si ya tiene, no lo reemplaza y avisa.
  * - Lo que se muestra sale ya escrito: `app` no importa el dominio salvo por tipos.
  */
 
@@ -50,6 +53,12 @@ import type {
 import type { ErroresPorCampo } from "../abm/abm.ts";
 import type { Escrito } from "../abm/definicion.ts";
 import { EGRESOS } from "../abm/egresos.ts";
+import {
+  type ArchivoSubido,
+  type DependenciasDeAdjuntos,
+  registrarDocumento,
+  validarArchivo,
+} from "../documentos/documentos.ts";
 import { exigirRol } from "../usuarios/reglas.ts";
 import {
   type AtajoFiscal,
@@ -87,17 +96,30 @@ export type DetalleFiscal = {
   /** Por qué el desglose no cierra (el egreso cambió de total después, por ejemplo). */
   readonly avisos: readonly string[];
   readonly sinDetalle: boolean;
+  /** Si el egreso ya tiene el archivo del comprobante. */
+  readonly conComprobante: boolean;
 };
 
+export const AVISO_YA_TENIA_COMPROBANTE =
+  "El egreso ya tenía comprobante; no se reemplazó.";
+
 type Resultado =
-  | { readonly ok: true }
+  | { readonly ok: true; readonly avisos: readonly string[] }
   | { readonly ok: false; readonly errores: ErroresPorCampo };
 
 export type CasosUsoDetalleFiscal = {
   /** `DOM-0009` si el egreso no existe o está dado de baja. */
   ver(egresoId: string): Promise<DetalleFiscal>;
-  /** Guarda el comprobante y el desglose escritos; lo que se corrige vuelve por campo. */
-  guardar(actor: Actor, egresoId: string, escrito: Escrito): Promise<Resultado>;
+  /**
+   * Guarda el comprobante y el desglose escritos; lo que se corrige vuelve por
+   * campo. Con `archivo`, lo adjunta si el egreso no tenía (si tenía, avisa).
+   */
+  guardar(
+    actor: Actor,
+    egresoId: string,
+    escrito: Escrito,
+    archivo?: ArchivoSubido | null,
+  ): Promise<Resultado>;
   /** Completa el desglose desde el total del egreso con un atajo (reemplaza el que había). */
   aplicarAtajo(
     actor: Actor,
@@ -112,6 +134,7 @@ type Dependencias = {
   readonly transaccional: Transaccional;
   readonly reloj: Reloj;
   readonly generadorId: GeneradorId;
+  readonly adjuntos: Pick<DependenciasDeAdjuntos, "almacen" | "nuevaClave">;
 };
 
 const esquemaId = z.uuid();
@@ -151,6 +174,7 @@ export function crearCasosUsoDetalleFiscal({
   transaccional,
   reloj,
   generadorId,
+  adjuntos,
 }: Dependencias): CasosUsoDetalleFiscal {
   return {
     ver(egresoId) {
@@ -191,11 +215,12 @@ export function crearCasosUsoDetalleFiscal({
           ),
           avisos: erroresDeDesglose(valor.importe, filas),
           sinDetalle: filas.length === 0,
+          conComprobante: valor.comprobanteId !== null,
         };
       });
     },
 
-    guardar(actor, egresoId, escrito) {
+    guardar(actor, egresoId, escrito, archivo = null) {
       return transaccional.ejecutar(async (repos) => {
         await exigirRol(
           repos.usuarios,
@@ -240,22 +265,48 @@ export function crearCasosUsoDetalleFiscal({
             errores.desglose = motivos.join(" ");
           }
         }
+        const adjunto = archivo === null ? null : validarArchivo(archivo);
+        if (adjunto !== null && !adjunto.ok) {
+          errores.archivo = adjunto.mensaje;
+        }
         if (Object.keys(errores).length > 0) {
           return { ok: false, errores };
         }
 
+        const datos = {
+          ...actual.valor,
+          tipoComprobante: tipo === "" ? null : tipo,
+          puntoVenta,
+          numeroComprobanteFiscal: numero,
+          periodoFiscal:
+            periodoEscrito === ""
+              ? periodoFiscalDe(actual.valor.fecha)
+              : periodoEscrito,
+        };
+        const avisos: string[] = [];
+        // El archivo leído se adjunta solo si el egreso no tenía: nunca reemplaza uno.
+        let comprobanteId = actual.valor.comprobanteId;
+        if (adjunto?.ok === true) {
+          if (comprobanteId === null) {
+            const nombre =
+              (await EGRESOS.nombreDelArchivo?.(
+                repos,
+                datos,
+                adjunto.archivo.nombre,
+              )) ?? adjunto.archivo.nombre;
+            comprobanteId = await registrarDocumento(
+              actor,
+              repos,
+              { ...adjuntos, reloj, generadorId },
+              { ...adjunto.archivo, nombre },
+            );
+          } else {
+            avisos.push(AVISO_YA_TENIA_COMPROBANTE);
+          }
+        }
         const cambiado = marcarActualizado(
           actual,
-          {
-            ...actual.valor,
-            tipoComprobante: tipo === "" ? null : tipo,
-            puntoVenta,
-            numeroComprobanteFiscal: numero,
-            periodoFiscal:
-              periodoEscrito === ""
-                ? periodoFiscalDe(actual.valor.fecha)
-                : periodoEscrito,
-          },
+          { ...datos, comprobanteId },
           actor,
           reloj,
         );
@@ -276,7 +327,7 @@ export function crearCasosUsoDetalleFiscal({
           egresoId,
           filas,
         );
-        return { ok: true };
+        return { ok: true, avisos };
       });
     },
 

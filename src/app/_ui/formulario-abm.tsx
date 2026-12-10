@@ -40,6 +40,7 @@ import {
   seOfreceElCambio,
 } from "../../casos-uso/abm/definicion.ts";
 import type { ErrorDeLogin } from "../../casos-uso/sesion/errores.ts";
+import { AdjuntoLeidoDelFormulario } from "./adjunto-leido.tsx";
 import { Boton, clasesDeBoton, type VarianteDeBoton } from "./boton.tsx";
 import { CampoLista, controlDe } from "./campo-lista.tsx";
 import { CampoRecursos } from "./campo-recursos.tsx";
@@ -350,6 +351,14 @@ export function FormularioAbm({
     );
   });
   const plegados = visibles.filter(([, campo]) => esPlegado(campo));
+  // El archivo que subió el lector de comprobantes, si hay uno: junto al campo de archivo.
+  const adjuntoLeido = (
+    <AdjuntoLeidoDelFormulario
+      key={`${estado.hecho === true ? "hecho" : ""}${estado.escrito.subidaId ?? ""}`}
+      escrito={estado.hecho === true ? {} : estado.escrito}
+      error={estado.errores.subidaId}
+    />
+  );
   return (
     <form
       ref={formulario}
@@ -430,7 +439,9 @@ export function FormularioAbm({
                 </div>
               </details>
             )}
-            {archivo === undefined ? null : (
+            {archivo === undefined ? (
+              adjuntoLeido
+            ) : (
               <div>
                 <CampoArchivo
                   etiqueta={archivo.etiqueta}
@@ -438,6 +449,7 @@ export function FormularioAbm({
                   accept={archivo.accept}
                   error={estado.errores[archivo.nombre]}
                 />
+                {adjuntoLeido}
               </div>
             )}
           </div>

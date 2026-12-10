@@ -1521,7 +1521,7 @@ Muestra un registro de Cuentas por su id, con los valores de los campos como los
 
 Tipo: escritura. Usa la IA del sistema: no.
 
-Da de alta un egreso. Los campos obligatorios y sus reglas son los del formulario de la pantalla. Puede traer el detalle fiscal (tipoComprobante, puntoVenta, numeroComprobanteFiscal, periodoFiscal aaaa-mm y lineas del desglose, con las mismas reglas que egresos.guardar_detalle_fiscal); si trae líneas, tienen que cerrar con el importe o no se crea. Devuelve el id del egreso creado.
+Da de alta un egreso. Los campos obligatorios y sus reglas son los del formulario de la pantalla. Puede traer el detalle fiscal (tipoComprobante, puntoVenta, numeroComprobanteFiscal, periodoFiscal aaaa-mm y lineas del desglose, con las mismas reglas que egresos.guardar_detalle_fiscal); si trae líneas, tienen que cerrar con el importe o no se crea. Devuelve el id del egreso creado y, si es un comprobante fiscal sin su archivo, avisos.
 
 | Campo | Tipo | Obligatorio | Restricciones |
 |---|---|---|---|
@@ -1971,7 +1971,7 @@ Anula un pago de un egreso por el id del pago: el saldo del egreso vuelve a subi
 
 Tipo: escritura. Usa la IA del sistema: no.
 
-Guarda el detalle fiscal de un egreso: tipo de comprobante, punto de venta, número, período fiscal (aaaa-mm) y el desglose en líneas (concepto, jurisdicción si corresponde e importe). Reemplaza el desglose anterior. Reglas: una línea neto_* y su iva_* por cada alícuota de la factura (21, 10,5, 27, 5 o 2,5 %); lo que no integra el neto gravado va en no_gravado (en combustibles, el ICL y el IDC); exento en exento; cada percepción de IIBB en su línea con su jurisdicción; la suma de las líneas es exactamente el total del egreso y el IVA de cada alícuota tiene que coincidir con su neto. Facturas B, C y tickets: una sola línea no_gravado por el total (o el atajo sin_credito). Ejemplo, factura A de combustible: neto_21 100.000; iva_21 21.000; no_gravado 18.500 (ICL + IDC); percepcion_iibb 3.000 (Catamarca); total 142.500.
+Guarda el detalle fiscal de un egreso: tipo de comprobante, punto de venta, número, período fiscal (aaaa-mm) y el desglose en líneas (concepto, jurisdicción si corresponde e importe). Reemplaza el desglose anterior. Reglas: una línea neto_* y su iva_* por cada alícuota de la factura (21, 10,5, 27, 5 o 2,5 %); lo que no integra el neto gravado va en no_gravado (en combustibles, el ICL y el IDC); exento en exento; cada percepción de IIBB en su línea con su jurisdicción; la suma de las líneas es exactamente el total del egreso y el IVA de cada alícuota tiene que coincidir con su neto. Facturas B, C y tickets: una sola línea no_gravado por el total (o el atajo sin_credito). Ejemplo, factura A de combustible: neto_21 100.000; iva_21 21.000; no_gravado 18.500 (ICL + IDC); percepcion_iibb 3.000 (Catamarca); total 142.500. Con el archivo del comprobante: si el egreso no tenía, se adjunta; si ya tenía, no se reemplaza y vuelve en avisos.
 
 | Campo | Tipo | Obligatorio | Restricciones |
 |---|---|---|---|
@@ -2016,7 +2016,7 @@ Completa el desglose fiscal de un egreso desde su total con un atajo (factura A 
 
 Tipo: lectura. Usa la IA del sistema: no.
 
-Lista los egresos del período con búsqueda, orden y página, como la pantalla de Egresos. Cada fila trae si tiene saldo por pagar, si le falta el detalle fiscal y el gasto recurrente que lo generó. Genera antes los egresos de los gastos recurrentes que ya tocan.
+Lista los egresos del período con búsqueda, orden y página, como la pantalla de Egresos. Cada fila trae si tiene saldo por pagar, si le falta el detalle fiscal, si le falta el archivo del comprobante (sinComprobante: factura, tique, nota o liquidación A sin documento) y el gasto recurrente que lo generó. Con sinComprobante: true, solo los que no tienen el archivo. Genera antes los egresos de los gastos recurrentes que ya tocan.
 
 | Campo | Tipo | Obligatorio | Restricciones |
 |---|---|---|---|
@@ -2029,6 +2029,7 @@ Lista los egresos del período con búsqueda, orden y página, como la pantalla 
 | hasta | string | no | patrón ^\d{4}-(0[1-9]\|1[0-2])$ |
 | proveedorId | string | no | máx. largo 64 |
 | centroCostoId | string | no | máx. largo 64 |
+| sinComprobante | boolean | no |  |
 
 ### egresos.ver_pagos
 
@@ -2747,7 +2748,7 @@ Muestra lo que hay en el Inicio: el tablero del mes (plata pendiente y números 
 
 Tipo: escritura. Usa la IA del sistema: no.
 
-Pide un enlace de un solo uso (vence a los 15 minutos) para subir un archivo de hasta 100 MB (PDF, Word, Excel, JPG o PNG); el archivo no viaja dentro del mensaje. Con acceso a archivos locales, mandarlo con un PUT con el archivo como cuerpo a `url`. Sin ese acceso (Claude.ai, ChatGPT), mostrarle `urlParaPersonas` a la persona para que elija el archivo en esa página. Después se consulta con documentos.estado_de_subida hasta que figure «recibida».
+Pide un enlace de un solo uso (vence a los 15 minutos) para subir un archivo de hasta 100 MB (PDF, Word, Excel, JPG o PNG); el archivo no viaja dentro del mensaje. Con acceso a archivos locales, mandarlo con un PUT con el archivo como cuerpo a `url`. Sin ese acceso (Claude.ai, ChatGPT), mostrarle `urlParaPersonas` a la persona para que elija el archivo en esa página. Después se consulta con documentos.estado_de_subida hasta que figure «recibida». Para el comprobante de un egreso, pedila antes de crearlo y pasá el subidaId en egresos.crear.
 
 | Campo | Tipo | Obligatorio | Restricciones |
 |---|---|---|---|

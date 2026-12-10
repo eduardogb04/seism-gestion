@@ -14,7 +14,7 @@ import { definirOperacion, type Operacion } from "./operacion.ts";
 export const pedirSubidaDeDocumento = definirOperacion({
   nombre: "documentos.pedir_subida",
   descripcion:
-    "Pide un enlace de un solo uso (vence a los 15 minutos) para subir un archivo de hasta 100 MB (PDF, Word, Excel, JPG o PNG); el archivo no viaja dentro del mensaje. Con acceso a archivos locales, mandarlo con un PUT con el archivo como cuerpo a `url`. Sin ese acceso (Claude.ai, ChatGPT), mostrarle `urlParaPersonas` a la persona para que elija el archivo en esa página. Después se consulta con documentos.estado_de_subida hasta que figure «recibida».",
+    "Pide un enlace de un solo uso (vence a los 15 minutos) para subir un archivo de hasta 100 MB (PDF, Word, Excel, JPG o PNG); el archivo no viaja dentro del mensaje. Con acceso a archivos locales, mandarlo con un PUT con el archivo como cuerpo a `url`. Sin ese acceso (Claude.ai, ChatGPT), mostrarle `urlParaPersonas` a la persona para que elija el archivo en esa página. Después se consulta con documentos.estado_de_subida hasta que figure «recibida». Para el comprobante de un egreso, pedila antes de crearlo y pasá el subidaId en egresos.crear.",
   tipo: "escritura",
   usaIa: false,
   entrada: z

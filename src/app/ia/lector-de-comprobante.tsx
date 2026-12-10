@@ -10,22 +10,24 @@
  * Va en la ventana de alta (`modo="alta"`) y en el detalle fiscal
  * (`modo="detalle"`). En los dos completa también las líneas del desglose de
  * IVA y percepciones (`EVENTO_DE_FILAS`).
+ *
+ * Mientras lee, sube el **original** con el mecanismo de subidas (el enlace de
+ * un solo uso del conector) y deja la subida en el formulario
+ * (`EVENTO_DE_ADJUNTO_LEIDO`): se adjunta al guardar, aunque el guardado
+ * vuelva antes con errores. En el detalle fiscal, solo si el egreso todavía no
+ * tiene comprobante (`adjuntar`).
  */
 
 import { ScanText } from "lucide-react";
 import { useRef, useState } from "react";
 import type { LecturaDeEgreso } from "../../server/ia/leer-comprobante.ts";
+import { EVENTO_DE_ADJUNTO_LEIDO } from "../_ui/adjunto-leido.tsx";
 import { AltaEnLinea, type FormularioEnLinea } from "../_ui/alta-en-linea.tsx";
 import { Boton } from "../_ui/boton.tsx";
 import { crearProveedorEnLinea } from "../egresos/acciones.ts";
-import { leerComprobante } from "./acciones.ts";
+import { leerComprobante, pedirSubidaDelLector } from "./acciones.ts";
 import { prepararDocumento } from "./preparar-documento.ts";
-import {
-  adjuntarArchivo,
-  marcarDudoso,
-  ponerValor,
-  valorDe,
-} from "./rellenar.ts";
+import { marcarDudoso, ponerValor, valorDe } from "./rellenar.ts";
 
 /** El evento con que el lector le pasa el desglose leído a las filas del formulario. */
 export const EVENTO_DE_FILAS = "seism-filas";
@@ -46,19 +48,50 @@ type Estado =
   | { readonly tipo: "error"; readonly mensaje: string }
   | { readonly tipo: "listo"; readonly lectura: LecturaDeEgreso };
 
+/**
+ * Sube el original con un enlace de un solo uso (mismo sitio) y devuelve la
+ * subida; `null` si no se pudo (la lectura sigue sirviendo igual).
+ */
+async function subirOriginal(
+  archivo: File,
+): Promise<{ readonly subidaId: string; readonly nombre: string } | null> {
+  try {
+    const pedida = await pedirSubidaDelLector(archivo.name, archivo.size);
+    if (!pedida.ok) {
+      return null;
+    }
+    const respuesta = await fetch(pedida.ruta, {
+      method: "PUT",
+      body: archivo,
+      credentials: "omit",
+    });
+    return respuesta.ok
+      ? { subidaId: pedida.subidaId, nombre: archivo.name }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 export function LectorDeComprobante({
   modo,
   egresoId,
   proveedor,
+  adjuntar = true,
 }: {
   readonly modo: "alta" | "detalle";
   readonly egresoId?: string;
+  /** Si el archivo leído se adjunta al guardar (en el detalle, solo si el egreso no tiene comprobante). */
+  readonly adjuntar?: boolean;
   /** En el alta: el formulario de proveedores para crear uno sin salir (lo que no está cargado). */
   readonly proveedor?: FormularioEnLinea;
 }) {
   const raiz = useRef<HTMLDivElement>(null);
   const entrada = useRef<HTMLInputElement>(null);
   const [estado, setEstado] = useState<Estado>({ tipo: "libre" });
+  const [subidaFallida, setSubidaFallida] = useState(false);
+  /** Cuál fue el último archivo elegido: la subida de uno anterior que termina tarde no lo pisa. */
+  const turno = useRef(0);
 
   /** El formulario de egreso de esta ventana o sección: el que tiene el tipo de comprobante. */
   const formulario = (): HTMLFormElement | null => {
@@ -80,6 +113,27 @@ export function LectorDeComprobante({
       return;
     }
     setEstado({ tipo: "leyendo" });
+    setSubidaFallida(false);
+    // El archivo anterior (si había) deja de ser el leído; el nuevo sube en paralelo a la lectura.
+    destino.dispatchEvent(
+      new CustomEvent(EVENTO_DE_ADJUNTO_LEIDO, { detail: null }),
+    );
+    turno.current += 1;
+    const esteTurno = turno.current;
+    const subida = adjuntar
+      ? subirOriginal(archivo).then((subido) => {
+          if (esteTurno !== turno.current) {
+            return;
+          }
+          if (subido === null) {
+            setSubidaFallida(true);
+          } else {
+            destino.dispatchEvent(
+              new CustomEvent(EVENTO_DE_ADJUNTO_LEIDO, { detail: subido }),
+            );
+          }
+        })
+      : Promise.resolve();
     try {
       const { imagenes, textoQr } = await prepararDocumento(archivo);
       const datos = new FormData();
@@ -114,7 +168,6 @@ export function LectorDeComprobante({
           }),
         );
       }
-      adjuntarArchivo(destino, "archivo", archivo);
       setEstado({ tipo: "listo", lectura });
     } catch {
       setEstado({
@@ -126,6 +179,7 @@ export function LectorDeComprobante({
       if (entrada.current !== null) {
         entrada.current.value = "";
       }
+      await subida;
     }
   }
 
@@ -168,6 +222,13 @@ export function LectorDeComprobante({
       {estado.tipo === "error" ? (
         <p role="alert" className="text-[13px] text-peligro">
           {estado.mensaje}
+        </p>
+      ) : null}
+      {subidaFallida ? (
+        <p role="alert" className="text-[13px] text-aviso">
+          {modo === "alta"
+            ? "No se pudo guardar el archivo; adjuntalo a mano en Comprobante."
+            : "No se pudo guardar el archivo; adjuntalo a mano editando el egreso."}
         </p>
       ) : null}
       {estado.tipo === "listo" ? (

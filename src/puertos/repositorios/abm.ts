@@ -218,6 +218,13 @@ type ConsultaDe<D> = {
   }[];
   /** Solo los que tienen la casilla marcada en cada una de estas columnas. */
   readonly marcadas: readonly ColumnaDeSiNo<D>[];
+  /** Solo los que tienen vacía (sin valor) cada una de estas columnas. */
+  readonly vacias?: readonly ColumnaDeTexto<D>[];
+  /** Solo los que tienen en la columna uno de esos valores. */
+  readonly entre?: readonly {
+    readonly columna: ColumnaDeTexto<D>;
+    readonly valores: readonly string[];
+  }[];
   /** Solo los de un tramo de días `[desde, hasta)` (`aaaa-mm-dd`) de una columna de día. Ninguno no filtra. */
   readonly periodo: {
     readonly columna: ColumnaDeTexto<D>;

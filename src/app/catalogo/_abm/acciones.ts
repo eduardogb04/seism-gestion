@@ -22,11 +22,12 @@ import { escriturasDe } from "../../../server/operaciones/catalogo.ts";
 import type { ResultadoDeOperacion } from "../../../server/operaciones/ejecutar.ts";
 import type { EstadoFormulario } from "../../_ui/formulario-abm.tsx";
 import {
+  ejecutarConArchivoDesdePantalla,
   ejecutarDesdePantalla,
   soloCamposDe,
 } from "../../_ui/operacion-desde-pantalla.ts";
 import { volverEnElLugar } from "../../_ui/volver-en-el-lugar.ts";
-import { archivoSubidoEn, escritoEn } from "./escrito.ts";
+import { escritoEn } from "./escrito.ts";
 
 /** Una entidad que no es de ningún ABM: lo que contestaba el caso de uso, `DOM-0009`. */
 const SIN_ENTIDAD = (escrito: Record<string, string>): EstadoFormulario => ({
@@ -71,10 +72,10 @@ export async function crearRegistro(
     escrito,
     entidad,
     vuelta,
-    await ejecutarDesdePantalla(
+    await ejecutarConArchivoDesdePantalla(
       op,
       soloCamposDe(op.entrada, escrito),
-      await archivoSubidoEn(formulario),
+      formulario,
     ),
   );
 }
@@ -95,10 +96,10 @@ export async function guardarRegistro(
     escrito,
     entidad,
     vuelta,
-    await ejecutarDesdePantalla(
+    await ejecutarConArchivoDesdePantalla(
       op,
       { ...soloCamposDe(op.entrada, escrito), id },
-      await archivoSubidoEn(formulario),
+      formulario,
     ),
   );
 }

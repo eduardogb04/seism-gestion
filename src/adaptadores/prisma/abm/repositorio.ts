@@ -77,7 +77,14 @@ type FiltroTexto = {
   mode?: "insensitive";
   contains?: string;
   equals?: string;
+  in?: string[];
 };
+
+/** Las columnas de texto que admiten `null`: las únicas que pueden estar vacías. */
+type ColumnaNulable<F> = Columna<F> &
+  {
+    [C in keyof Datos<F> & string]: null extends Datos<F>[C] ? C : never;
+  }[keyof Datos<F> & string];
 
 type Donde<F> = {
   eliminadoEn?: null;
@@ -86,6 +93,7 @@ type Donde<F> = {
   AND?: (
     | Partial<Record<Columna<F>, FiltroTexto>>
     | Partial<Record<ColumnaMarcada<F>, { equals: true }>>
+    | Partial<Record<ColumnaNulable<F>, null>>
     | Partial<Record<ColumnaDia<F>, { gte: Date; lt: Date }>>
   )[];
 };
@@ -352,6 +360,8 @@ export function crearRepositorioConConversion<F extends FilaAuditable, D>(
       buscaEn,
       filtros,
       marcadas,
+      vacias = [],
+      entre = [],
       periodo,
       orden,
       direccion,
@@ -387,6 +397,19 @@ export function crearRepositorioConConversion<F extends FilaAuditable, D>(
           ...marcadas.map((columna) =>
             enColumna(conversion.marcada(columna), MARCADA),
           ),
+          ...vacias.flatMap((columna) => {
+            const enFila = conversion.texto(columna);
+            // Se piden vacías columnas que el dominio declara `string | null`: en la fila también admiten null.
+            return enFila === undefined
+              ? []
+              : [enColumna(enFila as ColumnaNulable<F>, null)];
+          }),
+          ...entre.flatMap(({ columna, valores }) => {
+            const enFila = conversion.texto(columna);
+            return enFila === undefined
+              ? []
+              : [enColumna(enFila, { in: [...valores] })];
+          }),
           ...(periodo === null || dia === undefined
             ? []
             : [enColumna(dia, rangoDeDias(periodo.desde, periodo.hasta))]),

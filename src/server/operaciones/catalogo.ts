@@ -11,11 +11,13 @@ import {
   camposDe,
   type DefinicionAbm,
   escritoDe,
+  type ValoresAbm,
 } from "../../casos-uso/abm/definicion.ts";
 import {
   conDefinicion,
   DEFINICIONES,
 } from "../../casos-uso/abm/definiciones.ts";
+import { sinArchivoDelComprobante } from "../../casos-uso/abm/egresos.ts";
 import { CAMPOS_DE_INSPECCION } from "../../casos-uso/camiones/inspecciones.ts";
 import { armado } from "../../infraestructura/arranque/armado.ts";
 import type { EntidadAbm } from "../../puertos/repositorios/abm.ts";
@@ -61,6 +63,30 @@ export type EscriturasDeEntidad = {
 
 const ESCRITURAS = new Map<string, EscriturasDeEntidad>();
 
+export const AVISO_SIN_ARCHIVO =
+  "Quedó sin el archivo del comprobante: pedíselo a la persona y adjuntalo con egresos.editar.";
+
+/**
+ * Lo que vuelve de un alta o una edición: el id y, si es un egreso con
+ * comprobante fiscal que quedó sin su archivo, el aviso (no es un error).
+ */
+function respuestaDeEscritura(valor: ValoresAbm): {
+  id: string;
+  avisos?: string[];
+} {
+  const { id, tipoComprobante, comprobanteId } = valor;
+  const sinArchivo =
+    comprobanteId === null &&
+    sinArchivoDelComprobante({
+      tipoComprobante:
+        typeof tipoComprobante === "string" ? tipoComprobante : null,
+      comprobanteId,
+    });
+  return sinArchivo
+    ? { id: String(id), avisos: [AVISO_SIN_ARCHIVO] }
+    : { id: String(id) };
+}
+
 function operacionesDe<E extends EntidadAbm>(
   definicion: DefinicionAbm<E>,
 ): readonly Operacion[] {
@@ -80,7 +106,7 @@ function operacionesDe<E extends EntidadAbm>(
   const crear = definirOperacion({
     nombre: `${modulo}.crear`,
     descripcion: esEgreso
-      ? "Da de alta un egreso. Los campos obligatorios y sus reglas son los del formulario de la pantalla. Puede traer el detalle fiscal (tipoComprobante, puntoVenta, numeroComprobanteFiscal, periodoFiscal aaaa-mm y lineas del desglose, con las mismas reglas que egresos.guardar_detalle_fiscal); si trae líneas, tienen que cerrar con el importe o no se crea. Devuelve el id del egreso creado."
+      ? "Da de alta un egreso. Los campos obligatorios y sus reglas son los del formulario de la pantalla. Puede traer el detalle fiscal (tipoComprobante, puntoVenta, numeroComprobanteFiscal, periodoFiscal aaaa-mm y lineas del desglose, con las mismas reglas que egresos.guardar_detalle_fiscal); si trae líneas, tienen que cerrar con el importe o no se crea. Devuelve el id del egreso creado y, si es un comprobante fiscal sin su archivo, avisos."
       : `Da de alta un registro de ${plural}. Los campos obligatorios y sus reglas son los del formulario de la pantalla. Devuelve el id del registro creado.`,
     tipo: "escritura",
     usaIa: false,
@@ -107,7 +133,7 @@ function operacionesDe<E extends EntidadAbm>(
           archivo,
         ),
       );
-      return { id: String(registro.valor.id) };
+      return respuestaDeEscritura(registro.valor);
     },
   });
 
@@ -128,7 +154,7 @@ function operacionesDe<E extends EntidadAbm>(
           archivo,
         ),
       );
-      return { id: String(registro.valor.id) };
+      return respuestaDeEscritura(registro.valor);
     },
   });
 

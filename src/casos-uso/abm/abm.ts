@@ -84,6 +84,7 @@ import {
   leerCambioDeCampo,
   leerImporte,
   leerNumero,
+  MARCADA,
   textoDeCampo,
   textoDeServicio,
   type ValoresAbm,
@@ -463,9 +464,20 @@ async function conArchivoNuevo<E extends EntidadAbm>(
       motivo: "una definición con archivo se armó sin el almacén de documentos",
     });
   }
+  const archivo =
+    definicion.nombreDelArchivo === undefined
+      ? adjunto.archivo
+      : {
+          ...adjunto.archivo,
+          nombre: await definicion.nombreDelArchivo(
+            repos,
+            datos,
+            adjunto.archivo.nombre,
+          ),
+        };
   return {
     ...datos,
-    [campo]: await registrarDocumento(actor, repos, adjuntos, adjunto.archivo),
+    [campo]: await registrarDocumento(actor, repos, adjuntos, archivo),
   };
 }
 
@@ -800,6 +812,9 @@ export function crearCasosUsoAbm({
               },
               periodoDePreset("este-mes", hoy),
             ).periodo;
+      const propios = (definicion.filtrosPropios ?? []).filter(
+        ({ nombre }) => parametros[nombre] === MARCADA,
+      );
       return transaccional.ejecutar(async (repos) => {
         const { registros, total } = await repos
           .abm(definicion.entidad)
@@ -817,6 +832,8 @@ export function crearCasosUsoAbm({
                 : [];
             }),
             marcadas: [],
+            vacias: propios.flatMap(({ vacias }) => vacias),
+            entre: propios.flatMap(({ entre }) => entre),
             periodo:
               columnaDeMes === undefined || periodo === null
                 ? null
@@ -841,7 +858,19 @@ export function crearCasosUsoAbm({
           buscar,
           orden,
           direccion,
-          filtros: await filtrosDe(repos, definicion, elegidos),
+          filtros: [
+            ...(await filtrosDe(repos, definicion, elegidos)),
+            ...(definicion.filtrosPropios ?? []).map(
+              ({ nombre, etiqueta, opcion }) => ({
+                columna: nombre,
+                etiqueta,
+                opciones: [{ valor: MARCADA, texto: opcion }],
+                elegido: propios.some((p) => p.nombre === nombre)
+                  ? MARCADA
+                  : "",
+              }),
+            ),
+          ],
           periodo,
           hoy,
         };

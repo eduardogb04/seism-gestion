@@ -46,6 +46,10 @@ export function anotacionesDe(op: Operacion) {
     : { readOnlyHint: false, destructiveHint: op.tipo === "destructiva" };
 }
 
+/** Lo que el cliente de IA lee al conectarse: cómo cargar un comprobante con su archivo. */
+export const INSTRUCCIONES_DEL_SERVIDOR =
+  "Cuando la persona te pase la foto o el PDF de un comprobante (factura, tique, nota de crédito o débito) para cargarlo como egreso: antes de crear el egreso, pedí `documentos__pedir_subida` con el nombre y el tamaño del archivo. Si podés mandar el archivo con un PUT a `url`, hacelo; si no (Claude.ai, ChatGPT), mostrale a la persona `urlParaPersonas` para que lo suba ahí, y consultá `documentos__estado_de_subida` hasta que figure «recibida». Después creá el egreso con `egresos__crear` y ese `subidaId`, con el detalle fiscal completo (tipo, punto de venta, número y líneas del desglose).";
+
 export const FRASE_DE_ARCHIVOS =
   "Para adjuntar un archivo, pedí primero `documentos__pedir_subida` y pasá acá el `subidaId`.";
 
@@ -275,7 +279,7 @@ export function crearServidorMcp(contexto: ContextoMcp): Server {
   };
   const servidor = new Server(
     { name: "seism-gestion", version: "1.0.0" },
-    { capabilities: { tools: {} } },
+    { capabilities: { tools: {} }, instructions: INSTRUCCIONES_DEL_SERVIDOR },
   );
   servidor.setRequestHandler(ListToolsRequestSchema, () => ({
     tools: publicadas.map((op) => ({

@@ -3,7 +3,8 @@
  * proveedor, punto de venta, número, período fiscal y el desglose del importe,
  * editable en el lugar. Los atajos completan el desglose desde el total con un
  * clic; debajo, el crédito fiscal de IVA y una alerta si la suma no cierra.
- * Un egreso sin desglose dice «sin detalle fiscal».
+ * Un egreso sin desglose dice «sin detalle fiscal». Si el egreso no tiene
+ * comprobante, el archivo que lee el lector se adjunta al guardar.
  */
 
 import type { CampoAbm } from "../../../casos-uso/abm/definicion.ts";
@@ -172,7 +173,11 @@ export async function DetalleFiscalDelEgreso({
         </p>
       ) : null}
       {puedeEscribir ? (
-        <LectorDeComprobante modo="detalle" egresoId={egresoId} />
+        <LectorDeComprobante
+          modo="detalle"
+          egresoId={egresoId}
+          adjuntar={!detalle.conComprobante}
+        />
       ) : null}
       {puedeEscribir && detalle.tipoComprobante !== "factura_exterior" ? (
         <div className="mb-4 flex flex-wrap items-center gap-2">

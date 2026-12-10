@@ -12,7 +12,7 @@ import {
   operacionPorNombre,
 } from "../../src/server/operaciones/registro.ts";
 
-/** Migrados al registro: cada acción exportada llama a `ejecutarDesdePantalla(`. */
+/** Migrados al registro: cada acción exportada llama a `ejecutarDesdePantalla(` (o a `ejecutarConArchivoDesdePantalla(`). */
 const MIGRADOS = [
   "src/app/configuracion/usuarios/acciones.ts",
   "src/app/calendario/acciones.ts",
@@ -116,7 +116,8 @@ for (const archivo of MIGRADOS) {
     ];
     expect(acciones.length).toBeGreaterThan(0);
     for (const [cuerpo, nombre] of acciones) {
-      expect(cuerpo, nombre).toContain("ejecutarDesdePantalla(");
+      // Con o sin el archivo del formulario: las dos corren la operación del registro.
+      expect(cuerpo, nombre).toMatch(/ejecutar(ConArchivo)?DesdePantalla\(/);
     }
   });
 }

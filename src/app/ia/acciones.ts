@@ -5,7 +5,8 @@
  * navegador (imágenes JPEG de hasta dos páginas y, si lo encontró, el texto
  * del QR) y devuelven los datos para completar el formulario. **No guardan
  * nada**: la persona revisa y guarda con el botón de siempre. El nombre del
- * archivo no llega acá ni al modelo.
+ * archivo no llega acá ni al modelo. Aparte, `pedirSubidaDelLector` da el
+ * enlace para subir el original, que se adjunta recién al guardar.
  */
 
 import { pantallaDeCodigo } from "../../casos-uso/sesion/errores.ts";
@@ -19,6 +20,7 @@ import {
 } from "../../server/ia/leer-comprobante.ts";
 import type { LecturaDeCotizacion } from "../../server/ia/leer-cotizacion.ts";
 import { leerCotizacion } from "../../server/operaciones/servicios.ts";
+import { pedirSubidaDeDocumento } from "../../server/operaciones/subidas.ts";
 import { ejecutarDesdePantalla } from "../_ui/operacion-desde-pantalla.ts";
 import { conActorDeSesion } from "../(auth)/sesion-actual.ts";
 import { sesionActual } from "../(auth)/sesion-de-cookie.ts";
@@ -106,4 +108,29 @@ export async function leerCotizacionConIa(
   return resultado.ok
     ? resultado.valor
     : { ok: false, mensaje: resultado.mensaje };
+}
+
+/**
+ * La subida del original que leyó el lector de comprobantes (§4): el mismo
+ * enlace de un solo uso que usa el conector (`documentos.pedir_subida`, con la
+ * persona de la sesión). El navegador manda el archivo con un `PUT` a `ruta`
+ * (del mismo sitio) y deja el `subidaId` en el formulario.
+ */
+export async function pedirSubidaDelLector(
+  nombre: string,
+  tamano: number,
+): Promise<
+  | { readonly ok: true; readonly subidaId: string; readonly ruta: string }
+  | Rechazo
+> {
+  const resultado = await ejecutarDesdePantalla(pedirSubidaDeDocumento, {
+    nombre,
+    tamano,
+  });
+  if (!resultado.ok) {
+    return { ok: false, mensaje: resultado.mensaje };
+  }
+  const { subidaId, url } = resultado.valor;
+  const enlace = new URL(url);
+  return { ok: true, subidaId, ruta: `${enlace.pathname}${enlace.search}` };
 }

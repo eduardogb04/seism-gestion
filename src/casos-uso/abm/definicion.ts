@@ -216,6 +216,22 @@ export type DefinicionAbm<E extends EntidadAbm> = {
    * `relacion` (por ese registro) o de `fecha` (por mes, entre los meses que tienen registros).
    */
   readonly filtros?: readonly ColumnaAbm<E>[];
+  /**
+   * Filtros que no son una columna (egresos «sin comprobante»): con
+   * `?<nombre>=si` el listado muestra solo los que tienen vacías las columnas
+   * `vacias` y uno de los `valores` en cada columna de `entre`. Se ven como un
+   * selector más, con la opción `opcion`.
+   */
+  readonly filtrosPropios?: readonly {
+    readonly nombre: string;
+    readonly etiqueta: string;
+    readonly opcion: string;
+    readonly vacias: readonly ColumnaAbm<E>[];
+    readonly entre: readonly {
+      readonly columna: ColumnaAbm<E>;
+      readonly valores: readonly string[];
+    }[];
+  }[];
   readonly rolesQueEscriben: readonly [Rol, ...Rol[]];
   /** Las columnas del listado: un campo, o una calculada con su etiqueta (y la fecha de hoy del reloj). */
   readonly listado: readonly (
@@ -257,6 +273,15 @@ export type DefinicionAbm<E extends EntidadAbm> = {
     nuevos: DatosAbm<E>,
     escrito: Escrito,
   ) => Promise<Readonly<Record<string, string>>>;
+  /**
+   * El nombre con que se guarda el archivo del campo `archivo` al asociarlo
+   * (un egreso lo nombra por su comprobante). Sin esto, el que trae el archivo.
+   */
+  readonly nombreDelArchivo?: (
+    repos: RepositoriosEnTransaccion,
+    datos: DatosAbm<E>,
+    nombreOriginal: string,
+  ) => Promise<string>;
 };
 
 /** Lo que la persona escribió en el formulario, por campo. */

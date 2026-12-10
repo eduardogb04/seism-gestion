@@ -6,8 +6,11 @@
  */
 
 import { z } from "zod";
-import { cabecerasDe } from "../../casos-uso/abm/definicion.ts";
-import { EGRESOS } from "../../casos-uso/abm/egresos.ts";
+import { cabecerasDe, MARCADA } from "../../casos-uso/abm/definicion.ts";
+import {
+  EGRESOS,
+  sinArchivoDelComprobante,
+} from "../../casos-uso/abm/egresos.ts";
 import { PREFIJO_DE_LINEA } from "../../casos-uso/egresos/desglose-de-egreso.ts";
 import {
   CONCEPTOS_DE_DESGLOSE,
@@ -110,9 +113,10 @@ export const anularPagoDeEgreso = definirOperacion({
 export const guardarDetalleFiscal = definirOperacion({
   nombre: "egresos.guardar_detalle_fiscal",
   descripcion:
-    "Guarda el detalle fiscal de un egreso: tipo de comprobante, punto de venta, número, período fiscal (aaaa-mm) y el desglose en líneas (concepto, jurisdicción si corresponde e importe). Reemplaza el desglose anterior. Reglas: una línea neto_* y su iva_* por cada alícuota de la factura (21, 10,5, 27, 5 o 2,5 %); lo que no integra el neto gravado va en no_gravado (en combustibles, el ICL y el IDC); exento en exento; cada percepción de IIBB en su línea con su jurisdicción; la suma de las líneas es exactamente el total del egreso y el IVA de cada alícuota tiene que coincidir con su neto. Facturas B, C y tickets: una sola línea no_gravado por el total (o el atajo sin_credito). Ejemplo, factura A de combustible: neto_21 100.000; iva_21 21.000; no_gravado 18.500 (ICL + IDC); percepcion_iibb 3.000 (Catamarca); total 142.500.",
+    "Guarda el detalle fiscal de un egreso: tipo de comprobante, punto de venta, número, período fiscal (aaaa-mm) y el desglose en líneas (concepto, jurisdicción si corresponde e importe). Reemplaza el desglose anterior. Reglas: una línea neto_* y su iva_* por cada alícuota de la factura (21, 10,5, 27, 5 o 2,5 %); lo que no integra el neto gravado va en no_gravado (en combustibles, el ICL y el IDC); exento en exento; cada percepción de IIBB en su línea con su jurisdicción; la suma de las líneas es exactamente el total del egreso y el IVA de cada alícuota tiene que coincidir con su neto. Facturas B, C y tickets: una sola línea no_gravado por el total (o el atajo sin_credito). Ejemplo, factura A de combustible: neto_21 100.000; iva_21 21.000; no_gravado 18.500 (ICL + IDC); percepcion_iibb 3.000 (Catamarca); total 142.500. Con el archivo del comprobante: si el egreso no tenía, se adjunta; si ya tenía, no se reemplaza y vuelve en avisos.",
   tipo: "escritura",
   usaIa: false,
+  adjunto: "opcional",
   entrada: z
     .object({
       egresoId: ID,
@@ -124,15 +128,19 @@ export const guardarDetalleFiscal = definirOperacion({
       lineas: z.array(LINEA).max(100).optional(),
     })
     .strict(),
-  async ejecutar({ actor }, { egresoId, lineas, ...campos }) {
+  async ejecutar({ actor }, { egresoId, lineas, ...campos }, archivo) {
     const escrito: Record<string, string> = escritoDeLineas(lineas);
     for (const [clave, valor] of Object.entries(campos)) {
       if (valor !== undefined) {
         escrito[clave] = String(valor);
       }
     }
-    aceptado(await armado().detalleFiscal.guardar(actor, egresoId, escrito));
-    return { ok: true as const };
+    const { avisos } = aceptado(
+      await armado().detalleFiscal.guardar(actor, egresoId, escrito, archivo),
+    );
+    return avisos.length === 0
+      ? { ok: true as const }
+      : { ok: true as const, avisos };
   },
 });
 
@@ -193,7 +201,7 @@ export const aplicarAtajoFiscal = definirOperacion({
 export const listarEgresos = definirOperacion({
   nombre: "egresos.listar",
   descripcion:
-    "Lista los egresos del período con búsqueda, orden y página, como la pantalla de Egresos. Cada fila trae si tiene saldo por pagar, si le falta el detalle fiscal y el gasto recurrente que lo generó. Genera antes los egresos de los gastos recurrentes que ya tocan.",
+    "Lista los egresos del período con búsqueda, orden y página, como la pantalla de Egresos. Cada fila trae si tiene saldo por pagar, si le falta el detalle fiscal, si le falta el archivo del comprobante (sinComprobante: factura, tique, nota o liquidación A sin documento) y el gasto recurrente que lo generó. Con sinComprobante: true, solo los que no tienen el archivo. Genera antes los egresos de los gastos recurrentes que ya tocan.",
   tipo: "lectura",
   usaIa: false,
   entrada: z
@@ -205,13 +213,27 @@ export const listarEgresos = definirOperacion({
       ...PARAMETROS_DE_PERIODO,
       proveedorId: ID.optional(),
       centroCostoId: ID.optional(),
+      sinComprobante: z.boolean().optional(),
     })
     .strict(),
-  async ejecutar(_llamador, { proveedorId, centroCostoId, ...entrada }) {
+  async ejecutar(
+    _llamador,
+    { proveedorId, centroCostoId, sinComprobante, ...entrada },
+  ) {
     await generarPendientes();
     const listado = await armado().abm.listar(
       EGRESOS,
-      sinAusentes({ ...entrada, proveedorId, centroCostoId }),
+      sinAusentes({
+        ...entrada,
+        proveedorId,
+        centroCostoId,
+        sinComprobante: sinComprobante === true ? MARCADA : undefined,
+      }),
+    );
+    const faltaArchivo = new Set(
+      listado.registros
+        .filter(({ valor }) => sinArchivoDelComprobante(valor))
+        .map(({ valor }) => String(valor.id)),
     );
     const ids = listado.registros.map(({ valor }) => String(valor.id));
     const deGasto = new Map(
@@ -235,6 +257,7 @@ export const listarEgresos = definirOperacion({
         celdas: listado.celdas[id] ?? [],
         conSaldo: pendientes.has(id),
         sinDetalleFiscal: sinDetalle.has(id),
+        sinComprobante: faltaArchivo.has(id),
         gastoRecurrenteId: deGasto.get(id) ?? null,
       })),
     };

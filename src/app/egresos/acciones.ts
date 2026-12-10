@@ -21,11 +21,12 @@ import { crearEgresoDeObligacion } from "../../server/operaciones/obligaciones.t
 import type { ResultadoEnLinea } from "../_ui/alta-en-linea.tsx";
 import type { EstadoFormulario } from "../_ui/formulario-abm.tsx";
 import {
+  ejecutarConArchivoDesdePantalla,
   ejecutarDesdePantalla,
   soloCamposDe,
 } from "../_ui/operacion-desde-pantalla.ts";
 import { volverEnElLugar } from "../_ui/volver-en-el-lugar.ts";
-import { archivoSubidoEn, escritoEn } from "../catalogo/_abm/escrito.ts";
+import { escritoEn } from "../catalogo/_abm/escrito.ts";
 import { estadoFiscal } from "../impuestos/estado-fiscal.ts";
 
 export async function registrarEgresoFiscal(
@@ -35,13 +36,13 @@ export async function registrarEgresoFiscal(
   formulario: FormData,
 ): Promise<EstadoFormulario> {
   const escrito = escritoEn(formulario);
-  const resultado = await ejecutarDesdePantalla(
+  const resultado = await ejecutarConArchivoDesdePantalla(
     crearEgresoDeObligacion,
     {
       ...soloCamposDe(crearEgresoDeObligacion.entrada, escrito),
       vencimientoId,
     },
-    await archivoSubidoEn(formulario),
+    formulario,
   );
   if (!resultado.ok) return estadoFiscal(escrito, resultado);
   redirect(`/impuestos/obligaciones?anio=${anio}&vencimiento=${vencimientoId}`);
@@ -68,14 +69,14 @@ export async function crearDesdeExtracto(
   formulario: FormData,
 ): Promise<EstadoFormulario> {
   const escrito = escritoEn(formulario);
-  const resultado = await ejecutarDesdePantalla(
+  const resultado = await ejecutarConArchivoDesdePantalla(
     crearGastoBancario,
     {
       ...soloCamposDe(crearGastoBancario.entrada, escrito),
       cuentaId,
       lineaId,
     },
-    await archivoSubidoEn(formulario),
+    formulario,
   );
   if (!resultado.ok) return rechazo(escrito, resultado);
   redirect(`/catalogo/cuentas/${encodeURIComponent(cuentaId)}?tab=conciliar`);
@@ -144,11 +145,15 @@ export async function guardarDetalleFiscal(
 ): Promise<EstadoFormulario> {
   const escrito = escritoEn(formulario);
   const op = operaciones.guardarDetalleFiscal;
-  const resultado = await ejecutarDesdePantalla(op, {
-    ...soloCamposDe(op.entrada, escrito),
-    egresoId,
-    lineas: lineasDe(escrito),
-  });
+  const resultado = await ejecutarConArchivoDesdePantalla(
+    op,
+    {
+      ...soloCamposDe(op.entrada, escrito),
+      egresoId,
+      lineas: lineasDe(escrito),
+    },
+    formulario,
+  );
   if (!resultado.ok) {
     return rechazo(escrito, resultado);
   }
@@ -172,10 +177,10 @@ export async function crearEgreso(
   if (op === undefined) {
     return { escrito, errores: {}, error: pantallaDeCodigo("DOM-0009") };
   }
-  const resultado = await ejecutarDesdePantalla(
+  const resultado = await ejecutarConArchivoDesdePantalla(
     op,
     { ...soloCamposDe(op.entrada, escrito), lineas: lineasDe(escrito) },
-    await archivoSubidoEn(formulario),
+    formulario,
   );
   if (!resultado.ok) {
     return rechazo(escrito, resultado);

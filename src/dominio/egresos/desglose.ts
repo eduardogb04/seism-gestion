@@ -55,6 +55,32 @@ export function nombreDeTipoDeComprobanteEgreso(valor: string): string {
   );
 }
 
+/**
+ * Los comprobantes fiscales que tienen que quedar con su archivo: facturas,
+ * tiques, notas de crédito y de débito y la liquidación A. No el recibo, el
+ * resumen bancario, la liquidación genérica ni «sin comprobante».
+ */
+export const TIPOS_QUE_PIDEN_ARCHIVO: readonly TipoDeComprobanteEgreso[] = [
+  "factura_a",
+  "factura_b",
+  "factura_c",
+  "factura_exterior",
+  "nc_a",
+  "nc_b",
+  "nc_c",
+  "nd_a",
+  "nd_b",
+  "nd_c",
+  "ticket",
+  "tique_factura_a",
+  "liquidacion_a",
+];
+
+/** ¿Un egreso de este tipo tiene que tener el archivo del comprobante? */
+export function pideArchivoDelComprobante(tipo: string | null): boolean {
+  return TIPOS_QUE_PIDEN_ARCHIVO.some((valor) => valor === tipo);
+}
+
 /** Factura, tique factura, liquidación A y resumen bancario dan crédito fiscal. */
 export function esFacturaA(tipo: string | null): boolean {
   return (

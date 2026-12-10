@@ -308,7 +308,8 @@ describe("el comprobante adjunto", () => {
     const filaSin = await cliente().egreso.findUniqueOrThrow({
       where: { id: sin },
     });
-    expect(filaCon.comprobante?.nombre).toBe("factura.pdf");
+    // El documento se nombra por el egreso (sin número fiscal: concepto y fecha).
+    expect(filaCon.comprobante?.nombre).toBe("Repuestos 2031-07-03.pdf");
     expect(filaSin.comprobanteId).toBeNull();
     expect(await archivosEnElAlmacen()).toBe(1);
   });
@@ -374,7 +375,7 @@ describe("el comprobante adjunto", () => {
     expect(primero).not.toBeNull();
     expect(conservado).toBe(primero);
     expect(reemplazo.ok).toBe(true);
-    expect(nuevo.comprobante?.nombre).toBe("otra.pdf");
+    expect(nuevo.comprobante?.nombre).toBe("Repuestos y flete 2031-07-03.pdf");
     expect(nuevo.comprobanteId).not.toBe(primero);
   });
 });
@@ -464,6 +465,8 @@ describe("lo que se ve del servicio y del egreso", () => {
     expect(
       detalle.datos.find(({ etiqueta }) => etiqueta === "Servicio")?.valor,
     ).toBe(`${servicio.codigo} · ${servicio.titulo}`);
-    expect(detalle.comprobante).toMatchObject({ nombre: "factura.pdf" });
+    expect(detalle.comprobante).toMatchObject({
+      nombre: "Repuestos 2031-07-03.pdf",
+    });
   });
 });

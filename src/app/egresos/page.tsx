@@ -10,7 +10,10 @@ import { redirect } from "next/navigation.js";
 import type { ReactNode } from "react";
 import { SIN_CAMBIO } from "../../casos-uso/abm/cambio.ts";
 import { camposDe, valoresDeAlta } from "../../casos-uso/abm/definicion.ts";
-import { EGRESOS } from "../../casos-uso/abm/egresos.ts";
+import {
+  EGRESOS,
+  sinArchivoDelComprobante,
+} from "../../casos-uso/abm/egresos.ts";
 import { PROVEEDORES } from "../../casos-uso/abm/proveedores.ts";
 import { armado } from "../../infraestructura/arranque/armado.ts";
 import {
@@ -125,6 +128,18 @@ function Estimado() {
   );
 }
 
+/** Un comprobante fiscal sin su archivo: se adjunta editando el egreso o desde su detalle fiscal. */
+function SinComprobante() {
+  return (
+    <span
+      data-sin-comprobante
+      className="inline-flex w-fit items-center rounded-full bg-aviso-suave px-2 py-0.5 text-xs font-medium whitespace-nowrap text-aviso ring-1 ring-aviso/20 ring-inset"
+    >
+      sin comprobante
+    </span>
+  );
+}
+
 /** Una factura A sin desglose: el contador o un administrador la completa en su detalle (B1). */
 function SinDetalleFiscal() {
   return (
@@ -224,6 +239,7 @@ export default async function Egresos({ searchParams }: PropsListado) {
       estimado: (valor.observaciones ?? "").includes(OBSERVACION_ESTIMADO),
       documentoId: valor.comprobanteId,
       sinDetalleFiscal: sinDetalleFiscal.has(valor.id),
+      sinComprobante: sinArchivoDelComprobante(valor),
       vencido:
         conSaldo && valor.vencimiento !== null && valor.vencimiento < hoy,
     };
@@ -356,13 +372,15 @@ export default async function Egresos({ searchParams }: PropsListado) {
                         </span>
                       )}
                       {fila.gastoId === null &&
-                      !fila.sinDetalleFiscal ? null : (
+                      !fila.sinDetalleFiscal &&
+                      !fila.sinComprobante ? null : (
                         <span className="mt-1 flex flex-wrap gap-1">
                           {fila.gastoId === null ? null : (
                             <Recurrente gastoId={fila.gastoId} />
                           )}
                           {fila.estimado ? <Estimado /> : null}
                           {fila.sinDetalleFiscal ? <SinDetalleFiscal /> : null}
+                          {fila.sinComprobante ? <SinComprobante /> : null}
                         </span>
                       )}
                     </td>
@@ -410,13 +428,16 @@ export default async function Egresos({ searchParams }: PropsListado) {
                       .filter((t) => t !== "")
                       .join(" · ")}
                   </span>
-                  {fila.gastoId === null && !fila.sinDetalleFiscal ? null : (
+                  {fila.gastoId === null &&
+                  !fila.sinDetalleFiscal &&
+                  !fila.sinComprobante ? null : (
                     <span className="flex flex-wrap gap-1">
                       {fila.gastoId === null ? null : (
                         <Recurrente gastoId={fila.gastoId} />
                       )}
                       {fila.estimado ? <Estimado /> : null}
                       {fila.sinDetalleFiscal ? <SinDetalleFiscal /> : null}
+                      {fila.sinComprobante ? <SinComprobante /> : null}
                     </span>
                   )}
                   {fila.vence === "" ? null : (

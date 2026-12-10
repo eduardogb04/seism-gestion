@@ -293,6 +293,12 @@
     "queHacer": "Creá otra cuenta con la moneda que necesitás.",
     "tipo": "persona"
   },
+  "DOM_0051": {
+    "codigo": "DOM-0051",
+    "descripcion": "El cheque del cobro tiene un depósito o endoso vigente.",
+    "queHacer": "Anulá primero el depósito o el pago del endoso.",
+    "tipo": "persona"
+  },
   "IA_0001": {
     "codigo": "IA-0001",
     "descripcion": "Se llegó al tope de gasto mensual de la IA: esta vez no se le preguntó y la operación sigue sin su propuesta.",

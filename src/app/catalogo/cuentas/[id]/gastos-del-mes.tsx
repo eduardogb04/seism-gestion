@@ -164,11 +164,13 @@ export async function VentanaGastosDelMes({
             </ul>
           </div>
         ) : null}
-        <p className="m-0 text-sm text-texto-3">
-          {datos.noReconocidas.length === 1
-            ? "1 línea no reconocida queda para cargar a mano"
-            : `${datos.noReconocidas.length} líneas no reconocidas quedan para cargar a mano`}
-        </p>
+        {datos.noReconocidas.length === 0 ? null : (
+          <p className="m-0 text-sm text-texto-3">
+            {datos.noReconocidas.length === 1
+              ? "1 línea no reconocida queda para cargar a mano"
+              : `${datos.noReconocidas.length} líneas no reconocidas quedan para cargar a mano`}
+          </p>
+        )}
         {faltanDatosDelBanco ? (
           <p className="m-0 text-sm text-aviso">
             Elegí el banco como proveedor, con CUIT, en la edición de la cuenta.

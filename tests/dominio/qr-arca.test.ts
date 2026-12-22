@@ -1,8 +1,10 @@
 import { describe, expect, test } from "vitest";
 import {
   cruzarComprobante,
+  cuitConocidoParecido,
   desgloseDe,
   type LecturaComprobante,
+  reacomodarAlicuotas,
 } from "../../src/dominio/ia/cruce-comprobante.ts";
 import {
   cuitValido,
@@ -137,7 +139,7 @@ describe("cruzarComprobante", () => {
     expect(cruzado.pais).toBe(pais);
   });
 
-  test("el QR gana y avisa de lo que no coincide", () => {
+  test("el QR gana; si el desglose suma el total del QR, lo mal leído fue el total", () => {
     const cruzado = cruzarComprobante({
       lectura: {
         ...vacia,
@@ -155,7 +157,7 @@ describe("cruzarComprobante", () => {
     expect(cruzado.totalCentavos).toBe(1210000n);
     expect(cruzado.moneda).toBe("USD");
     expect(cruzado.tipoCambio).toBe("65");
-    expect(cruzado.avisos.some((a) => a.includes("Gana el QR"))).toBe(true);
+    expect(cruzado.notas.some((n) => n.includes("total"))).toBe(true);
     expect(cruzado.avisos.some((a) => a.includes("receptor"))).toBe(true);
     expect(cruzado.desglose).toHaveLength(2);
   });
@@ -219,14 +221,14 @@ describe("cruzarComprobante", () => {
     expect(cruzado.desglose).toEqual([]);
   });
 
-  test("QR ajeno avisa y CUIT inválido queda dudoso", () => {
+  test("QR ajeno se anota y CUIT inválido queda dudoso", () => {
     const cruzado = cruzarComprobante({
       lectura: { ...vacia, tipo: "ticket", emisorCuit: "30000000008" },
       qr: null,
       qrAjeno: true,
       cuitPropio: null,
     });
-    expect(cruzado.avisos.some((a) => a.includes("QR válido de ARCA"))).toBe(
+    expect(cruzado.notas.some((n) => n.includes("no es el de ARCA"))).toBe(
       true,
     );
     expect(cruzado.dudosos).toContain("proveedor");
@@ -307,8 +309,10 @@ describe("QR mal armado por el emisor (caso real de una telefónica, con datos f
     expect(cruzado.numero).toBe(963086);
     expect(cruzado.fecha).toBe("2026-09-11");
     expect(cruzado.moneda).toBe("ARS");
-    expect(cruzado.avisos.join(" ")).toContain("número");
-    expect(cruzado.avisos.join(" ")).toContain("vino incompleto");
+    // Ya quedó bien: se cuenta, pero no se alarma.
+    expect(cruzado.avisos.filter((a) => a.includes("QR"))).toEqual([]);
+    expect(cruzado.notas.join(" ")).toContain("número");
+    expect(cruzado.notas.join(" ")).toContain("no trae fecha, moneda");
   });
 
   test("sin CUIT, punto de venta, número o CAE válidos, el QR no se usa", () => {
@@ -319,6 +323,187 @@ describe("QR mal armado por el emisor (caso real de una telefónica, con datos f
       leerQrArca(qrDe(ROTO.replace('"codAut":86372625385587', '"codAut":""'))),
     ).toBeNull();
   });
+});
+
+describe("lo que el QR corrige no alarma; lo que puede ser otra factura, sí", () => {
+  const qr = leerQrArca(
+    qrDe(OFICIAL.replace('"DOL"', '"PES"').replace('"ctz":65', '"ctz":1')),
+  );
+  const lectura: LecturaComprobante = {
+    ...vacia,
+    tipo: "factura_a",
+    puntoVenta: 10,
+    numero: 94,
+    fecha: "2020-10-13",
+    emisorCuit: "30000000007",
+    moneda: "ARS",
+    totalCentavos: 1210000n,
+    netos: [{ alicuota: "21", netoCentavos: 1000000n, ivaCentavos: 210000n }],
+  };
+  const cruzar = (cambio: Partial<LecturaComprobante>, conQr = qr) =>
+    cruzarComprobante({
+      lectura: { ...lectura, ...cambio },
+      qr: conQr,
+      qrAjeno: false,
+      cuitPropio: "20000000001",
+    });
+
+  test("todo igual: sin avisos ni notas", () => {
+    expect(cruzar({})).toMatchObject({ avisos: [], notas: [], dudosos: [] });
+  });
+
+  test.each<[string, Partial<LecturaComprobante>]>([
+    ["número", { numero: 944 }],
+    ["punto de venta", { puntoVenta: 1 }],
+    ["fecha", { fecha: "2020-01-13" }],
+    ["CUIT", { emisorCuit: "300000000007" }],
+    // Cierra de casualidad, pero el número y el total son los mismos.
+    ["CUIT", { emisorCuit: "30000000015" }],
+    ["tipo", { tipo: "factura_b" }],
+    ["total", { totalCentavos: 1700000n }],
+  ])("%s mal copiado: gana el QR y queda como nota", (nombre, cambio) => {
+    const cruzado = cruzar(cambio);
+    expect(cruzado.avisos).toEqual([]);
+    expect(cruzado.notas).toHaveLength(1);
+    expect(cruzado.notas[0]).toContain(nombre);
+    expect(cruzado).toMatchObject({
+      tipo: "factura_a",
+      numero: 94,
+      puntoVenta: 10,
+      fecha: "2020-10-13",
+      emisorCuit: "30000000007",
+      totalCentavos: 1210000n,
+    });
+  });
+
+  test("otro emisor con un CUIT que cierra, otra moneda u otro total sin respaldo: aviso", () => {
+    for (const cambio of [
+      { emisorCuit: "30000000015", numero: 95 },
+      { moneda: "USD" as const },
+      {
+        totalCentavos: 12100000n,
+        netos: [
+          { alicuota: "21", netoCentavos: 10000000n, ivaCentavos: 2100000n },
+        ],
+      },
+    ]) {
+      expect(cruzar(cambio).avisos.join(" ")).toContain("Gana el QR");
+    }
+  });
+
+  test("tique factura A: es su propio tipo, lleva desglose y «ticket» no es una diferencia", () => {
+    const tique = leerQrArca(
+      qrDe(
+        OFICIAL.replace('"DOL"', '"PES"').replace(
+          '"tipoCmp":1',
+          '"tipoCmp":81',
+        ),
+      ),
+    );
+    const cruzado = cruzar({ tipo: "ticket" }, tique);
+    expect(cruzado.tipo).toBe("tique_factura_a");
+    expect(cruzado.desglose).toHaveLength(2);
+    expect(cruzado.avisos).toEqual([]);
+    expect(cruzado.notas).toEqual([]);
+  });
+
+  test("un CUIT de receptor mal copiado no dice que la factura es de otro", () => {
+    const con = (receptorCuit: string) =>
+      cruzar({ receptorCuit }, null).avisos.some((a) => a.includes("receptor"));
+    expect(con("200000000001")).toBe(false);
+    expect(con("30000000015")).toBe(true);
+  });
+
+  test("«Importe Otros Tributos» repetido con sus percepciones se cuenta una vez", () => {
+    const cruzado = cruzar(
+      {
+        totalCentavos: 1250000n,
+        percepcionIvaCentavos: 30000n,
+        percepcionesIibb: [{ jurisdiccion: "catamarca", centavos: 10000n }],
+        otrosCentavos: 40000n,
+      },
+      null,
+    );
+    expect(cruzado.desglose.map((f) => f.concepto)).not.toContain("otros");
+    expect(cruzado.desglose.reduce((s, f) => s + f.centavos, 0n)).toBe(
+      1250000n,
+    );
+    expect(cruzado.avisos).toEqual([]);
+  });
+
+  test("una diferencia de más de un peso que se absorbe queda anotada", () => {
+    const cruzado = cruzar({ totalCentavos: 1220000n }, null);
+    expect(cruzado.avisos).toEqual([]);
+    expect(cruzado.notas.join(" ")).toContain("100,00 en «Otros»");
+  });
+});
+
+describe("reacomodarAlicuotas: neto × % = IVA", () => {
+  const n27 = {
+    alicuota: "27",
+    netoCentavos: 9000000n,
+    ivaCentavos: 2430000n,
+  };
+  const n21 = { alicuota: "21", netoCentavos: 800000n, ivaCentavos: 168000n };
+  const ordenar = (r: ReturnType<typeof reacomodarAlicuotas>) => ({
+    ...r,
+    netos: [...r.netos].sort((a, b) => b.alicuota.localeCompare(a.alicuota)),
+  });
+
+  test.each([
+    ["bien leídas", [n27, n21]],
+    [
+      "netos cruzados (renglones corridos)",
+      [
+        { ...n27, netoCentavos: n21.netoCentavos },
+        { ...n21, netoCentavos: n27.netoCentavos },
+      ],
+    ],
+    [
+      "porcentajes cruzados",
+      [
+        { ...n27, alicuota: "21" },
+        { ...n21, alicuota: "27" },
+      ],
+    ],
+    ["todo al 21 %", [{ ...n27, alicuota: "21" }, n21]],
+    [
+      "con una fila en cero",
+      [n27, n21, { alicuota: "10.5", netoCentavos: 0n, ivaCentavos: 0n }],
+    ],
+  ])("%s", (_, leidas) => {
+    expect(ordenar(reacomodarAlicuotas(leidas))).toEqual({
+      netos: [n27, n21],
+      cierra: true,
+    });
+  });
+
+  test("si ninguna combinación cierra, no inventa: queda como vino y avisa", () => {
+    const mal = [{ ...n21, ivaCentavos: 99999n }];
+    expect(reacomodarAlicuotas(mal)).toEqual({ netos: mal, cierra: false });
+    const cruzado = cruzarComprobante({
+      lectura: { ...vacia, tipo: "factura_a", netos: mal },
+      qr: null,
+      qrAjeno: false,
+      cuitPropio: null,
+    });
+    expect(cruzado.avisos.join(" ")).toContain("no corresponde a su neto");
+    expect(cruzado.dudosos).toContain("desglose");
+  });
+});
+
+test("cuitConocidoParecido corrige un solo dígito y solo si hay un único candidato", () => {
+  const conocidos = ["30-00000000-7", "20000000001"];
+  expect(cuitConocidoParecido("3000000007", conocidos)).toBe("30000000007");
+  expect(cuitConocidoParecido("300000000007", conocidos)).toBe("30000000007");
+  expect(cuitConocidoParecido("30000000008", conocidos)).toBe("30000000007");
+  // Cierra: es otro proveedor, no uno mal copiado.
+  expect(cuitConocidoParecido("30000000015", conocidos)).toBeNull();
+  expect(cuitConocidoParecido("99999999999", conocidos)).toBeNull();
+  // Dos posibles: no se elige.
+  expect(
+    cuitConocidoParecido("30000000017", ["30000000007", "30000000015"]),
+  ).toBeNull();
 });
 
 describe("SeisM nunca es el proveedor (sin QR)", () => {

@@ -13,6 +13,7 @@ import type {
 } from "../../casos-uso/asistente/asistente.ts";
 import { armado } from "../../infraestructura/arranque/armado.ts";
 import { asistente } from "../../server/asistente/armado.ts";
+import { MAXIMO_IMAGENES } from "../../server/ia/leer-comprobante.ts";
 import { conActorDeSesion } from "../(auth)/sesion-actual.ts";
 import { sesionActual } from "../(auth)/sesion-de-cookie.ts";
 
@@ -134,7 +135,7 @@ async function guardarAdjunto(
       imagenes.push(Buffer.from(b).toString("base64"));
     }
   }
-  if (imagenes.length === 0 || imagenes.length > 2) {
+  if (imagenes.length === 0 || imagenes.length > MAXIMO_IMAGENES) {
     return { ok: false, mensaje: "No pude preparar el archivo para leerlo." };
   }
   const { prisma } = armado();

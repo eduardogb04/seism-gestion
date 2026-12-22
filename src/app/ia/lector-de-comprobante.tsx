@@ -243,6 +243,11 @@ export function LectorDeComprobante({
               {aviso}
             </p>
           ))}
+          {estado.lectura.notas.map((nota) => (
+            <p key={nota} className="text-texto-3">
+              {nota}
+            </p>
+          ))}
           {estado.lectura.paisSugerido === null ? null : (
             <p>País sugerido del prestador: {estado.lectura.paisSugerido}.</p>
           )}

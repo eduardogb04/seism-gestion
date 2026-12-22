@@ -296,7 +296,7 @@ const TIPOS_DE_ARCA: Readonly<Record<number, TipoDeArca>> = {
   },
   52: { tipo: "nd_a", nombre: "Nota de débito M" },
   53: { tipo: "nc_a", nombre: "Nota de crédito M" },
-  81: { tipo: "factura_a", nombre: "Tique factura A" },
+  81: { tipo: "tique_factura_a", nombre: "Tique factura A" },
   82: { tipo: "factura_b", nombre: "Tique factura B" },
   83: { tipo: "ticket", nombre: "Tique" },
   201: {

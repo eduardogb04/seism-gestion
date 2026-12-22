@@ -71,13 +71,21 @@ export type ComprobanteCruzado = {
   readonly totalCentavos: bigint | null;
   /** Vacío en facturas B, C, tickets y todo lo que no da crédito fiscal. */
   readonly desglose: readonly FilaDeDesglose[];
+  /** Lo que la persona tiene que mirar. */
   readonly avisos: readonly string[];
+  /** Lo que ya quedó resuelto (el QR corrigió la lectura, un redondeo): se cuenta, no se pide nada. */
+  readonly notas: readonly string[];
   /** Los campos con confianza baja o sin leer: `tipo`, `numero`, `fecha`, `proveedor`, `total`, `desglose`. */
   readonly dudosos: readonly string[];
   readonly conQr: boolean;
 };
 
-const TIPOS_CON_DESGLOSE = new Set(["factura_a", "nc_a", "nd_a"]);
+const TIPOS_CON_DESGLOSE = new Set([
+  "factura_a",
+  "tique_factura_a",
+  "nc_a",
+  "nd_a",
+]);
 
 /** ¿Este tipo de comprobante da crédito fiscal (y por eso lleva desglose)? */
 export function llevaDesglose(tipo: string | null): boolean {
@@ -107,6 +115,102 @@ function enPesos(centavos: bigint): string {
 
 function numeroFiscal(puntoVenta: number | null, numero: number | null) {
   return `${String(puntoVenta ?? 0).padStart(4, "0")}-${String(numero ?? 0).padStart(8, "0")}`;
+}
+
+/** El IVA que corresponde a un neto, en centavos y redondeado. */
+function ivaDe(netoCentavos: bigint, alicuota: string): bigint {
+  // `"10.5"` → 105 milésimos: todo entero.
+  const milesimos = BigInt(Math.round(Number(alicuota) * 10));
+  return (netoCentavos * milesimos + 500n) / 1000n;
+}
+
+/** Hasta un peso de diferencia entre el IVA impreso y el neto por la alícuota es redondeo. */
+function ivaCierra({ alicuota, netoCentavos, ivaCentavos }: NetoLeido) {
+  const diferencia = ivaDe(netoCentavos, alicuota) - ivaCentavos;
+  return diferencia >= -100n && diferencia <= 100n;
+}
+
+function permutaciones<T>(lista: readonly T[]): readonly (readonly T[])[] {
+  return lista.length <= 1
+    ? [lista]
+    : lista.flatMap((elegido, i) =>
+        permutaciones(lista.filter((_, j) => j !== i)).map((resto) => [
+          elegido,
+          ...resto,
+        ]),
+      );
+}
+
+/**
+ * Controla cada alícuota con su cuenta (neto × % = IVA). Hay facturas (las de
+ * telefonía) con los renglones corridos, y la lectura le pone a un IVA el neto
+ * de otro o el porcentaje equivocado. Si reacomodando **los mismos importes
+ * impresos** hay una única forma de que todas cierren, se usa esa; si no, queda
+ * como vino y `cierra` es `false`.
+ */
+export function reacomodarAlicuotas(leidos: readonly NetoLeido[]): {
+  readonly netos: readonly NetoLeido[];
+  readonly cierra: boolean;
+} {
+  const netos = leidos.filter(
+    ({ netoCentavos, ivaCentavos }) => netoCentavos > 0n || ivaCentavos > 0n,
+  );
+  if (netos.every(ivaCierra)) {
+    return { netos, cierra: true };
+  }
+  if (netos.length > 4) {
+    return { netos, cierra: false };
+  }
+  const soluciones = new Map<string, readonly NetoLeido[]>();
+  for (const ivas of permutaciones(netos.map((n) => n.ivaCentavos))) {
+    const armados = netos.map(({ netoCentavos }, i) => {
+      const ivaCentavos = ivas[i] ?? 0n;
+      const posibles = Object.keys(ALICUOTAS).filter((alicuota) =>
+        ivaCierra({ alicuota, netoCentavos, ivaCentavos }),
+      );
+      const [alicuota] = posibles;
+      return posibles.length === 1 && alicuota !== undefined
+        ? { alicuota, netoCentavos, ivaCentavos }
+        : null;
+    });
+    const completos = armados.filter((n) => n !== null);
+    if (completos.length === netos.length) {
+      const clave = completos
+        .map((n) => `${n.alicuota}:${n.netoCentavos}:${n.ivaCentavos}`)
+        .sort()
+        .join("|");
+      soluciones.set(clave, completos);
+    }
+  }
+  const [unica] = soluciones.values();
+  return soluciones.size === 1 && unica !== undefined
+    ? { netos: unica, cierra: true }
+    : { netos, cierra: false };
+}
+
+/**
+ * «Importe Otros Tributos» de las facturas de ARCA es el subtotal de las
+ * percepciones que se detallan al lado. Si la lectura lo trajo además como
+ * «otros», está contado dos veces: se saca solo si el desglose se pasa del
+ * total justo por ese importe.
+ */
+function sinSubtotalRepetido(
+  lectura: LecturaComprobante,
+  total: bigint | null,
+): LecturaComprobante {
+  const { otrosCentavos: otros } = lectura;
+  if (total === null || otros === 0n) {
+    return lectura;
+  }
+  const suma = desgloseDe(lectura).filas.reduce((s, f) => s + f.centavos, 0n);
+  const detallado =
+    lectura.percepcionIvaCentavos +
+    lectura.impuestosInternosCentavos +
+    lectura.percepcionesIibb.reduce((s, p) => s + p.centavos, 0n);
+  const cerca = (a: bigint, b: bigint) => a - b <= 100n && b - a <= 100n;
+  return cerca(suma - total, otros) && cerca(detallado, otros)
+    ? { ...lectura, otrosCentavos: 0n }
+    : lectura;
 }
 
 /** Las filas del desglose a partir de lo leído, y los avisos de lo que no entra tal cual. */
@@ -212,10 +316,6 @@ export function absorberRedondeo(
   );
 }
 
-/**
- * Cruza la lectura con el QR y las reglas. `cuitPropio` es el CUIT de SeisM
- * (configuración); sin él no se avisa por el receptor.
- */
 /** El CUIT es el de SeisM (si está configurado) o la razón social dice SeisM. */
 function esSeism(
   cuit: string | null,
@@ -230,14 +330,46 @@ function esSeism(
   );
 }
 
+/** En cuántas posiciones difieren dos números del mismo largo. */
+function digitosDistintos(a: string, b: string): number {
+  return Array.from(a).filter((digito, i) => digito !== b[i]).length;
+}
+
+/**
+ * El mismo comprobante nombrado de otra forma: el tique factura es un ticket a
+ * la vista y una factura con letra para ARCA. No es una diferencia.
+ */
+const TIPOS_PARECIDOS: Readonly<Record<string, readonly string[]>> = {
+  tique_factura_a: ["ticket", "factura_a"],
+  factura_b: ["ticket"],
+  ticket: ["factura_b"],
+};
+
+/**
+ * Cruza la lectura con el QR y las reglas. `cuitPropio` es el CUIT de SeisM
+ * (configuración); sin él no se avisa por el receptor.
+ *
+ * El QR es exacto y la lectura de la imagen no: un número o una fecha mal
+ * copiados se corrigen con el QR y quedan en `notas`. Es **aviso** solo lo que
+ * puede ser otro comprobante o plata distinta: otro emisor (con un CUIT que
+ * cierra), otra moneda, u otro total que el desglose no respalde.
+ */
 export function cruzarComprobante(entrada: {
   readonly lectura: LecturaComprobante;
   readonly qr: DatosQr | null;
   readonly qrAjeno: boolean;
   readonly cuitPropio: string | null;
 }): ComprobanteCruzado {
-  const { lectura, qr, qrAjeno } = entrada;
+  const { qr, qrAjeno } = entrada;
+  const { netos, cierra: alicuotasCierran } = reacomodarAlicuotas(
+    entrada.lectura.netos,
+  );
+  const lectura = sinSubtotalRepetido(
+    { ...entrada.lectura, netos },
+    qr?.importeCentavos ?? entrada.lectura.totalCentavos,
+  );
   const avisos: string[] = [];
+  const notas: string[] = [];
   const dudosos = new Set<string>();
   let tipo = lectura.tipo;
   let puntoVenta = lectura.puntoVenta;
@@ -275,47 +407,78 @@ export function cruzarComprobante(entrada: {
   }
 
   if (qrAjeno) {
-    avisos.push(
-      "El código QR no es un QR válido de ARCA (apunta a otra dirección o está dañado): no se usó. Todo salió de la lectura de la imagen.",
+    // Es común: el de pago, o el enlace de la estación de servicio a su factura.
+    notas.push(
+      "El código QR no es el de ARCA: no se usó. Todo salió de la lectura de la imagen.",
     );
   }
 
   if (qr !== null) {
     const contra: string[] = [];
-    const comparar = <T>(
-      nombre: string,
-      leido: T | null,
-      delQr: T,
-      escribir: (valor: string) => string = String,
-    ) => {
-      if (leido !== null && leido !== delQr) {
-        contra.push(
-          `${nombre}: la imagen dice ${escribir(String(leido))} y el QR ${escribir(String(delQr))}`,
-        );
-      }
-    };
+    const corregidos: string[] = [];
+    const difiere = <T>(leido: T | null, delQr: T) =>
+      leido !== null && leido !== delQr;
+    const contradice = (nombre: string, leido: string, delQr: string) =>
+      contra.push(`${nombre}: la imagen dice ${leido} y el QR ${delQr}`);
     const arca = tipoDeArca(qr.tipoCmp);
     const monedaQr = qr.moneda === null ? null : monedaDeArca(qr.moneda);
-    if (emisorCuit?.length === 11) {
-      comparar("CUIT", emisorCuit, qr.cuit);
-    }
-    comparar("tipo", tipo, arca.tipo ?? "");
-    comparar("punto de venta", puntoVenta, qr.puntoVenta);
-    comparar("número", numero, qr.numero);
-    if (qr.fecha !== null) {
-      comparar("fecha", fecha, qr.fecha);
+    if (emisorCuit !== null && difiere(emisorCuit, qr.cuit)) {
+      // Un CUIT mal copiado casi nunca pasa el dígito verificador; uno que cierra es
+      // otro emisor, salvo que apenas cambie y el número y el total sean los mismos.
+      const mismoComprobante =
+        puntoVenta === qr.puntoVenta &&
+        numero === qr.numero &&
+        total === qr.importeCentavos &&
+        digitosDistintos(emisorCuit, qr.cuit) <= 3;
+      if (normalizarCuit(emisorCuit) === null || mismoComprobante) {
+        corregidos.push("CUIT");
+      } else {
+        contradice("CUIT", emisorCuit, qr.cuit);
+      }
     }
     if (
-      qr.importeCentavos !== null &&
-      total !== null &&
-      (total > qr.importeCentavos
-        ? total - qr.importeCentavos
-        : qr.importeCentavos - total) > toleranciaDeRedondeo(qr.importeCentavos)
+      tipo !== null &&
+      arca.tipo !== null &&
+      difiere(tipo, arca.tipo) &&
+      !(TIPOS_PARECIDOS[arca.tipo] ?? []).includes(tipo)
     ) {
-      comparar("total", total, qr.importeCentavos, (v) => enPesos(BigInt(v)));
+      corregidos.push("tipo");
     }
-    if (monedaQr !== null) {
-      comparar("moneda", moneda, monedaQr);
+    if (difiere(puntoVenta, qr.puntoVenta)) {
+      corregidos.push("punto de venta");
+    }
+    if (difiere(numero, qr.numero)) {
+      corregidos.push("número");
+    }
+    if (qr.fecha !== null && difiere(fecha, qr.fecha)) {
+      corregidos.push("fecha");
+    }
+    if (qr.importeCentavos !== null && total !== null) {
+      const tolerancia = toleranciaDeRedondeo(qr.importeCentavos);
+      const lejosDelQr = (centavos: bigint, margen: bigint) =>
+        centavos - (qr.importeCentavos ?? 0n) > margen ||
+        (qr.importeCentavos ?? 0n) - centavos > margen;
+      if (lejosDelQr(total, tolerancia)) {
+        // Si el desglose impreso suma el total del QR, lo mal leído fue el total
+        // (en las de telefonía, el «total a pagar» con saldo anterior).
+        const suma = desgloseDe(lectura).filas.reduce(
+          (s, { centavos }) => s + centavos,
+          0n,
+        );
+        if (lejosDelQr(suma, 100n)) {
+          contradice("total", enPesos(total), enPesos(qr.importeCentavos));
+        } else {
+          corregidos.push("total");
+        }
+      }
+    }
+    if (moneda !== null && monedaQr !== null && moneda !== monedaQr) {
+      contradice("moneda", moneda, monedaQr);
+    }
+    if (corregidos.length > 0) {
+      notas.push(
+        `Se tomó del QR de ARCA, que es exacto: ${corregidos.join(", ")}.`,
+      );
     }
     if (contra.length > 0) {
       avisos.push(
@@ -327,10 +490,12 @@ export function cruzarComprobante(entrada: {
     numero = qr.numero;
     fecha = qr.fecha ?? fecha;
     total = qr.importeCentavos ?? total;
-    if (qr.camposIgnorados.length > 0) {
-      avisos.push(
-        `El QR del comprobante vino incompleto (${qr.camposIgnorados.join(", ")}): eso salió de la lectura de la imagen, revisalo.`,
-      );
+    // Hay emisores que siempre arman mal el QR: no es un problema de este comprobante.
+    const delTexto = qr.camposIgnorados.filter(
+      (campo) => campo !== "cotización" || moneda === "USD",
+    );
+    if (delTexto.length > 0) {
+      notas.push(`El QR no trae ${delTexto.join(", ")}: se tomó de la imagen.`);
     }
     if (arca.tipo !== null) {
       tipo = arca.tipo;
@@ -343,7 +508,7 @@ export function cruzarComprobante(entrada: {
       avisos.push(arca.aviso);
     }
     if (qr.moneda === null) {
-      // Vino vacía: queda la de la lectura (ya avisado arriba).
+      // Vino vacía: queda la de la lectura (ya anotado arriba).
     } else if (monedaQr === null) {
       avisos.push(
         `La moneda del comprobante (${qr.moneda}) no es pesos ni dólares: revisala.`,
@@ -368,6 +533,8 @@ export function cruzarComprobante(entrada: {
   } else if (
     entrada.cuitPropio !== null &&
     receptorCuit !== null &&
+    // Un CUIT que no cierra está mal copiado: no dice de quién es.
+    normalizarCuit(receptorCuit) !== null &&
     receptorCuit !== entrada.cuitPropio
   ) {
     avisos.push(
@@ -394,6 +561,12 @@ export function cruzarComprobante(entrada: {
     const armado = desgloseDe(lectura);
     avisos.push(...armado.avisos);
     desglose = armado.filas;
+    if (!alicuotasCierran) {
+      avisos.push(
+        "El IVA leído no corresponde a su neto en alguna alícuota: revisá el desglose contra el comprobante.",
+      );
+      dudosos.add("desglose");
+    }
     const suma = desglose.reduce((s, { centavos }) => s + centavos, 0n);
     if (desglose.length > 0 && total === null) {
       total = suma;
@@ -405,7 +578,15 @@ export function cruzarComprobante(entrada: {
       const diferencia = suma > total ? suma - total : total - suma;
       if (diferencia > 0n && diferencia <= toleranciaDeRedondeo(total)) {
         // Redondeo del proveedor: no se avisa y se absorbe para que el
-        // desglose sume justo el total (si no, no se puede guardar).
+        // desglose sume justo el total (si no, no se puede guardar). Más de un
+        // peso se cuenta: puede ser una percepción chica que no se leyó.
+        if (diferencia > 100n) {
+          notas.push(
+            suma < total
+              ? `Quedaron ${enPesos(diferencia)} en «Otros» para que el desglose sume el total.`
+              : `Se descontaron ${enPesos(diferencia)} del importe más grande para que el desglose sume el total.`,
+          );
+        }
         desglose = absorberRedondeo(desglose, total - suma);
       } else if (diferencia > toleranciaDeRedondeo(total)) {
         avisos.push(
@@ -442,16 +623,6 @@ export function cruzarComprobante(entrada: {
       (campo === "numero" ||
         (campo === "fecha" && qr.fecha !== null) ||
         (campo === "total" && qr.importeCentavos !== null));
-    if (
-      qr !== null &&
-      !delQr &&
-      qr.camposIgnorados.length > 0 &&
-      campo !== "tipo" &&
-      campo !== "proveedor" &&
-      campo !== "numero"
-    ) {
-      dudosos.add(campo);
-    }
     if (sinLeer || (!delQr && lectura.confianza[campo] === "baja")) {
       dudosos.add(campo);
     }
@@ -479,9 +650,49 @@ export function cruzarComprobante(entrada: {
     totalCentavos: total,
     desglose,
     avisos,
+    notas,
     dudosos: [...dudosos],
     conQr: qr !== null,
   };
+}
+
+/** ¿Un texto se convierte en el otro cambiando, agregando o sacando un solo dígito, o cruzando dos vecinos? */
+function aUnDigito(a: string, b: string): boolean {
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) {
+    i += 1;
+  }
+  const [restoA, restoB] = [a.slice(i), b.slice(i)];
+  return (
+    restoA.slice(1) === restoB.slice(1) ||
+    restoA.slice(1) === restoB ||
+    restoA === restoB.slice(1) ||
+    (restoA[0] === restoB[1] &&
+      restoA[1] === restoB[0] &&
+      restoA.slice(2) === restoB.slice(2))
+  );
+}
+
+/**
+ * Un CUIT que no cierra está mal copiado. Si a **un** solo dígito hay **un**
+ * único proveedor cargado, es ese. `null` si el leído cierra (no hay nada que
+ * corregir) o si no hay uno claro.
+ */
+export function cuitConocidoParecido(
+  leido: string,
+  conocidos: readonly string[],
+): string | null {
+  if (normalizarCuit(leido) !== null) {
+    return null;
+  }
+  const candidatos = new Set(
+    conocidos.flatMap((texto) => {
+      const cuit = normalizarCuit(texto);
+      return cuit !== null && aUnDigito(leido, cuit) ? [cuit] : [];
+    }),
+  );
+  const [unico] = candidatos;
+  return candidatos.size === 1 && unico !== undefined ? unico : null;
 }
 
 /** `0003-00001235`, para mostrar en un aviso. */

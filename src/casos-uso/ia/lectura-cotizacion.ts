@@ -13,7 +13,7 @@ import { limpiarTexto } from "./lectura-comprobante.ts";
 
 /** Empieza con `lectura-` para usar el modelo de lectura configurado (el barato, de visión). */
 export const PERFIL_COTIZACION = "lectura-cotizacion";
-export const VERSION_PROMPT_COTIZACION = "cotizacion-2026-12-07.1";
+export const VERSION_PROMPT_COTIZACION = "cotizacion-2026-12-22.1";
 
 const monto = z.number().min(0).max(9_999_999_999_999).nullable();
 
@@ -55,7 +55,7 @@ Reglas que no se discuten:
 - Importes: números con punto decimal, sin símbolo ni separador de miles. El documento usa COMA DECIMAL: lo que va después de la coma son centavos. Con punto de miles, 1.234,50 es 1234.5; sin punto de miles, 2130000,00 es 2130000. Contá los dígitos antes de la coma. Siempre en la moneda del documento.
 - Si un dato no se ve o no existe, devolvé null. Nunca inventes ni calcules lo que no está impreso.
 - fecha: la fecha de emisión de la cotización, en formato AAAA-MM-DD. moneda: ARS (pesos) o USD (dólares).
-- total: el total de la oferta SIN IVA (si solo figura el total con IVA, devolvé null). 
+- total: el total de la oferta SIN IVA (si solo figura el total con IVA, devolvé null). «Total: USD 18.500 + IVA» o «más IVA» es un total sin IVA: es 18500.
 - vigenciaDias: solo si el documento dice la validez o vigencia de la oferta (por ejemplo «validez de la oferta: 30 días»); si no la dice, null.
 - hitos: las etapas, hitos o entregables del trabajo en el orden en que aparecen, con un texto corto. seCobra es true si el documento asocia esa etapa a un pago (un anticipo, un pago contra entrega, «30 % al inicio»...); false si es solo un paso del trabajo. Si se cobra por un importe fijo, ponelo en importe (y porcentaje null); si se cobra como porcentaje del total, ponelo en porcentaje (por ejemplo 30 para el 30 %) e importe null; nunca los dos. Si no hay etapas, devolvé una lista vacía.`;
 

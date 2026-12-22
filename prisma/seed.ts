@@ -123,7 +123,7 @@ const CONFIGURACION_SOLO_SI_FALTA: ReadonlyArray<{
   // estimado de la llamada lo supera, `interpretar` no llama y lanza IA-0001.
   { clave: "ia.tope_mensual_usd", valor: "2.00" },
   // El modelo con visión que lee comprobantes y certificados (OpenRouter).
-  { clave: "ia.modelo.lectura", valor: "google/gemini-2.5-flash-lite" },
+  { clave: "ia.modelo.lectura", valor: "openai/gpt-6-luna" },
   // Lo que se estima que cuesta una lectura de comprobante o de certificado.
   { clave: "ia.costo_estimado_usd.lectura-comprobante", valor: "0.005" },
   { clave: "ia.costo_estimado_usd.lectura-retencion", valor: "0.005" },

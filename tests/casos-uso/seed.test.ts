@@ -111,7 +111,7 @@ describe("semilla", () => {
       ["ia.costo_estimado_usd.lectura-comprobante", "0.005"],
       ["ia.costo_estimado_usd.lectura-retencion", "0.005"],
       ["ia.modelo.asistente", "google/gemini-2.5-flash-lite"],
-      ["ia.modelo.lectura", "google/gemini-2.5-flash-lite"],
+      ["ia.modelo.lectura", "openai/gpt-6-luna"],
       ["ia.tope_mensual_usd", "2.00"],
     ]);
 

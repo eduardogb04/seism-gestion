@@ -42,6 +42,34 @@ describe("esquema de lectura de comprobantes", () => {
     expect(leido.emisorRazonSocial).toBe("Ferretería Ejemplo");
   });
 
+  test("el número se copia como está impreso, con ceros; un importe ilegible no tira la lectura", () => {
+    const leido = esquemaLecturaComprobante.parse({
+      ...BUENA,
+      puntoVenta: "0003",
+      numero: "00044410",
+      netos: [
+        { alicuota: "21,00 %", neto: 100, iva: 21 },
+        { alicuota: 10.5, neto: null, iva: 5 },
+      ],
+    });
+    expect(leido).toMatchObject({
+      puntoVenta: 3,
+      numero: 44410,
+      netos: [
+        { alicuota: "21", neto: 100, iva: 21 },
+        { alicuota: "10.5", neto: 0, iva: 5 },
+      ],
+    });
+    expect(
+      esquemaLecturaComprobante.parse({ ...BUENA, numero: "0003-00001235" })
+        .numero,
+    ).toBe(1235);
+    expect(
+      esquemaLecturaComprobante.safeParse({ ...BUENA, numero: "ilegible" })
+        .success,
+    ).toBe(false);
+  });
+
   test("es cerrado: un campo de más (una orden del documento) lo rechaza", () => {
     expect(
       esquemaLecturaComprobante.safeParse({
@@ -133,6 +161,29 @@ describe("adaptador de OpenRouter (sin red)", () => {
     });
     expect(llamadas).toBe(2);
     expect(r.salida).toEqual({ b: 2 });
+  });
+
+  test("una demora o una saturación pasajera se reintenta una sola vez", async () => {
+    const buena = () =>
+      respuesta({
+        choices: [{ message: { content: '{"b":2}' } }],
+        usage: { total_tokens: 10, cost: 0 },
+      });
+    const demora = () =>
+      Promise.reject(new DOMException("tarde", "TimeoutError"));
+    const saturado = () => respuesta({ error: "saturado" }, 429);
+    const pedirCon = (...respuestas: (() => Promise<Response>)[]) => {
+      const cola = [...respuestas];
+      return crearIaOpenRouter({
+        llave: "x",
+        configuracion,
+        pedir: (() => (cola.shift() ?? buena)()) as typeof fetch,
+      }).responder({ perfil: "lectura-comprobante", entrada: "x" });
+    };
+    expect((await pedirCon(demora)).salida).toEqual({ b: 2 });
+    expect((await pedirCon(saturado)).salida).toEqual({ b: 2 });
+    await expect(pedirCon(demora, saturado)).rejects.toThrow("IA-0003");
+    await expect(pedirCon(saturado, demora)).rejects.toThrow("IA-0003");
   });
 
   test("un error de HTTP es IA-0003 y no lleva la llave", async () => {

@@ -47,13 +47,14 @@ import {
 import {
   avisosDeRetencion,
   cruzarComprobante,
+  cuitConocidoParecido,
 } from "../../dominio/ia/cruce-comprobante.ts";
 import { leerQrArca } from "../../dominio/ia/qr-arca.ts";
 import { armado } from "../../infraestructura/arranque/armado.ts";
 import type { AdjuntoIa } from "../../puertos/ia.ts";
 
-/** Lo que se acepta de una lectura: hasta dos imágenes de hasta 10 MB. */
-const MAXIMO_IMAGENES = 2;
+/** Lo que se acepta de una lectura: hasta cuatro páginas de hasta 10 MB. */
+export const MAXIMO_IMAGENES = 4;
 const TOPE_BYTES = 10 * 1024 * 1024;
 export const LECTURAS_POR_HORA = 20;
 const LARGO_MAXIMO_QR = 2000;
@@ -87,6 +88,8 @@ export type LecturaDeEgreso = {
     readonly condicionIva: string | null;
   } | null;
   readonly avisos: readonly string[];
+  /** Lo que ya quedó resuelto solo (el QR corrigió la lectura): informativo. */
+  readonly notas: readonly string[];
   /** Nombres de campos del formulario que hay que mirar con cuidado. */
   readonly dudosos: readonly string[];
   readonly conQr: boolean;
@@ -167,6 +170,21 @@ async function lecturasDeLaHora(usuarioId: string): Promise<number> {
   });
 }
 
+/** El CUIT del proveedor cargado al que se parece uno mal copiado, si hay uno solo. */
+async function proveedorParecido(cuitLeido: string): Promise<string | null> {
+  if (normalizarCuit(cuitLeido) !== null) {
+    return null;
+  }
+  const proveedores = await armado().prisma.proveedor.findMany({
+    where: { eliminadoEn: null, cuit: { not: null } },
+    select: { cuit: true },
+  });
+  return cuitConocidoParecido(
+    cuitLeido,
+    proveedores.flatMap(({ cuit }) => (cuit === null ? [] : [cuit])),
+  );
+}
+
 async function configuracion(clave: string): Promise<string | null> {
   const fila = await armado().prisma.configuracion.findUnique({
     where: { clave },
@@ -244,8 +262,14 @@ export async function leerComprobanteDeEgreso(entrada: {
     const cuitPropio = normalizarCuit(
       (await configuracion("empresa.cuit")) ?? "",
     );
+    const leida = lecturaDeComprobante(lectura.propuesta);
+    // Sin QR, un CUIT mal copiado se corrige con los proveedores ya cargados.
+    const corregido =
+      qr === null && leida.emisorCuit !== null
+        ? await proveedorParecido(leida.emisorCuit)
+        : null;
     const cruzado = cruzarComprobante({
-      lectura: lecturaDeComprobante(lectura.propuesta),
+      lectura: corregido === null ? leida : { ...leida, emisorCuit: corregido },
       qr,
       qrAjeno,
       cuitPropio,
@@ -376,6 +400,14 @@ export async function leerComprobanteDeEgreso(entrada: {
       ),
       proveedor,
       avisos,
+      notas: [
+        ...cruzado.notas,
+        ...(corregido === null
+          ? []
+          : [
+              "El CUIT se leía con un dígito mal: se tomó el del proveedor que ya tenés cargado.",
+            ]),
+      ],
       dudosos: [
         ...dudosos,
         ...(cruzado.dudosos.includes("desglose") ? ["desglose"] : []),

@@ -20,8 +20,18 @@ import type {
 import type { LectorConfiguracion } from "../../puertos/repositorios/configuracion.ts";
 
 const URL_OPENROUTER = "https://openrouter.ai/api/v1/chat/completions";
-const TIEMPO_MAXIMO_MS = 60_000;
-const MODELO_POR_DEFECTO = "google/gemini-2.5-flash-lite";
+/** Una lectura tarda de 5 a 10 segundos: pasado esto está trabada, y se pide de nuevo. */
+const TIEMPO_MAXIMO_MS = 35_000;
+/** Una demora, un corte o una saturación del proveedor se reintentan una vez. */
+const INTENTOS = 2;
+const esPasajero = (estado: number) => estado === 429 || estado >= 500;
+const MODELO_POR_DEFECTO = "openai/gpt-6-luna";
+/**
+ * Tope de la respuesta (razonamiento incluido). Sin él, el proveedor reserva
+ * saldo para la respuesta más larga posible del modelo y rechaza el pedido
+ * cuando el saldo es bajo o hay varias lecturas a la vez.
+ */
+const MAXIMO_DE_RESPUESTA = 8000;
 const VERSION_SIN_PROMPT = "sin-version";
 
 export type OpcionesOpenRouter = {
@@ -80,8 +90,10 @@ export function crearIaOpenRouter(opciones: OpcionesOpenRouter): AdaptadorIa {
 
   async function llamar(
     cuerpo: Record<string, unknown>,
+    intento = 1,
   ): Promise<{ estado: number; json: unknown; texto: string }> {
     let respuesta: Response;
+    let texto: string;
     try {
       respuesta = await pedir(URL_OPENROUTER, {
         method: "POST",
@@ -93,19 +105,25 @@ export function crearIaOpenRouter(opciones: OpcionesOpenRouter): AdaptadorIa {
         body: JSON.stringify(cuerpo),
         signal: AbortSignal.timeout(TIEMPO_MAXIMO_MS),
       });
+      texto = await respuesta.text();
     } catch (causa) {
+      if (intento < INTENTOS) {
+        return llamar(cuerpo, intento + 1);
+      }
       throw nuevoError(
         catalogo.IA_0003,
         {
           motivo:
             causa instanceof Error && causa.name === "TimeoutError"
-              ? "el proveedor no respondió en 60 segundos"
+              ? "el proveedor no respondió a tiempo"
               : "no se pudo conectar con el proveedor",
         },
         causa,
       );
     }
-    const texto = await respuesta.text();
+    if (esPasajero(respuesta.status) && intento < INTENTOS) {
+      return llamar(cuerpo, intento + 1);
+    }
     let json: unknown = null;
     try {
       json = JSON.parse(texto);
@@ -123,6 +141,7 @@ export function crearIaOpenRouter(opciones: OpcionesOpenRouter): AdaptadorIa {
       const base = {
         model: modelo,
         temperature: 0,
+        max_tokens: MAXIMO_DE_RESPUESTA,
         usage: { include: true },
       };
       const conEsquema = pregunta.esquemaJson !== undefined;

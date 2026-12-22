@@ -41,7 +41,12 @@ import {
   listadoDeServicios as listadoDeLaPantalla,
 } from "../servicios.ts";
 import { cotizacionDolar } from "../tipo-de-cambio.ts";
-import { entradaDeCampos, escritoDeCampos, formaDeCampos } from "./campos.ts";
+import {
+  entradaDeCampos,
+  escritoDeCampos,
+  formaDeCampos,
+  LARGO_DE_FUENTE,
+} from "./campos.ts";
 import {
   definirOperacion,
   type Operacion,
@@ -60,7 +65,7 @@ const IMPORTE_CON_CAMBIO = {
   importe: numero,
   importeMoneda: texto(10),
   cambio: numero,
-  cambioFuente: texto(40),
+  cambioFuente: texto(LARGO_DE_FUENTE),
 };
 
 /** Lo fiscal de un comprobante emitido. */
@@ -521,7 +526,7 @@ export const anularAmpliacionDeOrden = definirOperacion({
   },
 });
 
-const SOLO_CAMBIO = { cambio: numero, cambioFuente: texto(40) };
+const SOLO_CAMBIO = { cambio: numero, cambioFuente: texto(LARGO_DE_FUENTE) };
 
 export const cambiarTipoDeCambioDeOrden = definirOperacion({
   nombre: "servicios.cambiar_tipo_de_cambio_de_orden",
@@ -801,7 +806,7 @@ export const cobrarFactura = definirOperacion({
       importe: texto(40),
       cuentaId: texto(64),
       tipoDeCambio: texto(40),
-      fuenteDelCambio: texto(80),
+      fuenteDelCambio: texto(LARGO_DE_FUENTE),
       ordenPagoNumero: texto(80),
       observaciones: texto(),
       retencion: texto(40),

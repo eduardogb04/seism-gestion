@@ -365,7 +365,7 @@ Carga la orden de compra de un servicio: número, fecha, importe sin IVA con su 
 | importe | number o string | no |  |
 | importeMoneda | string | no | máx. largo 10 |
 | cambio | number o string | no |  |
-| cambioFuente | string | no | máx. largo 40 |
+| cambioFuente | string | no | máx. largo 200 |
 | observaciones | string | no | máx. largo 5000 |
 
 ### servicios.reemplazar_orden_de_compra
@@ -382,7 +382,7 @@ Carga una orden de compra que reemplaza a la vigente: la anterior queda en la hi
 | importe | number o string | no |  |
 | importeMoneda | string | no | máx. largo 10 |
 | cambio | number o string | no |  |
-| cambioFuente | string | no | máx. largo 40 |
+| cambioFuente | string | no | máx. largo 200 |
 | observaciones | string | no | máx. largo 5000 |
 
 ### servicios.ampliar_orden_de_compra
@@ -421,7 +421,7 @@ Completa o cambia el tipo de cambio (pesos por dólar) de una orden de compra ya
 |---|---|---|---|
 | ordenId | string | sí | máx. largo 64 |
 | cambio | number o string | no |  |
-| cambioFuente | string | no | máx. largo 40 |
+| cambioFuente | string | no | máx. largo 200 |
 
 ### servicios.anular_orden_de_compra
 
@@ -452,7 +452,7 @@ Carga una factura de un servicio: letra, punto de venta, número, fecha, vencimi
 | importe | number o string | no |  |
 | importeMoneda | string | no | máx. largo 10 |
 | cambio | number o string | no |  |
-| cambioFuente | string | no | máx. largo 40 |
+| cambioFuente | string | no | máx. largo 200 |
 | alicuota | string | no | máx. largo 10 |
 | ordenCompraId | string | no | máx. largo 64 |
 | periodo | string | no | máx. largo 10 |
@@ -476,7 +476,7 @@ Carga un anticipo: una factura sin período, contra la orden de compra vigente. 
 | importe | number o string | no |  |
 | importeMoneda | string | no | máx. largo 10 |
 | cambio | number o string | no |  |
-| cambioFuente | string | no | máx. largo 40 |
+| cambioFuente | string | no | máx. largo 200 |
 | alicuota | string | no | máx. largo 10 |
 | ordenCompraId | string | no | máx. largo 64 |
 
@@ -490,7 +490,7 @@ Completa o cambia el tipo de cambio (pesos por dólar) de una factura ya cargada
 |---|---|---|---|
 | facturaId | string | sí | máx. largo 64 |
 | cambio | number o string | no |  |
-| cambioFuente | string | no | máx. largo 40 |
+| cambioFuente | string | no | máx. largo 200 |
 
 ### servicios.anular_factura
 
@@ -524,7 +524,7 @@ Carga una nota de crédito, una nota de débito o una factura adicional de un se
 | importe | number o string | no |  |
 | importeMoneda | string | no | máx. largo 10 |
 | cambio | number o string | no |  |
-| cambioFuente | string | no | máx. largo 40 |
+| cambioFuente | string | no | máx. largo 200 |
 | alicuota | string | no | máx. largo 10 |
 
 ### servicios.anular_ajuste
@@ -598,7 +598,7 @@ Registra el cobro de una factura: fecha, importe en la moneda de la factura, cue
 | importe | string | no | máx. largo 40 |
 | cuentaId | string | no | máx. largo 64 |
 | tipoDeCambio | string | no | máx. largo 40 |
-| fuenteDelCambio | string | no | máx. largo 80 |
+| fuenteDelCambio | string | no | máx. largo 200 |
 | ordenPagoNumero | string | no | máx. largo 80 |
 | observaciones | string | no | máx. largo 5000 |
 | retencion | string | no | máx. largo 40 |
@@ -1538,7 +1538,7 @@ Da de alta un egreso. Los campos obligatorios y sus reglas son los del formulari
 | importe | number o string | no |  |
 | importeMoneda | string | no | máx. largo 10 |
 | cambio | number o string | no |  |
-| cambioFuente | string | no | máx. largo 20 |
+| cambioFuente | string | no | máx. largo 200 |
 | vencimiento | string | no | máx. largo 10 |
 | observaciones | string | no | máx. largo 5000 |
 | lineas | lista de object | no | máx. elementos 100 |
@@ -1564,7 +1564,7 @@ Cambia un registro de Egresos por su id. Se envían todos los campos, como en el
 | importe | number o string | no |  |
 | importeMoneda | string | no | máx. largo 10 |
 | cambio | number o string | no |  |
-| cambioFuente | string | no | máx. largo 20 |
+| cambioFuente | string | no | máx. largo 200 |
 | vencimiento | string | no | máx. largo 10 |
 | observaciones | string | no | máx. largo 5000 |
 | id | string | sí | máx. largo 64 |
@@ -1943,7 +1943,7 @@ Muestra la ficha de un camión con sus inspecciones y el estado de cada reloj de
 
 Tipo: escritura. Usa la IA del sistema: no.
 
-Registra un pago de un egreso: fecha (aaaa-mm-dd), importe en la moneda del egreso, id de la cuenta desde la que se paga y observaciones opcionales. No puede superar el saldo. Para emitir desde un banco, usá chequeFormato (fisico o echeq), chequeNumero y chequeFechaPago. Para endosar desde una cartera, indicá chequeId y el importe completo en la misma moneda del egreso. Devuelve ok.
+Registra un pago de un egreso: fecha (aaaa-mm-dd), importe en la moneda del egreso, id de la cuenta desde la que se paga y observaciones opcionales. Si la cuenta es de otra moneda, tipoDeCambio (pesos por dólar) y fuenteDelCambio. No puede superar el saldo. Para emitir desde un banco, usá chequeFormato (fisico o echeq), chequeNumero y chequeFechaPago. Para endosar desde una cartera, indicá chequeId y el importe completo en la misma moneda del egreso. Devuelve ok.
 
 | Campo | Tipo | Obligatorio | Restricciones |
 |---|---|---|---|
@@ -1951,6 +1951,8 @@ Registra un pago de un egreso: fecha (aaaa-mm-dd), importe en la moneda del egre
 | fecha | string | no | máx. largo 10 |
 | importe | number o string | no |  |
 | cuentaId | string | no | máx. largo 64 |
+| tipoDeCambio | string | no | máx. largo 40 |
+| fuenteDelCambio | string | no | máx. largo 200 |
 | chequeId | string | no | máx. largo 64 |
 | chequeFormato | `fisico` \| `echeq` | no |  |
 | chequeNumero | string | no | máx. largo 40 |
@@ -2279,7 +2281,7 @@ Da de alta un egreso con el formulario habitual, registra el pago de la línea d
 | importe | string | no | máx. largo 32 |
 | importeMoneda | string | no | máx. largo 10 |
 | cambio | number o string | no |  |
-| cambioFuente | string | no | máx. largo 20 |
+| cambioFuente | string | no | máx. largo 200 |
 | vencimiento | string | no | máx. largo 10 |
 | observaciones | string | no | máx. largo 5000 |
 | cuentaId | string | sí | formato uuid |
@@ -2501,7 +2503,7 @@ Da de alta un egreso y lo vincula al vencimiento fiscal indicado, que queda paga
 | importe | number o string | no |  |
 | importeMoneda | string | no | máx. largo 10 |
 | cambio | number o string | no |  |
-| cambioFuente | string | no | máx. largo 20 |
+| cambioFuente | string | no | máx. largo 200 |
 | vencimiento | string | no | máx. largo 10 |
 | observaciones | string | no | máx. largo 5000 |
 | vencimientoId | string | sí | formato uuid |

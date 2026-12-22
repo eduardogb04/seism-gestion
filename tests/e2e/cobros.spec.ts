@@ -195,12 +195,7 @@ test("una operadora cobra facturas en partes, con retención y en pesos de una f
   await expect(factura).toContainText(/Total.?con.?IVA.?ARS.?1[.]210,00/);
   await expect(factura).toContainText(/Saldo.?ARS.?1[.]210,00/);
 
-  // Ingresos (menú de Finanzas): la factura del mes ofrece cobrar, con la misma ventana.
-  await page.goto("/?mes=2026-09");
-  await page
-    .getByRole("navigation", { name: "Secciones" })
-    .getByRole("link", { name: "Ingresos" })
-    .click();
+  // Ingresos: la factura del mes ofrece cobrar, con la misma ventana.
   await page.goto("/servicios/facturas?mes=2026-09&moneda=ARS");
   const ingreso = page.getByRole("row").filter({ hasText: FACTURA_EN_PESOS });
   await ingreso.getByRole("link", { name: "Registrar cobro" }).click();
@@ -211,7 +206,9 @@ test("una operadora cobra facturas en partes, con retención y en pesos de una f
     .getByRole("button", { name: "Cerrar" })
     .click();
   await expect(ventana(page, "Cobrar factura")).toHaveCount(0);
-  await expect(page).toHaveURL(/\/servicios\/facturas\?mes=2026-09/);
+  await expect(page).toHaveURL(
+    /\/servicios\/facturas\?desde=2026-09&hasta=2026-09/,
+  );
 
   await page.goto("/servicios/por-cobrar");
   const porCobrar = page.getByRole("row").filter({ hasText: FACTURA_EN_PESOS });

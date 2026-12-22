@@ -2,7 +2,7 @@
  * Todo error tiene código estable del catálogo (F0-23, ADR 0020). Biome no
  * tiene una regla que prohíba `throw new Error(...)` (`useThrowOnlyError`
  * solo prohíbe lanzar lo que no es un `Error`), así que este script lo hace
- * con la API del compilador de TypeScript, como `scripts/sin-any.ts`.
+ * con la API del compilador de TypeScript.
  *
  * Recorre `src/dominio/` y `src/casos-uso/` (desde el directorio actual) y
  * rechaza, con `archivo:línea:columna regla`:
@@ -16,8 +16,7 @@
  *
  * Fuera de esas dos carpetas (adaptadores, infraestructura, app, scripts) no
  * aplica: los bordes traducen errores de afuera. `npm run lint` lo corre
- * después de Biome; `npm run lint:fixtures` prueba que rechaza
- * (`tests/fixtures/lint/error-crudo/`).
+ * después de Biome.
  */
 
 import { readdirSync, readFileSync } from "node:fs";

@@ -33,7 +33,13 @@ export function erroresDe(error: z.ZodError): ErroresPorCampo {
       continue;
     }
     const campo = String(problema.path[0] ?? "_");
-    errores[campo] ??= problema.message;
+    // El tope de largo llega a la pantalla: en castellano, salvo que el esquema traiga su mensaje.
+    errores[campo] ??=
+      problema.code === "too_big" &&
+      problema.origin === "string" &&
+      problema.message.startsWith("Too big")
+        ? `Es demasiado largo: hasta ${problema.maximum} caracteres.`
+        : problema.message;
   }
   return errores;
 }

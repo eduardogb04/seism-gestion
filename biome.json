@@ -20,7 +20,6 @@
       "!.next",
       "!next-env.d.ts",
       "!src/adaptadores/prisma/generado",
-      "!tests/extraccion/golden",
       "!.claude"
     ]
   },

@@ -8,7 +8,7 @@ cumplir dependency-cruiser (`npm run limites`, regla `dominio-puro`; ver
 Cero llamadas a la fecha del sistema (`Date`): el reloj se inyecta
 (`compartido/reloj.ts`, desde F0-18) y lo hace cumplir Biome, con un
 `override` sobre `**/src/dominio/**` que marca error ante la global `Date`
-(`npm run lint`, probado por `npm run lint:fixtures`; ver ADR 0012). TDD
+(`npm run lint`; ver ADR 0012). TDD
 estricto: cada regla nace como test en `tests/dominio/`.
 
 Lo que ya vive acá:
@@ -49,7 +49,7 @@ Lo que ya vive acá:
   único lugar que redondea (half-up), `parsearImporte` y su vuelta, `formatearMonto`/`formatearImporte`
   (`USD 24.315,00`; F2-03: viven acá porque los usan los casos de uso del molde de ABM). Ver `docs/adr/0018-importes.md`.
 - `compartido/errores/` (F0-23) — el catálogo de errores con código estable
-  (`catalogo.ts`: `DOM-0001`..., un código nunca se reutiliza, lo cuida un golden), `ErrorSistema`
+  (`catalogo.ts`: `DOM-0001`..., un código nunca se reutiliza, lo cuida `tests/dominio/catalogo-errores.test.ts`), `ErrorSistema`
   (constructor privado: solo `nuevoError(entrada, detalles, causa?)`, para lanzar en los bordes) y
   `paraPantalla`/`paraLog`, con el mismo código en las dos. Los errores del dominio siguen yendo
   en un `Resultado`, con el código del catálogo. Ver `docs/adr/0020-catalogo-errores.md`.

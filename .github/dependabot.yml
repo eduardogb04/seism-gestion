@@ -5,12 +5,9 @@ updates:
     schedule:
       interval: "weekly"
     # TypeScript queda fijado en 6.0.3: la 7.x no expone la API clásica del
-    # compilador que usa scripts/sin-any.ts (ADR 0002). @types/node sigue la
-    # versión de Node que fija el proyecto (24, ver .nvmrc). vitest queda
-    # fijado en 4.1.11: @stryker-mutator/vitest-runner (F0-17) no activa los
-    # mutantes bajo vitest 5.x (ADR 0017); subirlo exige repetir la
-    # comprobación manual del ADR antes de sacar este ignore. Subir de major
-    # en cualquiera de los tres es una decisión aparte.
+    # compilador que usa scripts/sin-error-crudo.ts. @types/node sigue la
+    # versión de Node que fija el proyecto (24, ver .nvmrc). Subir de
+    # major en cualquiera de los dos es una decisión aparte.
     # Menores y parches juntos en un PR por semana (M-17): de a uno eran 5-7 PRs
     # que chocaban en el lockfile. `next` va aparte porque una menor ya rompió el
     # e2e (#104, M-16). Biome también: una menor cambia el formato de todo el repo
@@ -23,8 +20,6 @@ updates:
       - dependency-name: "typescript"
         update-types: ["version-update:semver-major"]
       - dependency-name: "@types/node"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "vitest"
         update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "github-actions"
@@ -49,9 +44,7 @@ updates:
 
   # Las imágenes de `docker-compose.yml` también van fijadas por digest
   # (Postgres en los servicios `postgres` y `postgres-e2e`, MinIO). Dependabot
-  # sube tag y digest de esos dos servicios de Postgres; la tercera copia
-  # (`services` de `.github/workflows/ci.yml`) la cambia una persona, y
-  # `tests/dominio/imagen-postgres.test.ts` falla si no coinciden (M-06).
+  # sube tag y digest de esos dos servicios de Postgres.
   - package-ecosystem: "docker-compose"
     directory: "/"
     schedule:

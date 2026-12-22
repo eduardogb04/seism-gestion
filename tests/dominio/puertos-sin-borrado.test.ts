@@ -1,7 +1,7 @@
 /**
  * F0-22, R4: "no existe `eliminar` físico en ningún puerto de repositorio".
  * En vez de confiar en la revisión, este test usa la API del compilador de
- * TypeScript (como `scripts/sin-any.ts`) para listar los métodos y
+ * TypeScript para listar los métodos y
  * propiedades-función de toda interfaz/tipo exportado bajo `src/puertos/**`
  * (incluye `repositorios/` cuando exista — hoy no existe, y el test no
  * puede depender de que exista) y falla si algún nombre empieza con

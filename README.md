@@ -109,7 +109,7 @@ Ver `AGENTS.md`: es la puerta de entrada, para personas y para agentes. Resumen 
 
 ```
 src/      dominio · casos-uso · puertos · adaptadores · infraestructura · app (Next.js) · worker
-tests/    dominio · casos-uso · extraccion · e2e · contratos · fixtures
+tests/    dominio · casos-uso · e2e · contratos · fixtures
 scripts/  utilidades de los comandos de package.json
 prisma/   schema.prisma · migrations/ (cada una con migration.sql y down.sql) · semillas
 docs/     arquitectura.md (capas y límites) · convenciones-base.md (migraciones) · adr/ · ensayos/

@@ -53,6 +53,8 @@ async function registrarPago(
     readonly fuente?: string;
   },
 ): Promise<void> {
+  // La ventana del pago anterior termina de cerrarse (navega) antes de abrir otra.
+  await expect(page).toHaveURL(/\/egresos\/[0-9a-f-]{36}$/);
   await page.getByRole("link", { name: "Registrar pago" }).click();
   await expect(
     page.getByRole("dialog", { name: "Registrar pago" }),
@@ -109,7 +111,7 @@ test("una operadora paga un egreso en dos partes y otro en dólares desde una cu
   ).toHaveCount(1);
 
   // Egresos ofrece lo mismo a los egresos con saldo: la misma ventana, sobre su listado.
-  await page.goto("/egresos");
+  await page.goto("/egresos?desde=2026-08&hasta=2026-11");
   await fila(page, /Curso de capacitación/)
     .getByRole("link", { name: "Registrar pago" })
     .click();

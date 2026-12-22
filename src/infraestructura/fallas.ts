@@ -10,9 +10,7 @@
  *   `ErrorSistema`. Loguear no es tragarse el error: quien la llama decide si
  *   además la relanza.
  *
- * Viven acá y no en `src/worker/` porque construyen errores del catálogo
- * (`nuevoError`), y el worker solo puede importar tipos del dominio (regla
- * `app-worker-dominio-solo-tipos`).
+ * Viven acá y no en `src/worker/` porque también las usa el resto de `infraestructura`.
  */
 
 import { catalogo } from "../dominio/compartido/errores/catalogo.ts";

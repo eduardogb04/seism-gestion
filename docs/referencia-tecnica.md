@@ -44,7 +44,7 @@ Este archivo entero y todo `docs/adr/` es demasiado para leer en cada tarea (M-0
 | `prisma/`, `schema.prisma`, una migración, `docker-compose.yml` (Postgres) | *Base de datos* |
 | `Identificador<Marca>`, `CodigoLegible` | *Identificadores* |
 | Un test nuevo, o dónde va | *Testing: en qué nivel va cada cosa* |
-| El dominio (`src/dominio/`), sus tests o el umbral de mutación | *Testing: en qué nivel va cada cosa*, *Mutation testing* |
+| El dominio (`src/dominio/`), o sus tests | *Testing: en qué nivel va cada cosa* |
 | `biome.json`, una regla de lint o de formato | *Formato y lint* |
 | `.dependency-cruiser.cjs`, qué carpeta puede importar a cuál | *Límites de arquitectura* |
 | El flujo de trabajo: ramas, PR, quién aprueba | *Cómo se trabaja* |
@@ -67,21 +67,15 @@ Solo los que existen hoy. La tabla crece en cada tarea que suma una herramienta 
 | `npm run build` | `next build` con `output: "standalone"`: compila, corre `tsc` y deja `.next/standalone/server.js`. **No necesita `.env`**; sí git o `APP_VERSION` (la versión del latido) |
 | `npm run worker` | `node src/worker/index.ts` (F0-25, ADR 0025): el proceso worker, con el TypeScript nativo de Node 24 (sin compilar). Valida el entorno con el esquema de la app (sin `DATABASE_URL` válida **no arranca**: sale 1 y dice cuál), levanta el planificador (`croner`) y registra cada corrida en `corridas_worker`. Necesita la base levantada y migrada; lee `.env` solo si lo cargás vos (`node --env-file=.env src/worker/index.ts`). RUNBOOK sección 17 |
 | `node .next/standalone/server.js` | El servidor de producción, después de `npm run build` (no es un script de `package.json`). Toma las variables del entorno del proceso (`APP_ENTORNO=local node .next/standalone/server.js`) o del `.env` que el build copió si existía al compilar; `PORT` cambia el puerto |
-| `npm run lint` | `biome check .` — Biome en modo verificación (lint + formato) sobre `src/`, `tests/` (menos `tests/fixtures/`), `scripts/` y los archivos de config de la raíz — y después `scripts/sin-error-crudo.ts`, que rechaza `throw new Error` y `new ErrorSistema(` en `src/dominio/` y `src/casos-uso/` (F0-23, ADR 0020), y `scripts/sin-marcas-conflicto.ts` (M-03), que recorre los archivos versionados (`git ls-files`) y rechaza, nombrando `archivo:línea`, una línea que empiece con `<<<<<<< ` o `>>>>>>> ` o que sea exactamente `=======` (saltea binarios; única excepción: `tests/fixtures/lint/conflicto/`). `-- --write` aplica los arreglos de Biome |
+| `npm run lint` | `biome check .` — Biome en modo verificación (lint + formato) sobre `src/`, `tests/` (menos `tests/fixtures/`), `scripts/` y los archivos de config de la raíz — y después `scripts/sin-error-crudo.ts`, que rechaza `throw new Error` y `new ErrorSistema(` en `src/dominio/` y `src/casos-uso/` (F0-23, ADR 0020), y `scripts/sin-marcas-conflicto.ts` (M-03), que recorre los archivos versionados (`git ls-files`) y rechaza, nombrando `archivo:línea`, una línea que empiece con `<<<<<<< ` o `>>>>>>> ` o que sea exactamente `=======` (saltea binarios). `-- --write` aplica los arreglos de Biome |
 | `npm test` | Vitest sobre los niveles `dominio` y `casos-uso` (ver *Testing: en qué nivel va cada cosa*): el ciclo de siempre. **Necesita Docker corriendo** (el nivel casos de uso levanta un Postgres y, para el almacén S3, MinIO: en Testcontainers y con los servicios de `docker-compose.yml` en un proyecto y un puerto al azar); no necesita `.env` ni tener compose levantado |
-| `npm run test:dominio` | Solo el nivel `dominio`, con su reloj: `scripts/test-dominio.ts` mide la corrida entera y **sale 1 si tarda más de 15 s** (F0-14, M-25). No necesita nada: el nivel dominio no abre red ni base |
-| `npm run test:extraccion` | Solo el nivel `extraccion` (golden files): el arnés `compararConGolden` (F0-16) y su caso de ejemplo |
-| `npm run test:golden:update` | Regenera **a propósito** los goldens de `tests/extraccion/golden/` (`ACTUALIZAR_GOLDEN=si`) y lo avisa en pantalla. CI nunca lo corre; revisá el diff a mano antes de commitear (F0-16) |
+| `npm run test:dominio` | Solo el nivel `dominio`: rápido y sin Docker, no abre red ni base |
 | `npm run test:e2e` | Playwright (Chromium) sobre `tests/e2e/`: levanta la app con compose —la imagen que se publica— y recorre el camino de humo, con un proyecto de compose y un puerto propios de cada copia del repo (dos e2e a la vez, en dos worktrees, no se pisan; ver *Testing*). Necesita Docker corriendo y el navegador instalado una vez (`npx playwright install chromium`, RUNBOOK sección 16). `-- --ui` abre la interfaz de Playwright; `-- --headed`, el navegador a la vista |
-| `npm run test:todo` | Los cuatro niveles: `vitest run` (dominio, casos de uso, extracción) y después el e2e |
-| `npm run test:mutacion` | Mutation testing (F0-17): `stryker run` muta `src/dominio/**` y corre el nivel `dominio` (`stryker.vitest.config.ts`, no `vitest.config.ts`: no necesita Docker) por cada mutante. No es parte del ciclo de un PR (tarda más y no lo exige el check `ci`): corre a mano o los lunes en `.github/workflows/mutacion.yml`. Ver *Mutation testing* y ADR 0017 |
+| `npm run test:todo` | Todo Vitest (dominio, operaciones y casos de uso) y después el e2e |
 | `npm run e2e:app` | No se llama a mano: es el `webServer` de `playwright.config.ts`. Construye la imagen (`npm run imagen`), levanta el servicio `app` del perfil `e2e` de compose y espera el latido. Lo apaga `tests/e2e/_arnes/apagar-app.ts` al terminar el e2e. Necesita `COMPOSE_PROJECT_NAME` y `E2E_PUERTO`, que fija `playwright.config.ts` |
-| `npm run typecheck` | `tsc --noEmit` (TypeScript severo, `.ts` y `.tsx`) y después `scripts/sin-any.ts`, que rechaza cualquier `any` explícito (TypeScript no tiene opción de compilador para eso — ver ADR 0002; saltea lo que generan Next, ADR 0005, y Prisma, ADR 0008) |
-| `npm run typecheck:fixtures` | Prueba negativa de lo anterior: corre el mismo chequeo sobre `tests/fixtures/typecheck/*.ts`, que **tienen** que ser rechazados. Sale 0 si los rechazó a todos, 1 si aceptó alguno |
-| `npm run lint:fixtures` | Prueba negativa de `lint`: corre Biome sobre cada fixture de `tests/fixtures/lint/`, por separado. `debe-fallar.ts` **tiene** que ser rechazado por `noExplicitAny` **y** `noUnusedVariables`; `reloj-inyectado/` por la regla del reloj (`noRestrictedGlobals` sobre `Date`), y solo desde `src/dominio/`; `error-crudo/` por `scripts/sin-error-crudo.ts` (`throw new Error` y `new ErrorSistema(`), y solo desde `src/dominio/` y `src/casos-uso/`; `conflicto/` por `scripts/sin-marcas-conflicto.ts` (`rechazado.md`, con los tres marcadores; `permitido.md`, con `=======` dentro de una línea y un subrayado setext de otra longitud, tiene que quedar limpio). Sale 0 si cada uno fue rechazado por sus reglas y el caso permitido quedó limpio; 1 si alguno pasó, falta un diagnóstico o sobra uno |
+| `npm run typecheck` | `tsc --noEmit` (TypeScript severo, `.ts` y `.tsx`). El `any` explícito lo prohíbe el lint (`noExplicitAny`) |
 | `npm run limites` | dependency-cruiser (`.dependency-cruiser.cjs`) sobre `src/`, `tests/` y `scripts/`: los límites entre capas, `no-circular` y `no-orphans`, todos en `error`. Ver *Límites de arquitectura* |
-| `npm run limites:fixtures` | Prueba negativa de `limites`: corre dependency-cruiser sobre cada carpeta de `tests/fixtures/limites/` (una por regla), por separado. Sale 0 si cada una fue rechazada por **su** regla y desde los archivos esperados; 1 si alguna pasó, la rechazó otra regla, o hay una regla sin fixture |
-| `npm run verificar` | `scripts/verificar.ts` (M-01): corre `typecheck`, `lint`, `limites`, `test` y los `*:fixtures` que haya en `package.json`, en ese orden, una línea `✔`/`✘ <paso> (<segundos> s)` por paso; si uno falla, muestra sus últimas 60 líneas y para (sale ≠ 0). La salida completa de cada paso queda en `.verificar/<paso>.log`. `-- --seguir` corre todos igual y suma cuántos fallaron. Usalo durante el desarrollo en vez de los cuatro comandos sueltos |
+| `npm run verificar` | `scripts/verificar.ts` (M-01): corre `typecheck`, `lint`, `limites` y `test`, en ese orden, una línea `✔`/`✘ <paso> (<segundos> s)` por paso; si uno falla, muestra sus últimas 60 líneas y para (sale ≠ 0). La salida completa de cada paso queda en `.verificar/<paso>.log`. `-- --seguir` corre todos igual y suma cuántos fallaron. Usalo durante el desarrollo en vez de los cuatro comandos sueltos |
 | `npm run imagen` | Construye la imagen Docker: `docker build` multi-stage con `--build-arg APP_VERSION` (el SHA corto de git, o `APP_VERSION` si está definida). Sin etiqueta, dos: `seism-gestion:local` (la de compose y el RUNBOOK) y `<proyecto>:local` (la de esta copia del repo, ver *Testing*); `-- <etiqueta>...` construye con las que le pases (es lo que hace CI al publicar). Necesita Docker corriendo, no necesita `npm ci` |
 | `npm run imagen:prueba` | Levanta esa imagen, espera el `HEALTHCHECK`, pide `/` y `/api/salud`, compara la versión con la del build, verifica que no lleve `.env` ni variables de más y que entre en el tope de tamaño. Prueba por defecto `<proyecto>:local` (la que construyó `npm run imagen` en esta copia); sus contenedores se llaman `<proyecto>-prueba*` (el proyecto de abajo) y publican en un puerto libre. Informa **todas** las verificaciones que fallaron. `-- <etiqueta>` para probar otra |
 | `npm run db:migrate` | `scripts/db-migrate.ts`: lee `.env` si existe, **valida el entorno** (el mismo esquema que la app) y recién entonces corre `prisma migrate deploy`, que aplica las migraciones pendientes de `prisma/migrations/` (desde una base vacía o una ya migrada). Si `DATABASE_URL` falta o no es `postgresql://`/`postgres://`, **sale 1** nombrando la variable y Prisma ni se ejecuta. Necesita la base levantada |
@@ -89,10 +83,7 @@ Solo los que existen hoy. La tabla crece en cada tarea que suma una herramienta 
 | `npm run db:generar` | `prisma generate`: regenera el cliente en `src/adaptadores/prisma/generado/` después de cambiar `prisma/schema.prisma`. No se conecta a ninguna base |
 | `npm run db:seed` | `scripts/db-seed.ts`: valida el entorno igual que `db:migrate` y corre `prisma/seed.ts` (idempotente) con el cliente real de Prisma (`src/adaptadores/prisma/cliente.ts`, con `@prisma/adapter-pg`): las claves de `configuracion` y, desde F0-30, el **primer administrador** con el email de `ADMIN_INICIAL_EMAIL` (obligatoria), si no hay ya un usuario con ese email, y, desde F1-03, los datos de demostración (tres grupos inventados, desde F1-04 cuatro clientes, desde F1-05 cinco sitios, desde F1-06 cuatro camiones, desde F1-07, los cinco tipos de servicio, desde F2-01, los cinco centros de costo, desde F2-02, las cuatro cuentas y, desde F2-03, seis egresos en pesos y en dólares y, desde F2-09, tres pagos de esos egresos y, desde F2-04, cuatro servicios en distintos estados y, desde F2-05, dos cotizaciones de uno de ellos con su PDF generado en el almacén y, desde F2-06, una orden de compra y dos facturas de otro y, desde F2-07, una factura en dólares y dos cobros y, desde F3-02, dos hitos y un camión asignado al servicio en ejecución y, desde F3-03, la modalidad de facturación de los servicios con facturas y un quinto servicio mensual con su orden de compra, su cuota y un ajuste y, desde F6-02, dos plantillas de hitos genéricas), solo con `APP_ENTORNO` `local` o `ci`. Sale 1 sin sembrar nada si `APP_ENTORNO=servidor` y falta `SEED_PERMITIDO=si`. Necesita la base levantada |
 
-Antes de abrir un PR: `npm run typecheck && npm run lint && npm run limites && npm run test:dominio
-&& npm test && npm run test:extraccion && npm run typecheck:fixtures && npm run lint:fixtures &&
-npm run limites:fixtures && npm run build`. Es lo mismo que corre CI (menos gitleaks, la imagen y
-el e2e); correrlo antes ahorra una vuelta. `npm test` necesita Docker corriendo (nivel casos de
+Antes de abrir un PR: `npm run verificar`. `npm test` necesita Docker corriendo (nivel casos de
 uso). Si tocaste el `Dockerfile`, el `.dockerignore`, `scripts/imagen.ts` o algo que se vea en la
 app, sumá `npm run imagen && npm run imagen:prueba && npm run test:e2e` (hace falta Docker
 corriendo y el navegador de Playwright instalado; si no los tenés, lo corre CI igual).
@@ -102,27 +93,13 @@ corriendo y el navegador de Playwright instalado; si no los tenés, lo corre CI 
 `.github/workflows/ci.yml`, un solo job llamado **`ci`**: es el nombre del check que la protección
 de `main` exige en verde (F0-06). Decisiones y porqués en el ADR 0006.
 
-- **Cuándo corre.** En cada `push` (cualquier rama o tag) y en cada `pull_request`. Una rama con PR
-  abierto corre dos veces por commit (en la página del PR, `ci / ci (push)` y
-  `ci / ci (pull_request)`; en `gh pr checks`, dos filas `ci`); tienen que estar verdes las dos.
-- **Qué corre.** `npm ci` (nunca `npm install`) y después, en orden: `typecheck`,
-  `typecheck:fixtures`, `lint`, `lint:fixtures`, `limites`, `limites:fixtures`, **`test:dominio`**
-  (F0-14: el nivel dominio solo, con el tope de 15 s), `test` (dominio y casos de uso;
-  Testcontainers usa el Docker que trae el runner, sin pasos extra), **`test:extraccion`**,
-  **`Migrar (para el paso de drift)`** y **`drift`** (F0-11: aplica las migraciones contra el
-  `services: postgres` del job y compara el resultado con `schema.prisma` — ver *Base de datos*),
-  `build` (sin `.env`), `imagen` e `imagen:prueba` (F0-07: construye la imagen Docker y la verifica
-  levantada), **el navegador del e2e y `test:e2e`** (F0-14: Chromium cacheado entre corridas, y el
-  camino de humo contra la app levantada con compose; M-06 y M-08: el navegador son dos pasos, el
-  intento 1 y el reintento, cada uno con su `timeout-minutes: 2`, sin `apt-get`) y gitleaks sobre los commits nuevos (los del
-  PR; en un push, los que trajo). Si
-  `npm ci` anduvo, **corren todos aunque falle uno**, así el log muestra todos los rojos juntos; el
-  check queda en rojo si falla cualquiera. Los de la imagen y el de gitleaks solo dependen del
-  checkout: corren aunque `npm ci` falle.
-- **`drift` en rojo.** El mensaje `hay un cambio en \`schema.prisma\` sin migración` quiere decir
-  que alguien cambió el esquema y no creó la migración (`docs/convenciones-base.md`, sección *El
-  ciclo de una migración*). Si el mensaje es otro (`prisma migrate diff falló...`), la herramienta
-  no llegó a comparar — mirar el log de arriba de ese mismo paso.
+- **Cuándo corre.** En cada `pull_request` y en los `push` a `main` y `rediseno-prueba`.
+- **Qué corre.** `npm ci` y después: `typecheck`, `lint`, `limites`, `test` (dominio, operaciones y
+  casos de uso), `imagen` e `imagen:prueba` (construye la imagen Docker y la verifica levantada),
+  `test:e2e` y gitleaks sobre los commits nuevos. Corren todos aunque falle uno, así el log muestra
+  todos los rojos juntos. Qué se sacó y por qué: ADR 0051.
+- **Un cambio de esquema sin su migración** pone en rojo `test` (`tests/casos-uso/migraciones.test.ts`:
+  aplica la cadena entera, la compara con `schema.prisma` y la revierte).
 - **Hay un segundo job, `publicar`** (F0-07): publica la imagen en GHCR y **solo corre en `push` a
   `main`**, con `needs: ci`. En un PR ni aparece; el check que se mira sigue siendo `ci`, que cubre
   todo lo que corre en un PR.
@@ -143,7 +120,7 @@ de `main` exige en verde (F0-06). Decisiones y porqués en el ADR 0006.
 - **Cómo leer el resultado.** `gh pr checks <N>` lista los checks del PR con su estado y el link a
   la corrida (`gh pr checks <N> --watch` espera a que terminen). Si hay rojo:
   `gh run view <id-de-corrida> --log-failed` muestra solo los pasos que fallaron; el nombre del
-  paso es el del comando (`test`, `limites:fixtures`...) y se reproduce local con
+  paso es el del comando (`test`, `limites`...) y se reproduce local con
   `npm run <paso>`. Sin PR: `gh run list --branch <rama>`.
 - **gitleaks en rojo.** El log dice regla, archivo, línea y commit, con el valor `REDACTED` (los
   logs de un repo público son públicos). Si es un secreto real: **no alcanza con borrarlo en otro
@@ -339,19 +316,14 @@ porqués en el ADR 0008. En corto:
   `npm run db:generar`, **no se versiona y no se edita**. Nada escrito a mano va en esa carpeta.
   Como está dentro de `src/adaptadores/`, dependency-cruiser no deja importarlo desde `dominio`,
   `puertos` ni `casos-uso`, y `app`/`worker` solo llegan por `src/infraestructura/arranque/`. Tres
-  excepciones por ruta, solo por ser generado: `sin-any.ts` lo saltea, Biome lo excluye y
+  excepciones por ruta, solo por ser generado: Biome lo excluye y
   `no-circular` ignora los ciclos que empiezan en él. `tsc` lo incluye (trae `// @ts-nocheck`).
 - **Reversión (F0-09, ADR 0009).** `npm run db:migrate:down` revierte la última migración aplicada
   en la base **local** (su `down.sql` y su fila de `_prisma_migrations`, en una transacción). Un
   `down.sql` no lleva `BEGIN`/`COMMIT`. La lógica está en `scripts/lib/migraciones.ts` y corre
   `psql` adentro del contenedor de Postgres: no hay driver de Postgres.
-- **La imagen de Postgres está en tres lugares (M-06).** La misma referencia
-  `postgres:<tag>@sha256:<digest>` en `docker-compose.yml` (servicios `postgres` y `postgres-e2e`) y
-  en `services: postgres` de `.github/workflows/ci.yml`. Para cambiarla, se cambian **los tres**:
-  Dependabot (ecosistema `docker-compose`, con los majors de Postgres ignorados: se queda en 16.x)
-  propone la subida de los dos de compose, y el de `ci.yml` se edita a mano con el mismo tag y
-  digest. `tests/dominio/imagen-postgres.test.ts` (nivel dominio, en `npm test` y en CI) falla si
-  las tres no son idénticas o si el arnés de casos de uso deja de leerla de compose.
+- **La imagen de Postgres** está fijada por digest en `docker-compose.yml` (servicios `postgres` y
+  `postgres-e2e`; de ahí la lee el arnés de casos de uso). Dependabot propone la subida de las dos.
 - **Test de migraciones** (`tests/casos-uso/migraciones.test.ts`, en `npm test` y en CI): corre
   contra el Postgres 16 efímero que el arnés del nivel casos de uso levanta una vez por corrida
   (Testcontainers, `@testcontainers/postgresql` 12.1.0, la misma imagen que `docker-compose.yml`),
@@ -380,15 +352,8 @@ porqués en el ADR 0008. En corto:
   script, como el de "solo local" de `db-migrate-down.ts`). **Las semillas de Fase 1 serán
   ficticias**: clientes, sitios, personas y montos inventados que respeten la forma de los casos
   reales de la empresa, sin nombrar ninguno — el repo es público (P14, regla 1).
-- **Control de drift en CI (F0-11, ADR 0011).** Dos pasos del check `ci`, contra un Postgres
-  descartable propio del job (`services: postgres`, no el de Testcontainers de arriba): `Migrar
-  (para el paso de drift)` aplica las migraciones existentes, y `drift` corre `prisma migrate diff
-  --from-config-datasource --to-schema prisma/schema.prisma --exit-code` contra esa base. Si no da
-  vacío, el paso escribe `::error::hay un cambio en \`schema.prisma\` sin migración` y el check
-  queda en rojo. Prisma 7.10 no tiene los flags que pedía el plan (`--from-migrations
-  --to-schema-datamodel`, de Prisma 5/6); el equivalente que queda, `--from-migrations`, pide una
-  shadow database nueva, así que se compara desde la base ya migrada. El otro caso del mismo
-  criterio (`prisma/migrations/` con una carpeta sin `down.sql`) lo cubre
+- **Control de drift (F0-11).** `tests/casos-uso/migraciones.test.ts` aplica las migraciones a una base
+  vacía y la compara con `schema.prisma`. El otro caso del mismo criterio (`prisma/migrations/` con una carpeta sin `down.sql`) lo cubre
   `tests/casos-uso/migraciones-completas.test.ts`, sin Docker.
 
 ## Identificadores
@@ -439,7 +404,6 @@ Playwright Vitest no lo puede ejecutar (ADR 0014).
 |---|---|---|---|---|
 | **dominio** | `tests/dominio/` | Reglas de negocio y funciones puras. **Sin red, sin base, sin reloj del sistema**. La tanda entera tarda menos de 15 s | nada | `npm run test:dominio` · `npm test` |
 | **casos de uso** | `tests/casos-uso/` | Un caso de uso contra Postgres de verdad, o cualquier cosa que necesite la base | Docker | `npm test` |
-| **extracción** | `tests/extraccion/` | Golden files: una entrada fija produce una salida fija (arnés `compararConGolden`, F0-16) | nada | `npm run test:extraccion` |
 | **e2e** | `tests/e2e/` | Un camino completo en un navegador, contra la app levantada con compose | Docker y Chromium | `npm run test:e2e` |
 
 `npm run test:todo` corre los cuatro. También están `tests/contratos/` (suites que un puerto y su
@@ -518,36 +482,6 @@ Las propiedades de negocio de `tests/dominio/reloj.test.ts` e
 `tests/dominio/identificador.test.ts` (ver *Identificadores*, más arriba, y
 `src/dominio/compartido/reloj.ts` en *Estructura*) usan este helper desde F0-15.
 
-## Mutation testing
-
-*"Es la única forma de saber si los tests sirven o solo dan verde"* (F0-17, plan P2). Stryker
-(`@stryker-mutator/core` + `@stryker-mutator/vitest-runner`, `10.0.0` exacto) muta **solo**
-`src/dominio/**` y corre el nivel `dominio` contra cada mutante. Decisiones y porqués en el
-ADR 0017.
-
-- **`npm run test:mutacion`** (`stryker run`) corre a mano. `.github/workflows/mutacion.yml` la
-  corre además **los lunes** y a pedido (`workflow_dispatch`), **fuera** del job `ci`: el ruleset
-  de `main` (F0-06) solo exige `ci`, así que esta corrida **nunca bloquea un merge**. Si el
-  puntaje cae debajo del umbral, el workflow queda en rojo (visible en *Actions*) y el informe
-  HTML queda de artefacto (`reports/mutacion/`, no versionado — ver `.gitignore`).
-- **`stryker.config.mjs`** apunta a `stryker.vitest.config.ts`, no a `vitest.config.ts`: un
-  archivo aparte con un solo proyecto de Vitest (el nivel `dominio`, mismo `include` y mismo
-  arnés sin red), para que mutar el dominio nunca necesite Docker ni toque `casos-uso` ni
-  `extraccion`. Si el proyecto `dominio` de `vitest.config.ts` cambia, replicar el cambio ahí.
-- **`vitest` está fijado en `4.1.11` exacto, no en `5.x`.** `@stryker-mutator/vitest-runner@10.0.0`
-  no activa los mutantes con `vitest` 5.0.0/5.0.1 (puntaje incorrecto, verificado a mano: ver ADR
-  0017); salió antes de que `vitest` 5 existiera. No hay forma de darle a Stryker una copia propia
-  de `vitest` sin dársela a todo el repo (`vitest` es su *peerDependency*, y npm no arma una copia
-  anidada cuando la raíz ya declara la suya). **Antes de subir `vitest` de mayor:** aplicar a mano
-  una mutación conocida (por ejemplo, cambiar `dia ?? ""` por `dia && ""` en
-  `src/dominio/compartido/reloj.ts`), confirmar que rompe `npm run test:dominio`, y confirmar que
-  `npm run test:mutacion` la marca *"Killed"* — si aparece *"Survived"*, el puntaje que informe no
-  vale y no hay que confiar en él.
-- **El umbral (`thresholds.break`) es provisorio.** F0-17 lo fija en el puntaje real de la primera
-  corrida sobre el dominio tal como estaba ese día, redondeado hacia abajo. El umbral inicial
-  **definitivo** se fija en el cierre del lote 5 (esqueleto del dominio completo) y desde ahí solo
-  sube: nunca baja.
-
 ## Formato y lint
 
 Biome (`biome.json`, raíz del repo) hace las dos cosas en una sola herramienta: formato y lint.
@@ -558,11 +492,8 @@ Biome (`biome.json`, raíz del repo) hace las dos cosas en una sola herramienta:
   puede tocar — es donde viven los fixtures que **tienen** que fallar), `scripts/`, `prisma/`
   (F0-10: `seed.ts`) y los archivos de config de la raíz (`*.ts` —`next.config.ts` incluido—,
   `*.json` menos `package-lock.json`, y `.dependency-cruiser.cjs`). Lo que genera Next (`.next/` y
-  `next-env.d.ts`), el cliente de Prisma (`src/adaptadores/prisma/generado/`, ADR 0008) y los
-  golden files (`tests/extraccion/golden/`, F0-16) quedan afuera: no es código nuestro, lo escribe
-  una herramienta (`prisma generate` uno, `npm run test:golden:update` el otro) y el formato de
-  Biome para JSON (colapsa arrays cortos en una línea) pelearía con el `JSON.stringify` legible y
-  determinístico de `compararConGolden`.
+  `next-env.d.ts`) y el cliente de Prisma (`src/adaptadores/prisma/generado/`, ADR 0008) quedan
+  afuera: no es código nuestro.
 - **Reglas en `error`, ninguna en `warn`.** Biome trae reglas de `recommended` con severidad mixta
   (`warn` en varias, `error` en otras) — un lint que solo emite `warn` no hace fallar `biome
   check` y no cumple el criterio. `biome.json` fija en `"error"`, rule por rule, las que
@@ -584,31 +515,6 @@ Biome (`biome.json`, raíz del repo) hace las dos cosas en una sola herramienta:
   `suspicious/noConsole` en `error`: en `src/` se loguea con el log de
   `src/infraestructura/log.ts` (ver *Cómo se agrega... un log*). En `scripts/` y `tests/`
   `console` sigue valiendo: son herramientas de consola.
-- **Prueba de que rechaza.** Cinco fixtures, que `npm run lint:fixtures`
-  (`scripts/lint-fixtures.ts`) corre por separado invocando el binario de Biome (o
-  `sin-error-crudo`) con `cwd` en la carpeta de cada uno, imprimiendo su salida de error e **invirtiendo** el código de salida: sale
-  0 si cada fixture fue rechazado por sus reglas, desde los archivos esperados y sin tocar los
-  archivos permitidos; 1 si alguno fue aceptado, si falta un diagnóstico o si aparece uno donde no
-  correspondía.
-  - `tests/fixtures/lint/debe-fallar.ts` (F0-02) tiene un `any` explícito y una variable sin usar
-    (dos reglas independientes, para que el rechazo de una no tape que la otra dejó de andar).
-    Como el lint normal excluye `tests/fixtures/`, esa carpeta tiene su propio `biome.json`
-    (`"root": true`, no hereda nada de la raíz) solo con esas dos reglas.
-  - `tests/fixtures/lint/reloj-inyectado/` (F0-18) replica la estructura `src/...` que la regla
-    por ruta necesita, y su `biome.json` sí **extiende** el de la raíz: así prueba la regla de
-    verdad y no una copia (si alguien la saca de `biome.json`, el fixture pasa el lint y este
-    comando se pone en rojo). Trae además el caso permitido, `src/adaptadores/reloj/usa-date.ts`:
-    el mismo código fuera del dominio, que **no** tiene que aparecer como violación.
-  - `tests/fixtures/lint/sin-console/` (F0-24), misma forma que el anterior: `console.log` en
-    `src/infraestructura/` tiene que ser rechazado por `noConsole`; el mismo código en `scripts/`
-    es el caso permitido.
-  - `tests/fixtures/lint/error-crudo/` (F0-23) lo rechaza `sin-error-crudo`, no Biome: un
-    `throw new Error` y un `new ErrorSistema(` en `src/dominio/`, y `throw Error`/`throw new
-    RangeError` en `src/casos-uso/`. Casos permitidos: un adaptador que lanza `Error` y el archivo
-    que define `ErrorSistema`.
-  - `tests/fixtures/lint/conflicto/` (M-03) lo rechaza `scripts/sin-marcas-conflicto.ts`, la
-    tercera parte de `npm run lint`: a diferencia de los otros, el script recibe los archivos por
-    argumento (`rechazado.md` y `permitido.md`) y así no aplica su excepción por ruta.
 - **`// biome-ignore` exige motivo.** Ninguno sin explicar por qué en el mismo comentario. Si
   Biome choca con código real, se arregla el código, no la regla.
 
@@ -637,7 +543,7 @@ carpeta de `src/` puede importar a cuál. La tabla completa, con el porqué de c
 | `src/casos-uso` | `dominio` y `puertos`. Nunca `adaptadores`, `app`, `worker`, `infraestructura`, `@prisma/*` | `casos-uso-sin-afuera` |
 | `src/puertos` | `dominio` (y otros puertos). Nada de paquetes npm ni `node:*` | `puertos-solo-dominio` |
 | `src/adaptadores` | `dominio`, `puertos`, `infraestructura`, paquetes. Nunca `casos-uso`, `app`, `worker` | `adaptadores-sin-casos-uso-ni-entradas` |
-| `src/app` (con `src/instrumentation.ts`), `src/worker` | `casos-uso`, `puertos`, `infraestructura`. Adaptadores **solo** a través de `src/infraestructura/arranque/`; dominio **solo** con `import type` | `adaptadores-solo-en-arranque` · `app-worker-dominio-solo-tipos` |
+| `src/app` (con `src/instrumentation.ts`), `src/worker` | `casos-uso`, `puertos`, `infraestructura`. Adaptadores **solo** a través de `src/infraestructura/arranque/` | `adaptadores-solo-en-arranque` |
 | `src/infraestructura` | Lo que necesite, pero adaptadores **solo** desde `arranque/` (el punto de armado) | `adaptadores-solo-en-arranque` |
 
 Más `no-circular` (ningún ciclo, tampoco solo de tipos) y `no-orphans` (ningún módulo suelto en
@@ -647,17 +553,6 @@ solo por tipos" están decididos en el ADR 0004; lo de Next, en el ADR 0005. `no
 los ciclos que empiezan en el cliente generado de Prisma (`src/adaptadores/prisma/generado/`, ADR
 0008); importarlo desde el núcleo sigue siendo violación (fixture `casos-uso-sin-afuera`).
 
-- **`import type`, no `import { type X }`.** Para leer tipos del dominio desde `app` o `worker` se
-  usa `import type { X }`. La forma inline `import { type X }` dependency-cruiser la deja pasar,
-  pero TypeScript la deja en el JavaScript; la frena Biome (`useImportType`). Ver ADR 0004.
-- **Prueba de que rechaza.** `tests/fixtures/limites/` tiene **una carpeta por regla**, con el
-  nombre de la regla. Cada una replica la estructura `src/...` que hace falta para que la regla le
-  aplique, y trae archivos que la violan y archivos que no (el caso permitido). `npm run
-  limites:fixtures` (`scripts/limites-fixtures.ts`) corre dependency-cruiser sobre cada carpeta
-  por separado, con `cwd` en ella y la configuración de la raíz, imprime la salida e **invierte**
-  el código: 0 si cada fixture fue rechazado por su regla y exactamente desde los archivos
-  declarados en el script; 1 si alguno pasó, lo rechazó otra regla, un archivo permitido aparece
-  como violación, o una regla no tiene fixture (o una carpeta no tiene regla).
 - **dependency-cruiser y TypeScript.** dependency-cruiser 18.2.0 parsea TypeScript `>=2 <7`. Es
   otro motivo para no aceptar un bump de TypeScript a 7.x sin decidirlo aparte (ADR 0002 y 0004).
 
@@ -673,8 +568,7 @@ Las hace cumplir la máquina donde se puede; donde no, la revisión.
    limites` (dependency-cruiser).
 3. **El reloj se inyecta.** Cero llamadas a la fecha del sistema en el dominio. Biome lo va a
    hacer cumplir desde F0-18/F0-19 (dominio todavía no existe).
-4. **Nada de `any`.** `tsc --noEmit` (TypeScript severo) frena el implícito; `scripts/sin-any.ts`
-   frena el explícito — es lo que corre `npm run typecheck` (ver ADR 0002). Biome (`noExplicitAny`,
+4. **Nada de `any`.** `tsc --noEmit` (TypeScript severo) frena el implícito. Biome (`noExplicitAny`,
    `npm run lint`) es la segunda red.
 5. **Todo borde externo se valida con Zod**, incluidas las variables de entorno al arrancar: si
    falta una, la app no arranca (`src/infraestructura/entorno.ts`, ver *Next.js y entorno*).
@@ -729,7 +623,7 @@ Las hace cumplir la máquina donde se puede; donde no, la revisión.
     empieza con `<<<<<<< ` o `>>>>>>> `, ni es exactamente `=======`: un merge resuelto a mano
     que los deja pasa callado en un `.md`, un `.yml` o un `.json`. Lo hace cumplir
     `scripts/sin-marcas-conflicto.ts`, que corre dentro de `npm run lint` (así también en CI y
-    en `npm run verificar`). Única excepción: `tests/fixtures/lint/conflicto/`. Un título
+    en `npm run verificar`). Un título
     Markdown subrayado con exactamente siete `=` se escribe con `#`.
 
 ## Cómo se trabaja
@@ -757,8 +651,8 @@ Cómo se prueba · Riesgos.
 ## Definición de terminado
 
 - [ ] Criterios de aceptación escritos antes de empezar, todos verdes
-- [ ] Tests en el nivel que corresponde (dominio · casos de uso · e2e · extracción)
-- [ ] CI entera en verde: el check `ci` del PR (typecheck, lint, límites, tests, fixtures, build,
+- [ ] Tests en el nivel que corresponde (dominio · casos de uso · e2e)
+- [ ] CI entera en verde: el check `ci` del PR (typecheck, lint, límites, tests,
       gitleaks; migraciones desde F0-11), visto con `gh pr checks <N>`
 - [ ] Si tocó el esquema: migración con `down.sql` y el test que aplica y revierte
 - [ ] Si cambió la arquitectura: ADR
@@ -792,24 +686,14 @@ variable que solo hace falta según el valor de otra (las `S3_*` con `ALMACEN=s3
 de `z.discriminatedUnion` del esquema, no como opcional: así el mensaje nombra la que falta.
 
 Una variable **obligatoria** nueva tiene que estar en **cada lugar que arranca un proceso con un
-entorno escrito ahí** (M-04), y eso lo controla `tests/dominio/entorno-en-cada-arranque.test.ts`:
-arma el mapa nombre → valor de cada lugar y exige que `validarEntorno` lo acepte; si no, falla
-nombrando **lugar y variable**. Los lugares:
+entorno escrito ahí** (M-04). Si falta en 2 o 3, `imagen:prueba` y el e2e no arrancan. Los lugares:
 
 1. `docker-compose.yml`: el `environment` de los servicios `app` y `worker`.
-2. `.github/workflows/ci.yml`: el `env` (del paso y del job) de cada paso que corre `npm run db:*`.
-3. `scripts/imagen.ts`: cada `docker run` de la app y del worker con `--env` (los `--env` de arriba).
-4. `scripts/e2e-app.ts`: el `const entorno` con que migra y siembra la base del e2e.
-5. `.env.example`.
+2. `scripts/imagen.ts`: cada `docker run` de la app y del worker con `--env` (los `--env` de arriba).
+3. `scripts/e2e-app.ts`: el `const entorno` con que migra y siembra la base del e2e.
+4. `.env.example`.
 
-Los tests que arman un `Entorno` tipado no entran: el compilador ya exige todas. Un valor
-interpolado (`${X}`) se resuelve con la constante del mismo archivo o, si no se puede, con un valor
-de ejemplo de la variable (`EJEMPLOS` en el test): una variable nueva con `NOMBRE=` vacío o
-interpolada en algún lugar necesita su ejemplo ahí. Lo que arranca **a propósito** sin una variable
-va en `EXCEPCIONES` del test, con el motivo (hoy: el worker de `imagen:prueba` sin `DATABASE_URL`);
-el test afirma que ahí falta **solo** esa. Si agregás un lugar nuevo que arranca un proceso, sumale
-su extractor (con su test de ejemplo) al mismo archivo. Los `docker run` de `README.md` y
-`RUNBOOK.md` no los controla nada: se revisan a ojo.
+Los `docker run` de `README.md` y `RUNBOOK.md` se revisan a ojo.
 
 **...una migración (F0-08, F0-09).** Siguiendo `docs/convenciones-base.md`, *El ciclo de una
 migración*: `schema.prisma` → `npx prisma migrate dev --create-only --name <nombre>` → `down.sql`
@@ -819,23 +703,9 @@ commit de `schema.prisma`, `migration.sql` y `down.sql` juntos → `npm test` en
 migraciones la toma sola). Una tabla nueva sigue los nombres de P6 (en esa misma página) y nace en
 la tarea que la usa.
 
-**...un fixture que una herramienta tiene que rechazar (F0-01).** Un archivo bajo
-`tests/fixtures/<herramienta>/` que viola **una sola** regla, por lo demás válido. El script
-`<herramienta>:fixtures` corre el chequeo real sobre el fixture e **invierte** el código de
-salida: sale 0 si la herramienta lo rechazó (mostrando su salida de error, para que se vea que
-rechaza a propósito), 1 si lo aceptó. `tests/fixtures/` está excluido del chequeo normal.
-Excepción (F0-02, decisión del orquestador): `lint/debe-fallar.ts` viola **dos** reglas a
-propósito (`noExplicitAny` y `noUnusedVariables`) y el script verifica que **las dos** aparezcan
-en la salida, para que el rechazo de una no tape que la otra dejó de andar.
-En `limites/` (F0-03) el fixture es una **carpeta** por regla, no un archivo: puede tener varios
-archivos que violan esa regla (y solo esa) y archivos que representan el caso permitido; el
-script verifica la regla y la lista exacta de archivos que la violan.
-
 **...un límite de arquitectura nuevo o cambiado (F0-03).** Un ADR que diga qué cambia y por qué;
-la regla en `.dependency-cruiser.cjs`, en `error` y comentada en castellano; su carpeta en
-`tests/fixtures/limites/<nombre-de-la-regla>/` y su entrada en `scripts/limites-fixtures.ts`
-(el script falla si una regla no tiene fixture); y la tabla de `docs/arquitectura.md` y la de
-este archivo.
+la regla en `.dependency-cruiser.cjs`, en `error` y comentada en castellano; y la tabla de
+`docs/arquitectura.md` y la de este archivo.
 
 **...un punto de entrada que nadie importa (F0-03).** `no-orphans` rechaza cualquier módulo de
 `src/` que no importa nada y que nadie importa. Si es un punto de entrada legítimo (un archivo que
@@ -844,15 +714,14 @@ levanta un framework o un proceso, no código muerto), se agrega su ruta al `pat
 exceptuados `tests/` (Vitest), `scripts/` (`node` desde `package.json`) y los archivos de Next que
 carga el framework (F0-04): `page`, `layout` y `route` (`.ts`/`.tsx`) en cualquier carpeta de
 `src/app/`, y `src/instrumentation.ts`. Si una tarea usa otro archivo especial de Next
-(`loading.tsx`, `error.tsx`, `not-found.tsx`...), lo suma a esa excepción y al fixture
-`tests/fixtures/limites/no-orphans/`.
+(`loading.tsx`, `error.tsx`, `not-found.tsx`...), lo suma a esa excepción.
 
 **...un control a CI (F0-05).** El comando va primero a `package.json` (se tiene que poder correr
 local con `npm run <nombre>`) y después como paso del job `ci` en `.github/workflows/ci.yml`, con
 `name` igual al script y la misma condición que los demás
 (`if: ${{ !cancelled() && steps.dependencias.outcome == 'success' }}`), sin `continue-on-error`
 (la única excepción es el intento 1 del navegador del e2e, ver *CI*).
-Si el control es un `*:fixtures`, va al lado de su control. Si necesita una acción de terceros, va
+Si necesita una acción de terceros, va
 fijada por SHA con el tag en comentario. La corrida tiene que seguir entrando en 10 minutos; se
 suma a la lista de *Antes de abrir un PR* y a la sección *CI*.
 
@@ -915,15 +784,6 @@ entradas y salidas **inventadas**, incluida una salida que no valida; (4) quien 
 `IA-0001` (tope superado) por su código y sigue por reglas. El prompt y el adaptador real son de
 Fase 1: el perfil no se lo pide a ningún proveedor directo (regla 8). Ver ADR 0026.
 
-**...un golden nuevo (F0-16).** Escribí el test con `compararConGolden("<nombre>", valorFijo)`
-(`tests/extraccion/_arnes/golden.ts`) contra un valor fijo, **sin fechas del sistema** (`Date`
-tira error a propósito) ni datos reales (regla 1): va a fallar porque el golden todavía no existe.
-Corré `npm run test:golden:update` una vez para que lo escriba (lo avisa en pantalla), revisá a
-mano el diff de `tests/extraccion/golden/<nombre>.json` y commiteá los dos juntos. CI nunca corre
-`test:golden:update`: si falta un golden, `npm run test:extraccion` queda en rojo, no lo crea. Para
-cambiar un golden existente a propósito, mismo camino: cambiás qué produce el valor, corrés
-`test:golden:update`, revisás el diff.
-
 **...una operación de fecha al dominio (F0-18).** A `src/dominio/compartido/reloj.ts`, con su test
 en `tests/dominio/reloj.test.ts`, escrita sobre `diasDesdeCivil` / `civilDesdeDias` (aritmética
 entera) y nunca sobre `Date`, `Temporal` ni `Intl`: el dominio no puede importar nada y la global
@@ -954,9 +814,10 @@ no nombran monedas. Los montos son centavos `bigint`; nunca `number` (ADR 0018).
 `<PREFIJO>_NNNN` y `codigo: '<PREFIJO>-NNNN'` (tienen que coincidir, si no no compila), con el
 prefijo del módulo (`DOM`, `AUT`, `ING`, `INF`, `IA`, `ALM`) y el **número siguiente al más alto
 de ese prefijo**. `tipo` (`persona` · `sistema` · `externo`), `descripcion` (la ve la persona en
-pantalla: sin datos del caso) y `queHacer`, completos. Después `npm run test:golden:update` y
-revisá el diff de `tests/extraccion/golden/catalogo-errores.json`. **Nunca se reutiliza un
-código**: una entrada no se borra ni cambia de tipo, aunque ya no se use (el test del golden lo
+pantalla: sin datos del caso) y `queHacer`, completos. Después
+`npx vitest run --project dominio catalogo-errores -u`, que suma el código a
+`tests/dominio/codigos-de-error.txt`. **Nunca se reutiliza un
+código**: una entrada no se borra ni cambia de tipo, aunque ya no se use (el test de esa lista lo
 rechaza aun regenerando). El dominio devuelve `Resultado` con `codigo: catalogo.<CLAVE>.codigo`;
 en un borde se lanza `nuevoError(catalogo.<CLAVE>, detalles, causa?)`, nunca `new Error` (ADR 0020).
 
@@ -1178,10 +1039,10 @@ src/infraestructura  entorno.ts (Zod) · version.ts · log.ts (pino, redacción,
 src/app              Next.js (App Router): página de inicio, layout raíz, api/salud, (auth)/ (F0-31: login, callback, salir, sesión), administracion/ (F0-32: inicio y usuarios, protegidos por rol), salud/ (F0-26: el panel `/salud`, HTML del servidor sin JavaScript de cliente, protegido por rol de administrador) · _ui/ (F1-02: el marco, la tarjeta y los componentes —botón, campo, selector, tabla, error en pantalla— de las pantallas: HTML del servidor, sin `"use client"`; F1-03: `ListadoAbm` y `FormularioAbm`, este último el único de cliente; F1-09: `Ventana`, la ventana sobre el listado) · catalogo/ (F1-03: _abm/ —la pantalla, con sus ventanas, y las acciones de cualquier ABM— y una carpeta por entidad, con una `page.tsx`: grupos/, clientes/, sitios/, camiones/, tipos-de-servicio/, centros-de-costo/, cuentas/) · egresos/ (F2-03: la pantalla de Egresos, con la `PaginaListado` del molde) · egresos/[id]/ y egresos/pagos/ (F2-09: la pantalla de un egreso con sus pagos y *Por pagar*) · servicios/ (F2-04: el listado, con el `ListadoAbm` del molde, y `[id]/`, la pantalla del servicio: datos, cambio de estado, sitios e historial; acciones.ts; F2-05: la sección de cotizaciones, `[id]/cotizaciones.tsx`, y su carga y anulación en acciones.ts) · documentos/ (F2-05: `GET /documentos/<id>`, la descarga con sesión, y las cabeceras en cabeceras.ts) · (auth)/sesion-de-cookie.ts (F2-05: `sesionActual`, para lo que no puede importar `next/navigation.js`; F2-06: servicios/[id]/ordenes-de-compra.tsx y facturas.tsx, sus secciones, e iva-en-vivo.tsx, el IVA y el total que se ven al lado de los campos de una factura mientras se cargan: el único componente de cliente fuera de `_ui/`; F2-07: servicios/[id]/cobros.tsx y avance.tsx, los cobros de cada factura con sus ventanas de cobrar y anular, y el avance del servicio y de cada orden; servicios/por-cobrar/, *Por cobrar*; F3-01: servicios/[id]/sucesos.tsx, la sección de sucesos, y la columna «Días» del historial); en _ui/ suma `CampoArchivo` (campo-texto.tsx) y `EnlaceDeDescarga`, y `FormularioAbm` admite un campo de archivo · F2-10: `page.tsx` es el tablero de inicio (exige sesión; `?mes=AAAA-MM` y, desde F3-08, `?moneda=ARS|USD`: KPI y gráficos en una moneda arriba, cada moneda sin convertir abajo; `sin-tipo-de-cambio/page.tsx` lista los documentos que no se pueden convertir; lo que se ve está en `_ui/tablero-de-inicio.tsx`, que un test dibuja con los números de una base sembrada) y servicios/facturas/, servicios/cobros/ y egresos/pagos-hechos/ los listados de solo lectura a los que lleva; el menú suma *Inicio* · F3-05: layout.tsx lee el tema; en _ui/ suma la barra lateral (barra-lateral.tsx, en tres grupos), el elegidor de tema (selector-de-tema.tsx), las preferencias (preferencias.ts, preferencias-en-pantalla.tsx y acciones-de-preferencias.ts), `TarjetaKpi` y `Grafico`; la tabla ordena tocando el título y, con `rutaDeFila`, la fila entera es un enlace · F3-03: servicios/[id]/facturacion.tsx (la sección *Facturación*: modalidad, cuota y lo devengado; `ResumenDeFacturacion` la dibuja un test) y aviso-de-ajuste.tsx (el aviso del ajuste al lado de los campos, de cliente como iva-en-vivo.tsx) · F3-07: pagar y cobrar con la misma ventana desde el listado y desde el detalle: `VentanaDePago` y `VentanaDeCobro` (`_ui/ventana-de-movimiento.tsx`, `?pagar=<id>` / `?cobrar=<id>`; las acciones vuelven a la ruta que se les pasa); *Egresos* suma «Registrar pago» a su `PaginaListado` con `extras` (`egresos/pago-rapido.tsx`); *Por pagar*, *Por cobrar* e *Ingresos* (`/servicios/facturas`, con `?mes=`/`?moneda=`) ordenan por título y la fila lleva al detalle; `servicios/facturas/[id]/` es la pantalla de una factura (datos, cobros y cambios del tipo de cambio)
 src/instrumentation.ts  lo levanta Next al arrancar: valida el entorno. Cuenta como app
 src/worker           proceso aparte (F0-25): index.ts (entrada, `npm run worker`) · planificador.ts (croner) · registrar-corrida.ts · jobs.ts (latido)
-tests/               los cuatro niveles (ver *Testing*): dominio (con _arnes/sin-red.ts) · casos-uso (_arnes/: un Postgres para toda la tanda; minio.ts, MinIO para el almacén S3) · extraccion (_arnes/golden.ts) · e2e (Playwright, _arnes/apagar-app.ts) · contratos · fixtures
-scripts/             utilidades de los comandos de package.json (sin-any.ts, sin-error-crudo.ts, sin-marcas-conflicto.ts, db-migrate-down.ts, db-seed.ts, test-dominio.ts, e2e-app.ts; lib/migraciones.ts)
+tests/               los niveles (ver *Testing*): dominio (con _arnes/sin-red.ts) · casos-uso (_arnes/: un Postgres para toda la tanda; minio.ts, MinIO para el almacén S3) · e2e (Playwright, _arnes/apagar-app.ts) · contratos · fixtures
+scripts/             utilidades de los comandos de package.json (sin-error-crudo.ts, sin-marcas-conflicto.ts, db-migrate-down.ts, db-seed.ts, e2e-app.ts; lib/migraciones.ts)
 next.config.ts       configuración de Next: standalone, versión del build, agentRules
-vitest.config.ts     los tres niveles que corren con Vitest (proyectos dominio, casos-uso, extraccion)
+vitest.config.ts     los tres niveles que corren con Vitest (proyectos dominio, operaciones, casos-uso)
 playwright.config.ts el nivel e2e: Chromium y el webServer que levanta la app con compose
 prisma/              schema.prisma · migrations/<marca>_<nombre>/{migration.sql, down.sql} · seed.ts (el mecanismo, F0-10; el primer administrador, F0-30; los grupos de demostración, F1-03) · seed-cotizaciones.ts (F2-05: las cotizaciones de demostración, con su PDF generado) · seed-ordenes-y-facturas.ts (F2-06: una orden de compra y dos facturas de demostración sobre el servicio vigente, una con su PDF) · seed-cobros.ts (F2-07: una factura en dólares y dos cobros de demostración) · seed-cuotas.ts (F3-03: la orden de compra, la cuota y un ajuste del servicio mensual de demostración)
 prisma.config.ts     configuración de la CLI de Prisma: rutas y DATABASE_URL

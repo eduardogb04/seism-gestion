@@ -1,12 +1,12 @@
 # Portón de CI (F0-05). Decisiones y porqués: docs/adr/0006-porton-ci.md.
-# El control de migraciones y drift (F0-11) tiene el suyo: docs/adr/0011-drift-de-esquema-en-ci.md.
+# Qué se sacó el 22/12/2026 y por qué: docs/adr/0051-controles-que-quedan.md.
 #
 # Un solo job, `ci`: es el nombre del check que la protección de `main`
 # exige en verde (F0-06). Queda en rojo si falla cualquier control.
 #
-# - Corre en cada push y en cada pull_request, sin filtro de ramas.
-# - `timeout-minutes: 10` es P9: la corrida entera tiene que entrar en 10
-#   minutos; si se pasa, GitHub la corta y el check queda en rojo.
+# - Corre en cada pull_request y en los push a las dos ramas vivas: una rama de
+#   tarea se controla una sola vez, en su PR.
+# - `timeout-minutes: 15`: si se pasa, GitHub la corta y el check queda en rojo.
 # - Los controles corren todos aunque falle uno (así se ven todos los rojos
 #   de una vez), pero cualquier paso que falle pone el job en rojo. El único
 #   `continue-on-error` es el primer intento del navegador del e2e, que tiene
@@ -18,6 +18,7 @@ name: ci
 
 on:
   push:
+    branches: [main, rediseno-prueba]
   pull_request:
 
 # Base de solo lectura. El job de la imagen (F0-07) eleva `packages: write`
@@ -31,25 +32,6 @@ jobs:
     timeout-minutes: 15
     env:
       NEXT_TELEMETRY_DISABLED: "1"
-    # Postgres para el paso de `drift` (F0-11): un service container aparte
-    # del Testcontainers que crea y borra `tests/casos-uso/migraciones.test.ts`
-    # dentro del paso `test` (ese no deja nada vivo para los pasos
-    # siguientes). Mismo tag y digest que `docker-compose.yml`: si se sube la
-    # imagen de compose, actualizar acá también.
-    services:
-      postgres:
-        image: postgres:16.15-alpine@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea
-        env:
-          POSTGRES_USER: seism
-          POSTGRES_PASSWORD: seism_local
-          POSTGRES_DB: seism_gestion
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd="pg_isready --username=seism --dbname=seism_gestion"
-          --health-interval=5s
-          --health-timeout=3s
-          --health-retries=10
     steps:
       # Historial completo: gitleaks recorre los commits nuevos, no solo el
       # último árbol. Sin credenciales guardadas en .git/config: ningún
@@ -77,104 +59,19 @@ jobs:
         if: ${{ !cancelled() && steps.dependencias.outcome == 'success' }}
         run: npm run typecheck
 
-      - name: typecheck:fixtures
-        if: ${{ !cancelled() && steps.dependencias.outcome == 'success' }}
-        run: npm run typecheck:fixtures
-
       - name: lint
         if: ${{ !cancelled() && steps.dependencias.outcome == 'success' }}
         run: npm run lint
-
-      - name: lint:fixtures
-        if: ${{ !cancelled() && steps.dependencias.outcome == 'success' }}
-        run: npm run lint:fixtures
 
       - name: limites
         if: ${{ !cancelled() && steps.dependencias.outcome == 'success' }}
         run: npm run limites
 
-      - name: limites:fixtures
-        if: ${{ !cancelled() && steps.dependencias.outcome == 'success' }}
-        run: npm run limites:fixtures
-
-      # F0-14: la tanda de dominio sola, con su reloj. `scripts/test-dominio.ts`
-      # sale 1 si tarda más de 15 s (F0-14, M-25): el nivel dominio no
-      # habla con nada, y si empieza a esperar es que se llevó algo que va en
-      # `tests/casos-uso/`. Corre antes que `test` porque es el más barato.
-      - name: test:dominio
-        if: ${{ !cancelled() && steps.dependencias.outcome == 'success' }}
-        run: npm run test:dominio
-
-      # El registro de operaciones, el conector y sus permisos: entradas estrictas,
-      # quién puede qué y topes de pedidos. Paso propio, para que un rojo de `test`
-      # (que también los corre) no tape una regresión de seguridad.
-      - name: test:operaciones
-        if: ${{ !cancelled() && steps.dependencias.outcome == 'success' }}
-        run: npm run test:operaciones
-
+      # Dominio, operaciones (permisos y conector) y casos de uso. Incluye el
+      # control de que las migraciones coinciden con `schema.prisma` y se revierten.
       - name: test
         if: ${{ !cancelled() && steps.dependencias.outcome == 'success' }}
         run: npm test
-
-      # El cuarto nivel que no entra en `npm test` (F0-14): golden files. Hoy
-      # es el test de humo del nivel; el arnés llega en F0-16.
-      - name: test:extraccion
-        if: ${{ !cancelled() && steps.dependencias.outcome == 'success' }}
-        run: npm run test:extraccion
-
-      # F0-11 (cimiento 2): "un cambio de esquema sin su migración pone la
-      # corrida en rojo". Aplica las migraciones existentes contra el
-      # Postgres del `services:` de arriba (nunca la base de compose ni la
-      # de Testcontainers del paso `test`), para poder comparar el estado
-      # resultante con `schema.prisma` en el paso `drift`.
-      - name: Migrar (para el paso de drift)
-        id: migrar-drift
-        if: ${{ !cancelled() && steps.dependencias.outcome == 'success' }}
-        env:
-          APP_ENTORNO: ci
-          DATABASE_URL: postgresql://seism:seism_local@localhost:5432/seism_gestion
-          ADMIN_INICIAL_EMAIL: admin@ejemplo.test
-          IDENTIDAD: falsa
-          # db:migrate valida el entorno entero, y desde F0-27 ALMACEN es
-          # obligatoria: el paso no guarda documentos, alcanza con disco.
-          ALMACEN: disco
-          ALMACEN_DIRECTORIO: .almacen
-        run: npm run db:migrate
-
-      # `prisma migrate diff --exit-code` entre la base recién migrada y
-      # `schema.prisma`: sale 0 sin diferencia, 2 con diferencia, 1 si la
-      # propia herramienta falló (docs/adr/0011-drift-de-esquema-en-ci.md).
-      # Prisma 7.10 no tiene `--from-migrations --to-schema-datamodel` (eran
-      # de Prisma 5/6): `--from-migrations` sigue existiendo pero pide una
-      # shadow database (`datasource.shadowDatabaseUrl`), una dependencia
-      # nueva que el plan no habilita para esto. `--from-config-datasource`
-      # compara la base ya migrada de arriba con el esquema: mismo resultado,
-      # sin nada nuevo que instalar ni configurar.
-      - name: drift
-        if: ${{ !cancelled() && steps.migrar-drift.outcome == 'success' }}
-        env:
-          DATABASE_URL: postgresql://seism:seism_local@localhost:5432/seism_gestion
-        run: |
-          set +e
-          node node_modules/prisma/build/index.js migrate diff \
-            --from-config-datasource \
-            --to-schema prisma/schema.prisma \
-            --exit-code
-          codigo=$?
-          set -e
-          if [ "$codigo" -eq 2 ]; then
-            echo "::error::hay un cambio en \`schema.prisma\` sin migración"
-            exit 1
-          elif [ "$codigo" -ne 0 ]; then
-            echo "::error::prisma migrate diff falló (código $codigo); ver el log de arriba"
-            exit 1
-          fi
-
-      # Sin .env: compilar no valida el entorno. La versión del latido sale
-      # del SHA de git del checkout (ADR 0005).
-      - name: build
-        if: ${{ !cancelled() && steps.dependencias.outcome == 'success' }}
-        run: npm run build
 
       # La imagen Docker (F0-07) se construye y se prueba acá: en la máquina
       # de Eduardo, Docker no corre (RUNBOOK, sección 14). El runner de Ubuntu

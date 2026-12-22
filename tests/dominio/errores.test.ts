@@ -28,7 +28,7 @@ import {
  * Este archivo prueba la forma del catálogo, que un `ErrorSistema` solo se
  * arma desde una entrada del catálogo, y que el código que se ve en pantalla
  * es el mismo que queda en el log. Que el catálogo no cambie sin querer lo
- * cuida el golden (`tests/extraccion/catalogo-errores.test.ts`). Los detalles
+ * cuida su propio test (`tests/dominio/catalogo-errores.test.ts`). Los detalles
  * de los errores de acá son ficticios.
  */
 

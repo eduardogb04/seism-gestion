@@ -63,6 +63,9 @@ test("una operadora da de alta un servicio, le marca un sitio, carga un suceso, 
   await expect(fila(page, /Auditoría de tanques — ejemplo/)).toContainText(
     "Ejemplo Uno",
   );
+  // Los cerrados no están entre los activos: se piden aparte, con su período.
+  await expect(fila(page, /Informe técnico — ejemplo/)).toHaveCount(0);
+  await page.goto("/servicios?ver=cerrados&desde=2026-01&hasta=2026-12");
   await expect(fila(page, /Informe técnico — ejemplo/)).toContainText(
     "Cerrado",
   );
@@ -75,6 +78,7 @@ test("una operadora da de alta un servicio, le marca un sitio, carga un suceso, 
   await expect(codigo).toHaveCSS("white-space", "nowrap");
 
   // Elegir la etapa ya filtra.
+  await page.goto("/servicios?vista=tabla");
   await page.getByLabel("Etapa").selectOption({ label: "En ejecución" });
   await expect(page).toHaveURL(/[?&]estado=en_ejecucion(&|$)/);
   await expect(fila(page, /Operación de tanques — ejemplo/)).toContainText(
@@ -171,7 +175,7 @@ test("una operadora da de alta un servicio, le marca un sitio, carga un suceso, 
     0,
   );
 
-  await page.goto("/servicios?vista=tabla");
+  await page.goto("/servicios?ver=cerrados&desde=2026-01&hasta=2026-12");
   await expect(fila(page, new RegExp(TITULO)).first()).toContainText(
     "Cancelado",
   );

@@ -1,7 +1,6 @@
 /**
  * Funciones y constantes puras del dominio que las pantallas usan para mostrar (formatos,
- * etiquetas, cálculos de lectura). La app no importa valores del dominio directo
- * (regla `app-worker-dominio-solo-tipos`): pasa por acá.
+ * etiquetas, cálculos de lectura), juntas en un solo lugar.
  */
 
 export * from "../../dominio/calendario/recordatorios.ts";

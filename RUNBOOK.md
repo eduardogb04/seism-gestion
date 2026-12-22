@@ -49,7 +49,7 @@ gh auth status              → "Logged in to github.com"
 ```
 
 Node 24 corre `.ts` directo (type stripping nativo, sin `tsx` ni `ts-node`): `node
-scripts/sin-any.ts` funciona tal cual, sin paso de compilación previo.
+scripts/sin-error-crudo.ts` funciona tal cual, sin paso de compilación previo.
 
 ### WSL (Windows, una sola vez, antes de Docker Desktop)
 

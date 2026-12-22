@@ -118,8 +118,18 @@ function separarCsv(texto: string, separador: string): string[][] | null {
   return filas;
 }
 
+// Un título de columna es corto. Normalizar una celda enorme llena de acentos sueltos
+// tarda con el cuadrado de su largo, así que solo se mira el comienzo.
+const MAX_ENCABEZADO = 200;
+const MAX_COLUMNAS_TITULO = 200;
+
 function encabezado(texto: string): string {
-  return texto
+  const limpio = texto.trim();
+  const corto =
+    limpio.length > MAX_ENCABEZADO
+      ? `${limpio.slice(0, MAX_ENCABEZADO)}…`
+      : limpio;
+  return corto
     .normalize("NFD")
     .replace(/\p{Diacritic}/gu, "")
     .toLowerCase()
@@ -127,7 +137,10 @@ function encabezado(texto: string): string {
 }
 
 function indice(fila: readonly string[], nombres: RegExp): number | null {
-  const posicion = fila.findIndex((campo) => nombres.test(encabezado(campo)));
+  // Con más columnas que las que admite un extracto, el archivo se rechaza igual.
+  const posicion = fila
+    .slice(0, MAX_COLUMNAS_TITULO)
+    .findIndex((campo) => nombres.test(encabezado(campo)));
   return posicion < 0 ? null : posicion;
 }
 

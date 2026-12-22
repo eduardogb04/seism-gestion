@@ -251,8 +251,10 @@ describe("proxy: tamaño y cookie", () => {
 
 describe("configuración", () => {
   it("apaga el optimizador de imágenes", () => {
-    expect(configuracion(PHASE_PRODUCTION_SERVER).images?.unoptimized).toBe(
-      true,
-    );
+    // El segundo valor evita que Next cree `.next/cache/images` antes de responder 404.
+    expect(configuracion(PHASE_PRODUCTION_SERVER).images).toMatchObject({
+      unoptimized: true,
+      maximumDiskCacheSize: 0,
+    });
   });
 });

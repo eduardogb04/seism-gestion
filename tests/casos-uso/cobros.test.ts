@@ -477,6 +477,25 @@ describe("cobrar una factura", () => {
     expect(await cantidadDeCobros()).toBe(0);
   });
 
+  test("con retenciones de más se rechaza el cobro entero y no se guarda nada", async () => {
+    const factura = await cargarFactura();
+    const cuenta = await altaDeCuenta("Caja en pesos", "ARS");
+
+    const resultado = await cobros().registrar(
+      admin,
+      factura,
+      cobro(cuenta, {
+        "retencion.50.tipo": "ganancias",
+        "retencion.50.importe": "10,00",
+      }),
+    );
+
+    expect(resultado.ok === false && resultado.errores._).toContain(
+      "hasta 50 retenciones",
+    );
+    expect(await cantidadDeCobros()).toBe(0);
+  });
+
   test("la cuenta tiene que existir y estar activa", async () => {
     const factura = await cargarFactura();
     const inactiva = await altaDeCuenta("Caja vieja", "ARS", false);

@@ -11,9 +11,15 @@
  */
 
 import { CLIENTES } from "../../casos-uso/abm/clientes.ts";
-import { filasEscritas } from "../../casos-uso/compartido/filas-escritas.ts";
+import {
+  filasEnSuLugar,
+  MAXIMO_DE_RETENCIONES,
+} from "../../casos-uso/compartido/filas-escritas.ts";
 import type { Ajuste } from "../../casos-uso/servicios/ajustes.ts";
-import { PREFIJO_DE_RETENCION } from "../../casos-uso/servicios/cobros.ts";
+import {
+  MENSAJE_DEMASIADAS_RETENCIONES,
+  PREFIJO_DE_RETENCION,
+} from "../../casos-uso/servicios/cobros.ts";
 import type { OrigenDeAnulacion } from "../../casos-uso/servicios/sucesos.ts";
 import { pantallaDeCodigo } from "../../casos-uso/sesion/errores.ts";
 import type { ResultadoDeOperacion } from "../../server/operaciones/ejecutar.ts";
@@ -556,30 +562,6 @@ export async function anularAjuste(
   );
 }
 
-/** Las filas de retención del formulario (`retencion.<n>.<campo>`), con su número de fila: los huecos van vacíos, para que cada certificado siga con su fila. */
-function retencionesEscritas(
-  escrito: Record<string, string>,
-): Record<string, string>[] {
-  const filas: Record<string, string>[] = [];
-  for (const { indice, campos } of filasEscritas(
-    escrito,
-    PREFIJO_DE_RETENCION,
-  )) {
-    const fila: Record<string, string> = {};
-    for (const campo of ["tipo", "jurisdiccion", "importe", "certificado"]) {
-      const valor = campos[campo];
-      if (valor !== undefined) {
-        fila[campo] = valor;
-      }
-    }
-    while (filas.length < indice) {
-      filas.push({});
-    }
-    filas[indice] = fila;
-  }
-  return filas;
-}
-
 /** Cobrar una factura, con el documento de la orden de pago si se eligió uno. Al guardar vuelve a `rutaAlVolver`: la pantalla desde la que se abrió la ventana. */
 export async function cobrarFactura(
   facturaId: string,
@@ -587,9 +569,19 @@ export async function cobrarFactura(
   _previo: EstadoFormulario,
   formulario: FormData,
 ): Promise<EstadoFormulario> {
+  const escrito = escritoEn(formulario);
+  // Los huecos van vacíos, para que cada certificado siga con su fila.
+  const retenciones = filasEnSuLugar(
+    escrito,
+    PREFIJO_DE_RETENCION,
+    ["tipo", "jurisdiccion", "importe", "certificado"],
+    MAXIMO_DE_RETENCIONES,
+  );
+  if (retenciones === null) {
+    return { escrito, errores: { _: MENSAJE_DEMASIADAS_RETENCIONES } };
+  }
   const archivo = await archivoSubidoEn(formulario);
   const certificados = await archivosPorFila(formulario, PREFIJO_DE_RETENCION);
-  const escrito = escritoEn(formulario);
   const op = operaciones.cobrarFactura;
   return terminar(
     escrito,
@@ -598,7 +590,7 @@ export async function cobrarFactura(
       {
         ...soloCamposDe(op.entrada, escrito),
         facturaId,
-        retenciones: retencionesEscritas(escrito),
+        retenciones,
       },
       archivo,
       certificados,

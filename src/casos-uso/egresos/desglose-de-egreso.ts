@@ -27,7 +27,11 @@ import type { GeneradorId } from "../../puertos/generador-id.ts";
 import type { RegistroAbm } from "../../puertos/repositorios/abm.ts";
 import type { RepositoriosEnTransaccion } from "../../puertos/repositorios/transaccion.ts";
 import type { Escrito } from "../abm/definicion.ts";
-import { filasEscritas, nombreDeFila } from "../compartido/filas-escritas.ts";
+import {
+  filasEscritas,
+  MAXIMO_DE_FILAS,
+  nombreDeFila,
+} from "../compartido/filas-escritas.ts";
 
 export type AtajoFiscal = "factura_a_21" | "factura_a_105" | "sin_credito";
 
@@ -93,6 +97,9 @@ export function filasDelAtajo(
 /** El prefijo de los controles de cada línea del desglose (`linea.0.concepto`). */
 export const PREFIJO_DE_LINEA = "linea";
 
+/** Se muestra en `desglose`, debajo de las líneas. */
+export const MENSAJE_DEMASIADAS_LINEAS = `El desglose admite hasta ${MAXIMO_DE_FILAS} líneas: quitá las que sobran. No se guardó nada.`;
+
 const MENSAJE_IMPORTE =
   "Escribí el importe con coma para los decimales (por ejemplo 2.100,00).";
 
@@ -111,7 +118,11 @@ export function lineasEscritas(
 } {
   const filas: FilaDeDesglose[] = [];
   const errores: Record<string, string> = {};
-  for (const { indice, campos } of filasEscritas(escrito, PREFIJO_DE_LINEA)) {
+  const leidas = filasEscritas(escrito, PREFIJO_DE_LINEA);
+  if (leidas.sobran) {
+    errores.desglose = MENSAJE_DEMASIADAS_LINEAS;
+  }
+  for (const { indice, campos } of leidas.filas) {
     const concepto = (campos.concepto ?? "").trim();
     const jurisdiccion = (campos.jurisdiccion ?? "").trim();
     const importe = parsearImporte(campos.importe ?? "", moneda);

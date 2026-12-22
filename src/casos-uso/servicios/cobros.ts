@@ -80,7 +80,11 @@ import {
   type Escrito,
   errorDeFecha,
 } from "../abm/definicion.ts";
-import { filasEscritas, nombreDeFila } from "../compartido/filas-escritas.ts";
+import {
+  filasEscritas,
+  MAXIMO_DE_RETENCIONES,
+  nombreDeFila,
+} from "../compartido/filas-escritas.ts";
 import {
   aFechaHora,
   atrasoDe,
@@ -129,6 +133,9 @@ const MAXIMO_ORDEN_PAGO = 40;
 
 const MENSAJE_RETENCION_ILEGIBLE =
   "Escribí la retención con coma para los decimales y, si querés, punto para los miles (por ejemplo 210,00), o dejala vacía.";
+
+/** Error del formulario entero (`_`): guardar solo las filas que entran dejaría el cobro incompleto. */
+export const MENSAJE_DEMASIADAS_RETENCIONES = `Un cobro admite hasta ${MAXIMO_DE_RETENCIONES} retenciones: quitá las que sobran. No se registró el cobro.`;
 
 const TEXTOS: TextosDeSaldo = {
   verbo: "cobrar",
@@ -670,10 +677,15 @@ export function crearCasosUsoCobros({
           readonly certificado: string | null;
           readonly archivo: ReturnType<typeof validarAdjuntoOpcional>;
         }[] = [];
-        for (const { indice, campos } of filasEscritas(
+        const leidas = filasEscritas(
           escrito,
           PREFIJO_DE_RETENCION,
-        )) {
+          MAXIMO_DE_RETENCIONES,
+        );
+        if (leidas.sobran) {
+          errores._ = MENSAJE_DEMASIADAS_RETENCIONES;
+        }
+        for (const { indice, campos } of leidas.filas) {
           const en = (campo: string) =>
             nombreDeFila(PREFIJO_DE_RETENCION, indice, campo);
           const tipo = (campos.tipo ?? "").trim();

@@ -10,8 +10,11 @@
 
 import { refresh } from "next/cache.js";
 import { redirect } from "next/navigation.js";
-import { filasEscritas } from "../../casos-uso/compartido/filas-escritas.ts";
-import { esAtajoFiscal } from "../../casos-uso/egresos/desglose-de-egreso.ts";
+import { filasEnSuLugar } from "../../casos-uso/compartido/filas-escritas.ts";
+import {
+  esAtajoFiscal,
+  MENSAJE_DEMASIADAS_LINEAS,
+} from "../../casos-uso/egresos/desglose-de-egreso.ts";
 import { PREFIJO_DE_LINEA } from "../../casos-uso/egresos/detalle-fiscal.ts";
 import { pantallaDeCodigo } from "../../casos-uso/sesion/errores.ts";
 import { crearGastoBancario } from "../../server/operaciones/bancos.ts";
@@ -120,21 +123,18 @@ export async function anularPagoDeEgreso(
   redirect(`/egresos/${egresoId}`);
 }
 
-/** Las líneas del desglose del formulario, en su lugar: una fila vacía conserva el índice de las que siguen. */
+/** Las líneas del desglose del formulario, en su lugar; `null` si hay de más. */
 function lineasDe(escrito: Record<string, string>) {
-  const filas = filasEscritas(escrito, PREFIJO_DE_LINEA);
-  const lineas: Record<string, string>[] = [];
-  for (const { indice, campos } of filas) {
-    lineas[indice] = Object.fromEntries(
-      ["concepto", "jurisdiccion", "importe"].flatMap((campo) =>
-        campos[campo] === undefined ? [] : [[campo, campos[campo]]],
-      ),
-    );
-  }
-  return Array.from(
-    { length: lineas.length },
-    (_, indice) => lineas[indice] ?? {},
-  );
+  return filasEnSuLugar(escrito, PREFIJO_DE_LINEA, [
+    "concepto",
+    "jurisdiccion",
+    "importe",
+  ]);
+}
+
+/** Se rechaza el formulario entero: guardar solo las líneas que entran dejaría el egreso incompleto. */
+function conLineasDeMas(escrito: Record<string, string>): EstadoFormulario {
+  return { escrito, errores: { desglose: MENSAJE_DEMASIADAS_LINEAS } };
 }
 
 /** El detalle fiscal del egreso (B1): tipo de comprobante, número, período y desglose. Se queda en la pantalla del egreso. */
@@ -144,13 +144,17 @@ export async function guardarDetalleFiscal(
   formulario: FormData,
 ): Promise<EstadoFormulario> {
   const escrito = escritoEn(formulario);
+  const lineas = lineasDe(escrito);
+  if (lineas === null) {
+    return conLineasDeMas(escrito);
+  }
   const op = operaciones.guardarDetalleFiscal;
   const resultado = await ejecutarConArchivoDesdePantalla(
     op,
     {
       ...soloCamposDe(op.entrada, escrito),
       egresoId,
-      lineas: lineasDe(escrito),
+      lineas,
     },
     formulario,
   );
@@ -177,9 +181,13 @@ export async function crearEgreso(
   if (op === undefined) {
     return { escrito, errores: {}, error: pantallaDeCodigo("DOM-0009") };
   }
+  const lineas = lineasDe(escrito);
+  if (lineas === null) {
+    return conLineasDeMas(escrito);
+  }
   const resultado = await ejecutarConArchivoDesdePantalla(
     op,
-    { ...soloCamposDe(op.entrada, escrito), lineas: lineasDe(escrito) },
+    { ...soloCamposDe(op.entrada, escrito), lineas },
     formulario,
   );
   if (!resultado.ok) {

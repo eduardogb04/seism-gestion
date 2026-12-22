@@ -93,7 +93,7 @@ export function CampoFilas({
   const errores = useErroresDelFormulario();
   const escrito = useEscritoEnVivo();
   const [filas, setFilas] = useState<readonly Fila[]>(() => {
-    const escritas = filasEscritas(escrito, prefijo);
+    const { filas: escritas } = filasEscritas(escrito, prefijo);
     const base =
       escritas.length > 0
         ? escritas.map(({ campos }) => ({

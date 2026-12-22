@@ -62,9 +62,11 @@ export type LineaArca = {
   total: bigint;
 };
 
+/** Un título de columna, para compararlo. Es corto: normalizar una celda enorme tarda con el cuadrado de su largo. */
 const normalizar = (texto: string) =>
   texto
     .trim()
+    .slice(0, 200)
     .toLowerCase()
     .normalize("NFD")
     .replace(/\p{Diacritic}/gu, "");

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { leerCsv } from "../../src/dominio/bancos/extracto.ts";
+import { leerArchivoArca } from "../../src/dominio/impuestos/cruce-arca.ts";
 import { leerXlsx } from "../../src/server/formatos/lector-xlsx.ts";
 import { crearXlsx } from "../../src/server/formatos/xlsx.ts";
 import { crearZip } from "../../src/server/formatos/zip.ts";
@@ -284,5 +285,18 @@ describe("lector de CSV: archivos hostiles", () => {
       leerCsv(texto);
       expect(performance.now() - antes).toBeLessThan(5000);
     }
+  });
+});
+
+describe("títulos del archivo de ARCA", () => {
+  it("una celda de título enorme no demora la lectura", () => {
+    const enorme = `x${"\u0301\u0323".repeat(500_000)}`;
+    const inicio = performance.now();
+    const { errores } = leerArchivoArca([
+      ["título"],
+      Array.from({ length: 200 }, () => enorme),
+    ]);
+    expect(errores.length).toBeGreaterThan(0);
+    expect(performance.now() - inicio).toBeLessThan(4_000);
   });
 });

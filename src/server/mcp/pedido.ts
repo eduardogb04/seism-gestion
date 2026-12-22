@@ -3,7 +3,9 @@
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { OPERACIONES } from "../operaciones/registro.ts";
 import { leerSubida, marcarSubidaUsada } from "../subidas.ts";
+import { leerCuerpoConTope, TOPE_DE_CUERPO_MCP } from "../topes-de-cuerpo.ts";
 import { almacenPrisma, registrarLlamada } from "./almacen.ts";
+import { cuerpoDemasiadoGrande } from "./http.ts";
 import { autenticarBearer, bearerDe, recursoDe } from "./oauth.ts";
 import {
   crearLimiteDeLlamadas,
@@ -41,6 +43,20 @@ export async function atenderMcp(request: Request): Promise<Response> {
   if (quien === null) {
     return sinAutorizacion(request);
   }
+  // Solo el POST lleva cuerpo que el transporte lea; se le pasa ya leído y acotado.
+  let pedido = request;
+  if (request.method === "POST") {
+    const cuerpo = await leerCuerpoConTope(request, TOPE_DE_CUERPO_MCP);
+    if (cuerpo === null) {
+      return cuerpoDemasiadoGrande();
+    }
+    pedido = new Request(request.url, {
+      method: request.method,
+      headers: request.headers,
+      body: cuerpo,
+      signal: request.signal,
+    });
+  }
   const transporte = new WebStandardStreamableHTTPServerTransport({
     enableJsonResponse: true,
   });
@@ -61,7 +77,7 @@ export async function atenderMcp(request: Request): Promise<Response> {
   });
   await servidor.connect(transporte);
   try {
-    return await transporte.handleRequest(request);
+    return await transporte.handleRequest(pedido);
   } finally {
     // La respuesta ya está armada (JSON, sin SSE): se puede cerrar sin cortarla.
     queueMicrotask(() => {

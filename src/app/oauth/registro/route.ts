@@ -1,11 +1,20 @@
 /** `POST /oauth/registro`: registro dinámico de clientes (RFC 7591). 20 por IP y hora. */
 
 import { almacenPrisma } from "../../../server/mcp/almacen.ts";
-import { errorOauth, json, opciones } from "../../../server/mcp/http.ts";
+import {
+  cuerpoDemasiadoGrande,
+  errorOauth,
+  json,
+  opciones,
+} from "../../../server/mcp/http.ts";
 import {
   crearLimiteDeRegistros,
   registrarCliente,
 } from "../../../server/mcp/oauth.ts";
+import {
+  leerCuerpoConTope,
+  TOPE_DE_CUERPO_CHICO,
+} from "../../../server/topes-de-cuerpo.ts";
 
 export const dynamic = "force-dynamic";
 
@@ -26,9 +35,13 @@ export async function POST(request: Request): Promise<Response> {
       429,
     );
   }
+  const bytes = await leerCuerpoConTope(request, TOPE_DE_CUERPO_CHICO);
+  if (bytes === null) {
+    return cuerpoDemasiadoGrande();
+  }
   let cuerpo: unknown;
   try {
-    cuerpo = await request.json();
+    cuerpo = JSON.parse(new TextDecoder().decode(bytes));
   } catch {
     return errorOauth("invalid_client_metadata", "El cuerpo no es JSON.");
   }

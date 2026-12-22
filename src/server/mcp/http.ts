@@ -28,3 +28,7 @@ export function errorOauth(
 ): Response {
   return json({ error, error_description: descripcion }, status);
 }
+
+export function cuerpoDemasiadoGrande(): Response {
+  return errorOauth("invalid_request", "El cuerpo es demasiado grande.", 413);
+}

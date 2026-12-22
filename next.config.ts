@@ -26,6 +26,10 @@
  *   rutas y Next le entrega solo los primeros 10 MB del cuerpo; sin esto, el `PUT`
  *   de una subida (O4) llega cortado. Mismo tope que las Server Actions.
  *
+ * - `images.unoptimized`: la app no usa `next/image`. Con esto `/_next/image`
+ *   responde 404 sin crear la caché de imágenes en `.next/cache`, donde la
+ *   imagen Docker no tiene permiso de escritura.
+ *
  * - `allowedDevOrigins`: `next dev` solo deja que el navegador cargue sus recursos
  *   (el cliente de HMR, la hidratación) desde `localhost`. Abierta en
  *   `http://127.0.0.1:3000`, la página llega pero ningún componente de cliente se
@@ -61,6 +65,7 @@ export default function configuracion(fase: string): NextConfig {
   const config: NextConfig = {
     output: "standalone",
     agentRules: false,
+    images: { unoptimized: true },
     allowedDevOrigins: ["127.0.0.1"],
     experimental: {
       serverActions: { bodySizeLimit: "101mb" },

@@ -37,6 +37,14 @@ export function nombreCookieSesion(appEntorno: AppEntorno): string {
     : `__Host-${COOKIE_SESION_LOCAL}`;
 }
 
+/**
+ * La forma de un token de sesión: 32 bytes en base64url, 43 caracteres
+ * (`src/adaptadores/prisma/sesiones.ts`). No dice que la sesión exista.
+ */
+export function tieneFormaDeToken(valor: string): boolean {
+  return /^[A-Za-z0-9_-]{43}$/.test(valor);
+}
+
 export type OpcionesCookie = {
   readonly httpOnly: true;
   readonly secure: boolean;

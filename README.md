@@ -90,7 +90,7 @@ npm run build      # next build (standalone); no necesita .env
 ```
 
 El check `ci` de GitHub Actions corre todo esto (más gitleaks y el control de drift del esquema)
-en cada push y cada PR; `main` solo acepta PR con `ci` en verde. Detalle en `AGENTS.md`, *CI*.
+en cada push y cada PR; `main` solo acepta PR con `ci` en verde. Detalle en `docs/referencia-tecnica.md`, *CI*.
 
 ## Con Docker
 
@@ -125,6 +125,7 @@ Cada carpeta de `src/` y `tests/` tiene su propio `README.md`.
 
 - `AGENTS.md`: instrucciones para agentes y personas: comandos, reglas no negociables, cómo se
   trabaja.
+- `docs/referencia-tecnica.md`: el detalle por tema (CI, imagen, base, *Cómo se agrega...*).
 - `docs/arquitectura.md`: capas, carpetas y qué puede importar cada una.
 - `RUNBOOK.md`: pasos manuales, con verificación.
 - `docs/adr/`: decisiones de arquitectura, una por archivo, con alternativas descartadas.

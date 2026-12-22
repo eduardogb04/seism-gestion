@@ -26,7 +26,7 @@
 
 import { catalogo } from "../../dominio/compartido/errores/catalogo.ts";
 import {
-  ErrorSistema,
+  type ErrorSistema,
   nuevoError,
 } from "../../dominio/compartido/errores/error-sistema.ts";
 import type { Identificador } from "../../dominio/compartido/identificador.ts";

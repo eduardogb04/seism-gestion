@@ -105,6 +105,13 @@ jobs:
         if: ${{ !cancelled() && steps.dependencias.outcome == 'success' }}
         run: npm run test:dominio
 
+      # El registro de operaciones, el conector y sus permisos: entradas estrictas,
+      # quién puede qué y topes de pedidos. Paso propio, para que un rojo de `test`
+      # (que también los corre) no tape una regresión de seguridad.
+      - name: test:operaciones
+        if: ${{ !cancelled() && steps.dependencias.outcome == 'success' }}
+        run: npm run test:operaciones
+
       - name: test
         if: ${{ !cancelled() && steps.dependencias.outcome == 'success' }}
         run: npm test

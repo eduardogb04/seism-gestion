@@ -9,6 +9,7 @@ import { randomUUID } from "node:crypto";
 import { crearCorreoDoble } from "../adaptadores/correo/doble.ts";
 import { crearCorreoResend } from "../adaptadores/correo/resend.ts";
 import type { PrismaClient } from "../adaptadores/prisma/generado/client.ts";
+import { hoyISO } from "../casos-uso/compartido/hoy.ts";
 import {
   armarResumen,
   enviosQueQuedan,
@@ -21,13 +22,7 @@ import type { EnvioDeCorreo } from "../puertos/envio-de-correo.ts";
 
 export const CLAVE_AVISOS_ACTIVOS = "correo.avisos_activos";
 
-const ZONA = "America/Argentina/Buenos_Aires";
 const DIAS_DE_REGISTRO = 90;
-
-/** `aaaa-mm-dd` en hora de Argentina. */
-export function hoyEnArgentina(ahora: Date): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: ZONA }).format(ahora);
-}
 
 /** El correo que elige `CORREO` (por defecto el doble, que no sale a la red). */
 let doble: ReturnType<typeof crearCorreoDoble> | null = null;
@@ -231,7 +226,7 @@ export async function enviarResumenesDiarios(
   if (!(await avisosActivos(prisma))) {
     return resultado;
   }
-  const hoy = hoyEnArgentina(ahora);
+  const hoy = hoyISO(ahora);
   const urlPublica = exigirEntornoValido("el correo").APP_URL_PUBLICA;
   if (urlPublica === undefined) {
     log.warn("resumen por mail: falta APP_URL_PUBLICA, no se manda");

@@ -20,13 +20,6 @@ import type { DetalleDeServicio } from "../../../../casos-uso/servicios/servicio
 import type { EstadoServicio } from "../../../../dominio/servicios/estados.ts";
 import type { Accion } from "../../../_ui/panel.tsx";
 
-/** Los cambios de etapa que se ofrecen en el menú «⋯» del encabezado. */
-export const SALIDAS_NEGATIVAS: readonly EstadoServicio[] = [
-  "perdido",
-  "sin_respuesta",
-  "cancelado",
-];
-
 const ofrece = (servicio: DetalleDeServicio, destino: EstadoServicio) =>
   servicio.transiciones.some(({ valor }) => valor === destino);
 

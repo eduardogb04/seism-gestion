@@ -11,7 +11,7 @@ import type {
 } from "../../../puertos/repositorios/abm.ts";
 import type { Prisma } from "../generado/client.ts";
 import { crearRepositorioCuentasPrisma } from "./cuentas.ts";
-import { CONVERSION_EGRESO } from "./egresos.ts";
+import { CONVERSION_EGRESO, importeDeColumnas } from "./egresos.ts";
 import { CONVERSION_GASTO_RECURRENTE } from "./gastos-recurrentes.ts";
 import { CONVERSION_PERSONAL } from "./personal.ts";
 import {
@@ -53,6 +53,16 @@ const REPOSITORIOS: {
       "Egreso",
       cliente.egreso,
       CONVERSION_EGRESO,
+      async (where) =>
+        (
+          await cliente.egreso.groupBy({
+            by: ["importeMoneda"],
+            where,
+            _sum: { importeCentavos: true },
+          })
+        ).map(({ importeMoneda, _sum }) =>
+          importeDeColumnas(_sum.importeCentavos ?? 0n, importeMoneda),
+        ),
     ),
   GastoRecurrente: (cliente) =>
     crearRepositorioConConversion(

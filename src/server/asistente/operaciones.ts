@@ -22,6 +22,7 @@ import type {
 import type { ValorJson } from "../../puertos/ia.ts";
 import type { Rol } from "../../puertos/repositorios/usuarios.ts";
 import { esquemaPublicado } from "../mcp/servidor.ts";
+import { jsonPlano } from "../operaciones/ayudas.ts";
 import { ejecutarOperacion, erroresDe } from "../operaciones/ejecutar.ts";
 import type { Llamador, Operacion } from "../operaciones/operacion.ts";
 
@@ -249,11 +250,8 @@ export async function fichaDeOperacion(
 
 // --------------------------------------------------------------------- uso
 
-function jsonPlano(valor: unknown): ValorJson {
-  const texto = JSON.stringify(valor, (_c, v: unknown) =>
-    typeof v === "bigint" ? v.toString() : v,
-  );
-  return texto === undefined ? null : (JSON.parse(texto) as ValorJson);
+function valorPlano(valor: unknown): ValorJson {
+  return valor === undefined ? null : (jsonPlano(valor) as ValorJson);
 }
 
 /**
@@ -345,7 +343,7 @@ export function crearUsoDeOperaciones(dependencias: {
             motivo: `${motivoDe(r.mensaje, r.errores)} (${r.codigo})`,
           };
         }
-        const valor = jsonPlano(r.valor);
+        const valor = valorPlano(r.valor);
         const texto = JSON.stringify(valor);
         return {
           tipo: "dato",
@@ -375,7 +373,7 @@ export function crearUsoDeOperaciones(dependencias: {
       return {
         tipo: "propuesta",
         ficha: ficha.ficha,
-        argumentos: { nombre, entrada: jsonPlano(entrada) },
+        argumentos: { nombre, entrada: valorPlano(entrada) },
       };
     },
 

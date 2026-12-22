@@ -1,6 +1,7 @@
 /** Lo que comparten las páginas de etapa y sus paneles (F6-01). */
 
 import type { ComponentProps } from "react";
+import { diasHasta as diasHastaISO } from "../../../casos-uso/compartido/hoy.ts";
 import type { LineaDeAvance } from "../../../casos-uso/servicios/cobros.ts";
 import type { CotizacionListada } from "../../../casos-uso/servicios/cotizaciones.ts";
 import { ETIQUETAS_DE_ESTADO } from "../../../casos-uso/servicios/formulario.ts";
@@ -65,13 +66,7 @@ export function metricasDeCobro(
 
 /** Los días civiles de un día `dd/mm/aaaa` a hoy (hora de la Argentina); negativo si ya pasó. */
 export function diasHasta(fecha: string): number {
-  const [dia = "", mes = "", anio = ""] = fecha.split("/");
-  const hoy = new Date().toLocaleDateString("en-CA", {
-    timeZone: "America/Argentina/Buenos_Aires",
-  });
-  return Math.round(
-    (Date.parse(`${anio}-${mes}-${dia}`) - Date.parse(hoy)) / 86_400_000,
-  );
+  return diasHastaISO(fecha.split("/").reverse().join("-"));
 }
 
 /** ¿Un importe escrito (`ARS 1.000,00`) es mayor que cero? */

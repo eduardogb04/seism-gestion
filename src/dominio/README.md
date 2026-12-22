@@ -31,10 +31,6 @@ Lo que ya vive acá:
   o `{ tipo: 'sistema', proceso: NombreProceso }`. No existe actor anónimo
   (probado con `@ts-expect-error`). `NombreProceso` es texto marcado,
   kebab-case, construido con `crearNombreProceso`.
-- `compartido/origen.ts` (F0-22) — `Origen`: manual, ingesta de mail o
-  propuesta de IA (con `confirmadoPor?: Actor`). `estaConfirmado(origen)` es
-  `true` para manual y para IA confirmada, `false` para ingesta de mail y
-  para IA sin confirmar.
 - `compartido/auditable.ts` (F0-22) — `Auditable<T>` (creado/actualizado/
   eliminado, quién y cuándo) con `crearAuditable`, `marcarActualizado` y
   `marcarEliminado`: la única forma de "borrar" es marcar `eliminadoEn`, sin

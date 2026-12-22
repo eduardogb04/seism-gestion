@@ -78,11 +78,33 @@ const AUTOMATICAS: Readonly<
   rechazoDeCheque: { de: "cerrado", a: "finalizado" },
 };
 
-const PIDEN_MOTIVO: readonly EstadoServicio[] = [
+/** Las salidas del recorrido: se llega con un motivo y no se cobra nada nuevo. */
+export const ETAPAS_DE_SALIDA = [
   "perdido",
   "sin_respuesta",
   "cancelado",
-];
+] as const satisfies readonly EstadoServicio[];
+
+/** Las etapas de un servicio que sigue su camino; las demás son «Cerrado» y las salidas. */
+export const ETAPAS_VIVAS = [
+  "creado",
+  "cotizado",
+  "adjudicado",
+  "en_ejecucion",
+  "finalizado",
+] as const satisfies readonly EstadoServicio[];
+
+type EtapaViva = (typeof ETAPAS_VIVAS)[number];
+
+export function esViva(etapa: EstadoServicio): etapa is EtapaViva {
+  return (ETAPAS_VIVAS as readonly EstadoServicio[]).includes(etapa);
+}
+
+export function esSalida(
+  etapa: EstadoServicio,
+): etapa is (typeof ETAPAS_DE_SALIDA)[number] {
+  return (ETAPAS_DE_SALIDA as readonly EstadoServicio[]).includes(etapa);
+}
 
 const CARGAS = [
   "alcance",
@@ -232,7 +254,7 @@ export function pedirCambio(
   if (!transicionesManualesDesde(de, llevaFactura).includes(a)) {
     return { ok: false, error: { codigo: catalogo.DOM_0011.codigo, de, a } };
   }
-  if (PIDEN_MOTIVO.includes(a) && (marca.origen ?? "").trim() === "") {
+  if (esSalida(a) && (marca.origen ?? "").trim() === "") {
     return { ok: false, error: { codigo: catalogo.DOM_0017.codigo, de, a } };
   }
   const agregado = cicloServicio.agregar(historial, a, marca);

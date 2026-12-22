@@ -10,18 +10,16 @@ import { Building2, HandCoins, History, MoreHorizontal } from "lucide-react";
 import type { ReactNode } from "react";
 import { CAMIONES } from "../../../../casos-uso/abm/camiones.ts";
 import { CLIENTES } from "../../../../casos-uso/abm/clientes.ts";
-import {
-  formatearCuit,
-  TIPOS_QUE_RESTAN,
-} from "../../../../casos-uso/compartido/para-pantallas.ts";
+import { diasHasta, hoyISO } from "../../../../casos-uso/compartido/hoy.ts";
+import { formatearCuit } from "../../../../casos-uso/compartido/para-pantallas.ts";
 import { ROLES_QUE_ESCRIBEN_SERVICIOS } from "../../../../casos-uso/servicios/servicios.ts";
 import {
   codigoDeError,
   pantallaDeCodigo,
 } from "../../../../casos-uso/sesion/errores.ts";
 import { armado } from "../../../../infraestructura/arranque/armado.ts";
-import { listadoDeServicios } from "../../../../server/servicios.ts";
-import { diasHasta, fechaCorta, hoyISO } from "../../../_inicio/formato.ts";
+import { fichaDeCliente } from "../../../../server/clientes.ts";
+import { fechaCorta } from "../../../_inicio/formato.ts";
 import { Importe } from "../../../_plata/piezas.tsx";
 import { type FilaPorVencer, PorVencer } from "../../../_plata/por-vencer.tsx";
 import { clasesDeBoton } from "../../../_ui/boton.tsx";
@@ -37,13 +35,6 @@ import {
   VentanaDeCarga,
 } from "../../../servicios/[id]/sucesos.tsx";
 import { ContenidoDeVentana } from "../../_abm/paginas.tsx";
-import {
-  anioActual,
-  diasDeAviso,
-  estaVivo,
-  textoDe,
-  textosDe,
-} from "../_datos.ts";
 import {
   type CamionDeFicha,
   PestanaActividad,
@@ -159,126 +150,21 @@ export default async function FichaDeUnCliente({
 
   let contenido: ReactNode;
   try {
-    const { prisma, sucesos, cobros } = armado();
-    const ficha = await sucesos.delCliente(id);
-    const hoy = hoyISO();
-    const [
+    const ficha = await armado().sucesos.delCliente(id);
+    const anio = Number(hoyISO().slice(0, 4));
+    const {
       cliente,
-      { servicios },
-      porCobrar,
+      servicios,
+      vivos,
+      deuda: { filas, saldos, vencidos },
       sitios,
       camiones,
-      avisoDias,
-      proveedor,
-    ] = await Promise.all([
-      prisma.cliente.findFirstOrThrow({
-        where: { id, eliminadoEn: null },
-        select: {
-          cuit: true,
-          contactoNombre: true,
-          contactoTelefono: true,
-          contactoEmail: true,
-          grupo: { select: { nombre: true } },
-        },
-      }),
-      listadoDeServicios({
-        buscar: "",
-        clienteId: id,
-        responsableId: "",
-        tipoId: "",
-      }),
-      cobros.porCobrar({}),
-      prisma.sitio.findMany({
-        where: { clienteId: id, eliminadoEn: null },
-        orderBy: { nombre: "asc" },
-      }),
-      prisma.camion.findMany({
-        where: { clienteId: id, eliminadoEn: null },
-        orderBy: { patenteTractor: "asc" },
-        include: {
-          vencimientos: {
-            where: { eliminadoEn: null, estado: "pendiente" },
-            orderBy: { fecha: "asc" },
-          },
-        },
-      }),
-      diasDeAviso(),
-      prisma.proveedor.findFirst({
-        where: { clienteId: id, eliminadoEn: null },
-        select: { id: true },
-      }),
-    ]);
-
-    const delCliente = new Set(servicios.map((s) => s.id));
-    const filas = porCobrar.filas.filter((f) => delCliente.has(f.servicioId));
-    const saldo = new Map<string, bigint>();
-    const vencido = new Map<string, bigint>();
-    for (const f of filas) {
-      const [moneda = "", ...resto] = f.saldo.split(" ");
-      const centavos = BigInt(resto.join("").replace(/[^\d-]/g, "") || "0");
-      saldo.set(moneda, (saldo.get(moneda) ?? 0n) + centavos);
-      if (f.atraso !== "") {
-        vencido.set(moneda, (vencido.get(moneda) ?? 0n) + centavos);
-      }
-    }
-    const anio = anioActual(hoy);
-    const [facturas, ultimo, egresosAlProveedor] = await Promise.all([
-      prisma.factura.findMany({
-        where: {
-          eliminadoEn: null,
-          motivoAnulacion: null,
-          fecha: {
-            gte: new Date(`${anio}-01-01T00:00:00Z`),
-            lt: new Date(`${anio + 1}-01-01T00:00:00Z`),
-          },
-          servicio: { clienteId: id, eliminadoEn: null },
-        },
-        select: { importeCentavos: true, importeMoneda: true, tipo: true },
-      }),
-      prisma.servicio.aggregate({
-        where: { clienteId: id, eliminadoEn: null },
-        _max: { fechaPedido: true },
-      }),
-      proveedor === null
-        ? []
-        : prisma.egreso.findMany({
-            where: {
-              eliminadoEn: null,
-              proveedorId: proveedor.id,
-              fecha: {
-                gte: new Date(`${anio}-01-01T00:00:00Z`),
-                lt: new Date(`${anio + 1}-01-01T00:00:00Z`),
-              },
-            },
-            select: { importeCentavos: true, importeMoneda: true },
-          }),
-    ]);
-    const pagado = new Map<string, bigint>();
-    for (const e of egresosAlProveedor) {
-      pagado.set(
-        e.importeMoneda,
-        (pagado.get(e.importeMoneda) ?? 0n) + e.importeCentavos,
-      );
-    }
-    const facturado = new Map<string, bigint>();
-    // Facturas + notas de débito − notas de crédito (Eduardo, 27/11).
-    for (const f of facturas) {
-      const resta = (TIPOS_QUE_RESTAN as readonly string[]).includes(f.tipo);
-      facturado.set(
-        f.importeMoneda,
-        (facturado.get(f.importeMoneda) ?? 0n) +
-          (resta ? -f.importeCentavos : f.importeCentavos),
-      );
-    }
-
-    const vivos = servicios.filter((s) => estaVivo(s.etapa)).length;
-    const ordenados = [...servicios].sort(
-      (a, b) =>
-        Number(estaVivo(b.etapa)) - Number(estaVivo(a.etapa)) ||
-        b.codigo.localeCompare(a.codigo),
-    );
-    const saldos = textosDe(saldo);
-    const vencidos = textosDe(vencido);
+      proveedorId,
+      facturado,
+      pagadoComoProveedor,
+      ultimoPedido,
+      diasDeAviso,
+    } = await fichaDeCliente(id, anio);
     const sitiosDe: SitioDeFicha[] = sitios.map((s) => ({
       id: s.id,
       nombre: s.nombre,
@@ -297,7 +183,7 @@ export default async function FichaDeUnCliente({
           id: v.id,
           descripcion: v.descripcion,
           fecha: v.fecha.toISOString().slice(0, 10),
-          tono: dias < 0 ? "peligro" : dias <= avisoDias ? "aviso" : "exito",
+          tono: dias < 0 ? "peligro" : dias <= diasDeAviso ? "aviso" : "exito",
         };
       }),
     }));
@@ -361,7 +247,7 @@ export default async function FichaDeUnCliente({
               ruta={ruta}
               editar={puedeEditar}
               comoProveedor={
-                proveedor === null
+                proveedorId === null
                   ? `/catalogo/proveedores?nuevo=1&desdeCliente=${id}`
                   : null
               }
@@ -375,10 +261,10 @@ export default async function FichaDeUnCliente({
               <span key={c}>· {c}</span>
             ))}
           </p>
-          {proveedor === null ? null : (
+          {proveedorId === null ? null : (
             <p className="m-0 text-[13px] text-texto-2">
               También es proveedor ·{" "}
-              <Enlace href={`/catalogo/proveedores?editar=${proveedor.id}`}>
+              <Enlace href={`/catalogo/proveedores?editar=${proveedorId}`}>
                 ver ficha de proveedor
               </Enlace>
             </p>
@@ -411,35 +297,25 @@ export default async function FichaDeUnCliente({
           <TarjetaKpi
             titulo={`Facturado en ${anio}`}
             valor={
-              facturado.size === 0 ? (
+              facturado[0] === undefined ? (
                 "Nada"
               ) : (
-                <Importe
-                  texto={textoDe(
-                    [...facturado.keys()].sort()[0] ?? "ARS",
-                    facturado.get([...facturado.keys()].sort()[0] ?? "ARS") ??
-                      0n,
-                  )}
-                />
+                <Importe texto={facturado[0]} />
               )
             }
             detalle={
-              facturado.size < 2
+              facturado.length < 2
                 ? undefined
-                : `y ${textosDe(facturado).slice(1).join(" y ")}`
+                : `y ${facturado.slice(1).join(" y ")}`
             }
           />
           <TarjetaKpi
             titulo="Último servicio"
-            valor={
-              ultimo._max.fechaPedido === null
-                ? "Ninguno"
-                : fechaCorta(ultimo._max.fechaPedido.toISOString())
-            }
+            valor={ultimoPedido === null ? "Ninguno" : fechaCorta(ultimoPedido)}
             detalle={
-              ultimo._max.fechaPedido === null
+              ultimoPedido === null
                 ? undefined
-                : `pedido en ${ultimo._max.fechaPedido.getUTCFullYear()}`
+                : `pedido en ${ultimoPedido.slice(0, 4)}`
             }
           />
         </div>
@@ -488,7 +364,7 @@ export default async function FichaDeUnCliente({
                 </Enlace>
               ) : null}
             </div>
-            <PestanaServicios servicios={ordenados} />
+            <PestanaServicios servicios={servicios} />
           </div>
         ) : null}
         {activa === "sitios" ? (
@@ -506,15 +382,15 @@ export default async function FichaDeUnCliente({
             puedeEscribir={puedeEscribir}
           />
         ) : null}
-        {activa === "plata" && proveedor !== null ? (
+        {activa === "plata" && proveedorId !== null ? (
           <p className="m-0 flex flex-wrap items-baseline gap-x-2 text-texto-2">
             Egresos a este proveedor en {anio}:
-            {pagado.size === 0 ? (
+            {pagadoComoProveedor.length === 0 ? (
               <span className="text-texto">nada</span>
             ) : (
-              textosDe(pagado).map((t) => <Importe key={t} texto={t} />)
+              pagadoComoProveedor.map((t) => <Importe key={t} texto={t} />)
             )}
-            <Enlace href={`/egresos?proveedorId=${proveedor.id}`}>
+            <Enlace href={`/egresos?proveedorId=${proveedorId}`}>
               Ver egresos
             </Enlace>
           </p>

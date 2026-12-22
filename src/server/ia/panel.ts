@@ -3,6 +3,7 @@
  * comprobantes, el tope mensual, el gasto del mes y las últimas lecturas. Solo
  * administradores (lo exige la página y la acción antes de llegar acá).
  */
+import { hoyISO } from "../../casos-uso/compartido/hoy.ts";
 import { parsearUsd } from "../../dominio/compartido/micro-usd.ts";
 import { cuitValido } from "../../dominio/ia/qr-arca.ts";
 import { armado } from "../../infraestructura/arranque/armado.ts";
@@ -216,14 +217,7 @@ export async function resumenDeGasto(): Promise<ResumenDeGasto> {
   const prisma = armado().prisma;
   const ahora = new Date();
   // Mes en hora de Argentina.
-  const [anio = 0, mes = 1] = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Argentina/Buenos_Aires",
-    year: "numeric",
-    month: "2-digit",
-  })
-    .format(ahora)
-    .split("-")
-    .map(Number);
+  const [anio = 0, mes = 1] = hoyISO(ahora).split("-").map(Number);
   const inicioDe = (desplazamiento: number) =>
     new Date(Date.UTC(anio, mes - 1 + desplazamiento, 1, 3));
   const desde6 = inicioDe(-5);
@@ -287,9 +281,5 @@ export async function resumenDeGasto(): Promise<ResumenDeGasto> {
 
 /** `AAAA-MM` de un instante, en hora de Argentina. */
 function etiquetaDeMes(fecha: Date): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Argentina/Buenos_Aires",
-    year: "numeric",
-    month: "2-digit",
-  }).format(fecha);
+  return hoyISO(fecha).slice(0, 7);
 }

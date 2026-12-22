@@ -183,7 +183,9 @@ export async function Facturas({
   if (sinFilasNoSeDibuja && facturas.length === 0 && !ofrecerAnticipo) {
     return null;
   }
-  const cobranza = await armado().cobros.cobranza(servicioId);
+  const { cobros } = armado();
+  const cobranza = await cobros.cobranza(servicioId);
+  const pie = await cobros.totalesDeFacturas(servicioId);
   const aAnular = parametros.anularFactura;
   const aCambiar = parametros.cambioFactura;
   const facturaACambiar = facturas.find(({ id }) => id === aCambiar);
@@ -215,6 +217,8 @@ export async function Facturas({
         <FacturasYCobros
           facturas={facturas}
           cobranza={cobranza}
+          totales={pie.totales}
+          saldos={pie.saldos}
           ruta={ruta}
           puedeFacturar={puedeFacturar}
           puedeCobrar={puedeCobrar}

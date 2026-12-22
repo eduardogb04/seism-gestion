@@ -14,12 +14,12 @@ import {
   MapPin,
   RefreshCcw,
 } from "lucide-react";
+import { ETAPAS_DE_SALIDA } from "../../../../casos-uso/compartido/para-pantallas.ts";
 import type { DetalleDeServicio } from "../../../../casos-uso/servicios/servicios.ts";
 import { clasesDeBoton } from "../../../_ui/boton.tsx";
 import { Enlace } from "../../../_ui/enlace-next.ts";
 import { ChipDeEtapa } from "../../../_ui/etapa.tsx";
 import type { Accion } from "../../../_ui/panel.tsx";
-import { SALIDAS_NEGATIVAS } from "./accion-principal.ts";
 import { MenuDelServicio, type OpcionDelMenu } from "./menu-del-servicio.tsx";
 import { Persona } from "./persona.tsx";
 
@@ -53,7 +53,7 @@ export function EncabezadoDelServicio({
   const salidas: OpcionDelMenu[] = puedeActuar
     ? servicio.transiciones
         .filter(({ valor }) =>
-          SALIDAS_NEGATIVAS.some((negativa) => negativa === valor),
+          ETAPAS_DE_SALIDA.some((negativa) => negativa === valor),
         )
         .map(({ valor, etiqueta }) => ({
           texto: etiqueta,

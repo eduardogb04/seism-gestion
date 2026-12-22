@@ -937,6 +937,23 @@ describe("Por cobrar", () => {
       futura,
     ]);
 
+    const clienteId = lista.clientes[0]?.valor ?? "";
+    const deuda = await cobros().deudaDeCliente(clienteId);
+    expect(deuda.filas).toEqual(lista.filas);
+    expect(deuda.saldos).toEqual(lista.saldos);
+    expect(deuda.vencidos).toEqual(["ARS 1.000,00", "USD 121,00"]);
+    expect([...(await cobros().deudaPorCliente())]).toEqual([
+      [clienteId, { saldos: deuda.saldos, vencidos: deuda.vencidos }],
+    ]);
+    expect((await cobros().deudaDeCliente(crypto.randomUUID())).filas).toEqual(
+      [],
+    );
+    // Las cuatro facturas del servicio, también la saldada.
+    expect(await cobros().totalesDeFacturas(servicioId)).toEqual({
+      totales: ["ARS 3.630,00"],
+      saldos: ["ARS 2.210,00"],
+    });
+
     const porNumero = await cobros().porCobrar({
       orden: "factura",
       direccion: "desc",

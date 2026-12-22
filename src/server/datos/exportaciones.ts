@@ -10,19 +10,13 @@ import { catalogo } from "../../dominio/compartido/errores/catalogo.ts";
 import { nuevoError } from "../../dominio/compartido/errores/error-sistema.ts";
 import { armado } from "../../infraestructura/arranque/armado.ts";
 import { referenciaDesde } from "../../puertos/almacen-documentos.ts";
+import { urlPublica } from "../mcp/url-publica.ts";
 import type { Llamador } from "../operaciones/operacion.ts";
 import { hashDeToken, nuevoToken, tokenCoincide } from "../subidas-nucleo.ts";
 
 export const MINUTOS_DE_VIDA_DE_EXPORTACION = 15;
 const MINUTO = 60_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-function urlPublica(): string {
-  return (process.env.APP_URL_PUBLICA ?? "http://localhost:3000").replace(
-    /\/+$/,
-    "",
-  );
-}
 
 /** Borra del almacén y marca vencidas las que nadie bajó a tiempo. */
 async function limpiarVencidas(ahora: Date): Promise<void> {

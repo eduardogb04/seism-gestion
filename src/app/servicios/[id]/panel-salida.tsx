@@ -12,6 +12,7 @@ import {
   Hourglass,
   Receipt,
 } from "lucide-react";
+import { esSalida } from "../../../casos-uso/compartido/para-pantallas.ts";
 import { ETIQUETAS_DE_ESTADO } from "../../../casos-uso/servicios/formulario.ts";
 import type { EstadoServicio } from "../../../dominio/servicios/estados.ts";
 import { armado } from "../../../infraestructura/arranque/armado.ts";
@@ -47,10 +48,7 @@ export async function PanelSalida({
   const cambio = servicio.historial.find(({ a }) => a === etiqueta);
   const conFacturas = (await armado().facturas.listar(servicio.id)).length > 0;
   const principal = accionPrincipalDe(servicio, ruta);
-  const Icono =
-    etapa === "perdido" || etapa === "sin_respuesta" || etapa === "cancelado"
-      ? ICONOS[etapa]
-      : Ban;
+  const Icono = esSalida(etapa) ? ICONOS[etapa] : Ban;
   return (
     <PanelDeEtapa
       etapa={etapa}

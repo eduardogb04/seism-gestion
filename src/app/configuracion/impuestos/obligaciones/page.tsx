@@ -1,6 +1,7 @@
 import type { CamposAbm } from "../../../../casos-uso/abm/definicion.ts";
+import { hoyISO } from "../../../../casos-uso/compartido/hoy.ts";
 import { armado } from "../../../../infraestructura/arranque/armado.ts";
-import { hoyFiscal, ID_FISCAL } from "../../../../server/obligaciones.ts";
+import { ID_FISCAL } from "../../../../server/obligaciones.ts";
 import { clasesDeBoton } from "../../../_ui/boton.tsx";
 import { Enlace } from "../../../_ui/enlace-next.ts";
 import { ErrorEnPantalla } from "../../../_ui/error-en-pantalla.tsx";
@@ -101,7 +102,7 @@ export default async function PadronDeObligaciones({
   const editada = id.success
     ? obligaciones.find((o) => o.id === id.data)
     : undefined;
-  const anio = Number(hoyFiscal().slice(0, 4));
+  const anio = Number(hoyISO().slice(0, 4));
   const abierto = editada !== undefined || p.nueva === "1";
   const inicial =
     editada === undefined

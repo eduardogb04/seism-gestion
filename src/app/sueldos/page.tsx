@@ -6,10 +6,10 @@
 
 import { ChevronLeft, ChevronRight, Users } from "lucide-react";
 import { connection } from "next/server.js";
+import { hoyISO } from "../../casos-uso/compartido/hoy.ts";
 import { nombreDelPeriodo } from "../../casos-uso/compartido/para-pantallas.ts";
 import type { TipoDeLiquidacion } from "../../dominio/sueldos/egresos.ts";
 import { leerLiquidacion } from "../../server/sueldos.ts";
-import { hoyISO } from "../_inicio/formato.ts";
 import { montoDe } from "../_plata/importes-escritos.ts";
 import { Boton, clasesDeBoton } from "../_ui/boton.tsx";
 import { cn } from "../_ui/cn.ts";

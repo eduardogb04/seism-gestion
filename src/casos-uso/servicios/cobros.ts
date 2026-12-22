@@ -47,6 +47,7 @@ import {
 } from "../../dominio/compartido/importe.ts";
 import {
   diferenciaEnDias,
+  type FechaHora,
   formatearISO,
 } from "../../dominio/compartido/reloj.ts";
 import { pagar, sumarEnMoneda } from "../../dominio/compartido/saldo.ts";
@@ -223,6 +224,14 @@ export type LineaDeAvance = {
   readonly pendiente: string;
 };
 
+/** Lo que debe un cliente, por moneda y ya escrito: todo y, de eso, lo vencido. */
+export type Deuda = {
+  readonly saldos: readonly string[];
+  readonly vencidos: readonly string[];
+};
+
+type FacturaPorCobrar = Awaited<ReturnType<typeof facturasPorCobrar>>[number];
+
 /** Las columnas por las que se ordena *Por cobrar*; la primera es el orden por defecto. */
 const COLUMNAS_POR_COBRAR = [
   "vencimiento",
@@ -234,7 +243,7 @@ const COLUMNAS_POR_COBRAR = [
 const CLAVE_DE_ORDEN: Readonly<
   Record<
     (typeof COLUMNAS_POR_COBRAR)[number],
-    (pendiente: Awaited<ReturnType<typeof facturasPorCobrar>>[number]) => string
+    (pendiente: FacturaPorCobrar) => string
   >
 > = {
   vencimiento: ({ factura }) => factura.valor.vencimiento,
@@ -244,7 +253,7 @@ const CLAVE_DE_ORDEN: Readonly<
 };
 
 /** Una fila de *Por cobrar*, con todo escrito para mostrarse. */
-type FilaPorCobrar = {
+export type FilaPorCobrar = {
   readonly facturaId: string;
   readonly servicioId: string;
   /** El código del servicio: `SRV-2026-014`. */
@@ -292,6 +301,17 @@ export type CasosUsoCobros = {
     /** El cliente elegido (su id) o vacío: todos. */
     readonly clienteId: string;
     readonly soloVencidos: boolean;
+  }>;
+  /** Las facturas con saldo de un cliente, por vencimiento, y lo que debe. */
+  deudaDeCliente(
+    clienteId: string,
+  ): Promise<Deuda & { readonly filas: readonly FilaPorCobrar[] }>;
+  /** Lo que debe cada cliente con algo pendiente, por su id. */
+  deudaPorCliente(): Promise<ReadonlyMap<string, Deuda>>;
+  /** El total con IVA y lo que falta cobrar de todas las facturas de un servicio, por moneda. */
+  totalesDeFacturas(servicioId: string): Promise<{
+    readonly totales: readonly string[];
+    readonly saldos: readonly string[];
   }>;
   /**
    * `archivo`: el documento de la orden de pago del cliente, si se eligió uno.
@@ -380,8 +400,11 @@ async function facturaVigenteBloqueada(
 }
 
 /** Las facturas vigentes con saldo, con su servicio y su cliente, por vencimiento: las que lista *Por cobrar* y suma el tablero (F2-10). */
-export async function facturasPorCobrar(repos: RepositoriosEnTransaccion) {
-  const vigentes = await repos.facturas.vigentesConServicio();
+export async function facturasPorCobrar(
+  repos: RepositoriosEnTransaccion,
+  clienteId?: string,
+) {
+  const vigentes = await repos.facturas.vigentesConServicio(clienteId);
   const cobros = await repos.cobros.listarDe(
     vigentes.map(({ factura }) => factura.valor.id),
   );
@@ -397,6 +420,41 @@ export async function facturasPorCobrar(repos: RepositoriosEnTransaccion) {
       )
       .map((propio) => ({ ...vigente, ...propio })),
   );
+}
+
+const enTexto = (importes: readonly Importe<Moneda>[]) =>
+  sumaPorMoneda(importes).map(formatearImporte);
+
+function deudaDe(
+  hoy: FechaHora,
+  pendientes: readonly FacturaPorCobrar[],
+): Deuda {
+  return {
+    saldos: enTexto(pendientes.map(({ saldo }) => saldo.saldo)),
+    vencidos: enTexto(
+      pendientes
+        .filter(({ factura }) => estaVencido(hoy, factura.valor.vencimiento))
+        .map(({ saldo }) => saldo.saldo),
+    ),
+  };
+}
+
+function filaPorCobrar(
+  hoy: FechaHora,
+  { factura, servicioCodigo, cliente, saldo }: FacturaPorCobrar,
+): FilaPorCobrar {
+  return {
+    facturaId: factura.valor.id,
+    servicioId: factura.valor.servicioId,
+    servicio: servicioCodigo,
+    cliente,
+    numero: factura.valor.numero,
+    vencimiento: diaConBarras(factura.valor.vencimiento),
+    total: formatearImporte(saldo.total),
+    saldo: formatearImporte(saldo.saldo),
+    atraso: atrasoDe(hoy, factura.valor.vencimiento),
+    documentoId: factura.valor.documentoId,
+  };
 }
 
 function lineaDeAvance(avance: AvanceEnMoneda): LineaDeAvance {
@@ -561,6 +619,50 @@ export function crearCasosUsoCobros({
       });
     },
 
+    deudaDeCliente(clienteId) {
+      return transaccional.ejecutar(async (repos) => {
+        const hoy = reloj.ahora();
+        const pendientes = await facturasPorCobrar(repos, clienteId);
+        return {
+          ...deudaDe(hoy, pendientes),
+          filas: pendientes.map((pendiente) => filaPorCobrar(hoy, pendiente)),
+        };
+      });
+    },
+
+    deudaPorCliente() {
+      return transaccional.ejecutar(async (repos) => {
+        const hoy = reloj.ahora();
+        const porCliente = new Map<string, FacturaPorCobrar[]>();
+        for (const pendiente of await facturasPorCobrar(repos)) {
+          const { clienteId } = pendiente;
+          porCliente.set(clienteId, [
+            ...(porCliente.get(clienteId) ?? []),
+            pendiente,
+          ]);
+        }
+        return new Map(
+          [...porCliente].map(([id, pendientes]) => [
+            id,
+            deudaDe(hoy, pendientes),
+          ]),
+        );
+      });
+    },
+
+    totalesDeFacturas(servicioId) {
+      return transaccional.ejecutar(async (repos) => {
+        const facturas = await conCobrosDe(
+          repos,
+          await repos.facturas.listarDe(servicioId),
+        );
+        return {
+          totales: enTexto(facturas.map(({ saldo }) => saldo.total)),
+          saldos: enTexto(facturas.map(({ saldo }) => saldo.saldo)),
+        };
+      });
+    },
+
     porCobrar(parametros) {
       const { orden, direccion } = parametrosDe(
         { orden: COLUMNAS_POR_COBRAR },
@@ -588,22 +690,9 @@ export function crearCasosUsoCobros({
           clienteId: elegido,
           soloVencidos,
           filas: ordenarPor(pendientes, CLAVE_DE_ORDEN[orden], direccion).map(
-            ({ factura, servicioCodigo, cliente, saldo }) => ({
-              facturaId: factura.valor.id,
-              servicioId: factura.valor.servicioId,
-              servicio: servicioCodigo,
-              cliente,
-              numero: factura.valor.numero,
-              vencimiento: diaConBarras(factura.valor.vencimiento),
-              total: formatearImporte(saldo.total),
-              saldo: formatearImporte(saldo.saldo),
-              atraso: atrasoDe(hoy, factura.valor.vencimiento),
-              documentoId: factura.valor.documentoId,
-            }),
+            (pendiente) => filaPorCobrar(hoy, pendiente),
           ),
-          saldos: sumaPorMoneda(pendientes.map(({ saldo }) => saldo.saldo)).map(
-            formatearImporte,
-          ),
+          saldos: enTexto(pendientes.map(({ saldo }) => saldo.saldo)),
         };
       });
     },

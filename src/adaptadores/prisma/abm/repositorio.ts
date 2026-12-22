@@ -17,6 +17,7 @@ import { z } from "zod";
 import { catalogo } from "../../../dominio/compartido/errores/catalogo.ts";
 import { nuevoError } from "../../../dominio/compartido/errores/error-sistema.ts";
 import { identificadorDesde } from "../../../dominio/compartido/identificador.ts";
+import type { Importe, Moneda } from "../../../dominio/compartido/importe.ts";
 import { formatearISO } from "../../../dominio/compartido/reloj.ts";
 import type {
   ColumnaDeOrden,
@@ -351,6 +352,10 @@ export function crearRepositorioConConversion<F extends FilaAuditable, D>(
   entidad: string,
   tabla: TablaAbm<F>,
   conversion: Conversion<F, D>,
+  /** Cómo suma la base los importes de lo que cumple la consulta, por moneda. */
+  sumarImportes: (
+    where: Donde<F>,
+  ) => Promise<readonly Importe<Moneda>[]> = async () => [],
 ): RepositorioDe<D> {
   const aRegistro = (fila: F) => desdeFila(fila, conversion);
   return {
@@ -425,6 +430,7 @@ export function crearRepositorioConConversion<F extends FilaAuditable, D>(
       return {
         registros: filas.map(aRegistro),
         total: await tabla.count({ where }),
+        importes: await sumarImportes(where),
       };
     },
 

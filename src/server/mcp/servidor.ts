@@ -19,6 +19,7 @@ import {
 } from "../../casos-uso/sesion/errores.ts";
 import { identificadorDesde } from "../../dominio/compartido/identificador.ts";
 import type { Rol } from "../../puertos/repositorios/usuarios.ts";
+import { enJson } from "../operaciones/ayudas.ts";
 import {
   ejecutarOperacion,
   type ResultadoDeOperacion,
@@ -169,17 +170,11 @@ export type ContextoMcp = {
   readonly registrar: (llamada: RegistroDeLlamada) => Promise<void>;
 };
 
-function jsonPlano(valor: unknown): string {
-  return JSON.stringify(valor, (_clave, v: unknown) =>
-    typeof v === "bigint" ? v.toString() : v,
-  );
-}
-
 function error(codigo: string, mensaje: string) {
   const cuerpo = { ok: false, codigo, mensaje };
   return {
     isError: true,
-    content: [{ type: "text" as const, text: jsonPlano(cuerpo) }],
+    content: [{ type: "text" as const, text: enJson(cuerpo) }],
     structuredContent: cuerpo,
   };
 }
@@ -359,8 +354,8 @@ export function crearServidorMcp(contexto: ContextoMcp): Server {
             ? (valor as Record<string, unknown>)
             : { resultado: valor };
         respuesta = {
-          content: [{ type: "text", text: jsonPlano(valor) }],
-          structuredContent: JSON.parse(jsonPlano(plano)) as Record<
+          content: [{ type: "text", text: enJson(valor) }],
+          structuredContent: JSON.parse(enJson(plano)) as Record<
             string,
             unknown
           >,
@@ -375,7 +370,7 @@ export function crearServidorMcp(contexto: ContextoMcp): Server {
         };
         respuesta = {
           isError: true,
-          content: [{ type: "text", text: jsonPlano(cuerpo) }],
+          content: [{ type: "text", text: enJson(cuerpo) }],
           structuredContent: cuerpo,
         };
       }

@@ -117,9 +117,12 @@ export function crearRepositorioFacturasPrisma(
       return filas.map((fila) => desdeFila(fila, paso));
     },
 
-    async vigentesConServicio() {
+    async vigentesConServicio(clienteId) {
       const filas = await cliente.factura.findMany({
-        where: { eliminadoEn: null },
+        where: {
+          eliminadoEn: null,
+          ...(clienteId === undefined ? {} : { servicio: { clienteId } }),
+        },
         include: {
           servicio: {
             select: {

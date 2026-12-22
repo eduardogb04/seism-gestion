@@ -14,7 +14,7 @@ import {
 import { Popover } from "radix-ui";
 import { useState } from "react";
 import type { TipoDeEntrada } from "../../casos-uso/calendario/calendario.ts";
-import { diasHasta } from "../_inicio/formato.ts";
+import { diasHasta } from "../../casos-uso/compartido/hoy.ts";
 import { cn } from "./cn.ts";
 import { Enlace as Link } from "./enlace-next.ts";
 import { EtapaDeRenovacion } from "./etapa-de-renovacion.tsx";

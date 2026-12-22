@@ -71,8 +71,10 @@ export type RepositorioFacturas = Pick<
 > & {
   /** Las no anuladas de un servicio, de la más nueva a la más vieja. */
   listarDe(servicioId: string): Promise<readonly Factura[]>;
-  /** Las no anuladas de todos los servicios, por vencimiento y número. */
-  vigentesConServicio(): Promise<readonly FacturaConServicio[]>;
+  /** Las no anuladas de todos los servicios (o solo los de un cliente), por vencimiento y número. */
+  vigentesConServicio(
+    clienteId?: string,
+  ): Promise<readonly FacturaConServicio[]>;
   /** Si hay un comprobante vigente de ese tipo con ese número (sin distinguir mayúsculas), de cualquier servicio. */
   existeNumero(numero: string, tipo: TipoDeComprobante): Promise<boolean>;
   /** Si hay un comprobante vigente de ese tipo con esa letra, punto de venta y número (B1). */

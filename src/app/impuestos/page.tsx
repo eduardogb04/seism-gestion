@@ -12,11 +12,11 @@ import {
   FileText,
 } from "lucide-react";
 import { connection } from "next/server.js";
+import { hoyISO } from "../../casos-uso/compartido/hoy.ts";
 import { nombreDelPeriodo } from "../../casos-uso/compartido/para-pantallas.ts";
 import { ultimoCierre } from "../../server/cierre-de-mes.ts";
 import { leerCruce } from "../../server/impuestos/cruce-arca.ts";
 import { desplazarMes, leerImpuestosDelMes } from "../../server/impuestos.ts";
-import { hoyISO } from "../_inicio/formato.ts";
 import { Boton, clasesDeBoton } from "../_ui/boton.tsx";
 import { Enlace } from "../_ui/enlace-next.ts";
 import { ErrorEnPantalla } from "../_ui/error-en-pantalla.tsx";

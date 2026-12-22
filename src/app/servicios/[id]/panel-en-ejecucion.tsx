@@ -11,6 +11,7 @@ import {
   SlidersHorizontal,
   TriangleAlert,
 } from "lucide-react";
+import { hoyISO } from "../../../casos-uso/compartido/hoy.ts";
 import { armado } from "../../../infraestructura/arranque/armado.ts";
 import { Enlace } from "../../_ui/enlace-next.ts";
 import { CamionesDelCliente } from "../_piezas/camiones-del-cliente.tsx";
@@ -61,9 +62,7 @@ const MESES = [
 function mesesDesde(desde: string): number | null {
   const [nombre = "", , anio = ""] = desde.split(" ");
   const mes = MESES.indexOf(nombre);
-  const hoy = new Date().toLocaleDateString("en-CA", {
-    timeZone: "America/Argentina/Buenos_Aires",
-  });
+  const hoy = hoyISO();
   const [anioHoy = 0, mesHoy = 0] = hoy.split("-").map(Number);
   if (mes < 0 || Number.isNaN(Number(anio))) {
     return null;

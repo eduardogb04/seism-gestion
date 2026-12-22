@@ -16,6 +16,7 @@ import { catalogo } from "../dominio/compartido/errores/catalogo.ts";
 import { nuevoError } from "../dominio/compartido/errores/error-sistema.ts";
 import { armado } from "../infraestructura/arranque/armado.ts";
 import { referenciaDesde } from "../puertos/almacen-documentos.ts";
+import { urlPublica } from "./mcp/url-publica.ts";
 import type { Llamador } from "./operaciones/operacion.ts";
 import { limpiarSubidasVencidas } from "./subidas-limpieza.ts";
 import {
@@ -29,13 +30,6 @@ import {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const MINUTO = 60_000;
-
-function urlPublica(): string {
-  return (process.env.APP_URL_PUBLICA ?? "http://localhost:3000").replace(
-    /\/+$/,
-    "",
-  );
-}
 
 export async function pedirSubida(
   llamador: Llamador,

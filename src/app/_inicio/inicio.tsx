@@ -21,6 +21,8 @@ import type {
   Avisos,
   EntradaDelCalendario,
 } from "../../casos-uso/calendario/calendario.ts";
+import { diasHasta } from "../../casos-uso/compartido/hoy.ts";
+import { MESES_CORTOS } from "../../casos-uso/compartido/periodo.ts";
 import type { Cifra } from "../../casos-uso/tablero/convertido.ts";
 import type { Tablero } from "../../casos-uso/tablero/tablero.ts";
 import {
@@ -31,8 +33,8 @@ import {
 import { cn } from "../_ui/cn.ts";
 import { Enlace } from "../_ui/enlace-next.ts";
 import { EtapaDeRenovacion } from "../_ui/etapa-de-renovacion.tsx";
+import { Grafico } from "../_ui/grafico.tsx";
 import {
-  diasHasta,
   distancia,
   fechaCorta,
   fechaLarga,
@@ -42,7 +44,16 @@ import {
   sinCentavos,
   variacion,
 } from "./formato.ts";
-import { GraficoDoceMeses } from "./grafico-doce-meses.tsx";
+
+const COMPACTO = new Intl.NumberFormat("es-AR", {
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
+const ENTERO = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 0 });
+
+/** `2026-12` como `dic`: doce meses seguidos no repiten ninguno. */
+const mesCorto = (mes: string) =>
+  MESES_CORTOS[Number(mes.slice(5, 7)) - 1] ?? mes;
 
 const COLOR_ETAPA: Record<string, string> = {
   creado: "bg-etapa-creado",
@@ -97,7 +108,7 @@ function Importe({
 }) {
   const { moneda, numero } = partirImporte(valor);
   return (
-    <span className="cifras inline-flex items-baseline gap-1.5 whitespace-nowrap">
+    <span className="cifras inline-flex shrink-0 items-baseline gap-1.5 whitespace-nowrap">
       <span
         className={cn(
           "font-medium text-texto-3",
@@ -138,7 +149,7 @@ function Tendencia({
   return (
     <svg
       viewBox={`0 0 ${ancho} ${alto}`}
-      className={cn("h-7 w-24 overflow-visible", className)}
+      className={cn("h-7 w-24 min-w-0 overflow-visible", className)}
       aria-hidden="true"
     >
       <polygon
@@ -745,7 +756,22 @@ export function Inicio({
           }
         >
           <div className="px-3 pb-4">
-            <GraficoDoceMeses meses={c.meses} moneda={c.moneda} />
+            <Grafico
+              tipo="barras"
+              titulo="Facturado contra egresos de los últimos doce meses"
+              conLeyenda={false}
+              anchoMinimo={520}
+              desdeElFinal
+              formatoDeEje={(valor) => COMPACTO.format(valor)}
+              series={(["facturado", "egresos"] as const).map((clave) => ({
+                nombre: clave === "facturado" ? "Facturado" : "Egresos",
+                puntos: c.meses.map((fila) => ({
+                  etiqueta: mesCorto(fila.mes),
+                  valor: fila[clave],
+                  texto: `${c.moneda} ${ENTERO.format(fila[clave])}`,
+                })),
+              }))}
+            />
           </div>
         </Tarjeta>
         <EmbudoDeServicios embudo={embudo} />

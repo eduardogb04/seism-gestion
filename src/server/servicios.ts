@@ -7,7 +7,6 @@
  */
 
 import { fechaHoraLocalDe } from "../adaptadores/reloj/sistema.ts";
-import { esViva } from "../app/servicios/_listado/etapas.ts";
 import { rutaDeEtapa } from "../app/servicios/[id]/rutas.ts";
 import {
   type EntradaDelCalendario,
@@ -22,6 +21,7 @@ import { formatearISO } from "../dominio/compartido/reloj.ts";
 import {
   ESTADOS_SERVICIO,
   type EstadoServicio,
+  esViva,
 } from "../dominio/servicios/estados.ts";
 import { armado } from "../infraestructura/arranque/armado.ts";
 import { periodoDePantalla } from "./periodo.ts";
@@ -252,7 +252,13 @@ export async function listadoDeServicios(
   const { prisma } = armado();
   const [filas, avisos] = await Promise.all([
     prisma.servicio.findMany({
-      where: { eliminadoEn: null },
+      where: {
+        eliminadoEn: null,
+        // La ficha de un cliente no usa las opciones de los filtros: alcanza con los suyos.
+        ...(filtros.ver === undefined && filtros.clienteId !== ""
+          ? { clienteId: filtros.clienteId }
+          : {}),
+      },
       select: {
         id: true,
         codigo: true,

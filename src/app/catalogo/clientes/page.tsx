@@ -7,7 +7,10 @@
 import { Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { CLIENTES } from "../../../casos-uso/abm/clientes.ts";
 import { formatearCuit } from "../../../casos-uso/compartido/para-pantallas.ts";
-import { armado } from "../../../infraestructura/arranque/armado.ts";
+import {
+  type ClienteDelListado,
+  listadoDeClientes,
+} from "../../../server/clientes.ts";
 import {
   FilaDeFiltros,
   FiltroEnlace,
@@ -34,11 +37,9 @@ import {
   type PropsListado,
   ventanaPedida,
 } from "../_abm/paginas.tsx";
-import { resumenDeClientes, textosDe } from "./_datos.ts";
 import { BotonDeIcono } from "./_ficha/piezas.tsx";
 
 const { ruta } = CLIENTES;
-const POR_PAGINA = 25;
 
 type Vista = { buscar: string; grupo: string; pagina: number };
 
@@ -56,28 +57,11 @@ function enlaceA(vista: Vista, extra?: Record<string, string>): string {
   return consulta === "" ? ruta : `${ruta}?${consulta}`;
 }
 
-const normal = (texto: string) =>
-  texto
-    .toLocaleLowerCase("es")
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "");
-
 function texto(valor: string | string[] | undefined): string {
   return typeof valor === "string" ? valor.trim() : "";
 }
 
-type Fila = {
-  readonly id: string;
-  readonly nombre: string;
-  readonly cuit: string;
-  readonly grupo: string;
-  readonly proveedor: boolean;
-  readonly vivos: number;
-  readonly saldos: readonly string[];
-  readonly vencido: boolean;
-};
-
-function Saldos({ fila }: { readonly fila: Fila }) {
+function Saldos({ fila }: { readonly fila: ClienteDelListado }) {
   if (fila.saldos.length === 0) {
     return <span className="text-texto-3">—</span>;
   }
@@ -87,7 +71,7 @@ function Saldos({ fila }: { readonly fila: Fila }) {
         <Importe
           key={s}
           texto={s}
-          {...(fila.vencido ? { className: "[&_span]:text-peligro" } : {})}
+          {...(fila.conVencido ? { className: "[&_span]:text-peligro" } : {})}
         />
       ))}
     </span>
@@ -101,69 +85,16 @@ export default async function Clientes({ searchParams }: PropsListado) {
   const puedeEscribir = CLIENTES.rolesQueEscriben.includes(rol);
   const buscar = texto(parametros.buscar);
   const grupo = texto(parametros.grupo);
-  const [clientes, resumen] = await Promise.all([
-    armado().prisma.cliente.findMany({
-      where: { eliminadoEn: null },
-      select: {
-        id: true,
-        razonSocial: true,
-        nombreCorto: true,
-        cuit: true,
-        proveedores: { where: { eliminadoEn: null }, select: { id: true } },
-        grupo: { select: { id: true, nombre: true } },
-      },
-      orderBy: { razonSocial: "asc" },
-    }),
-    resumenDeClientes(),
-  ]);
-
-  const nombresDeGrupo = new Map<string, string>();
-  for (const { grupo: g } of clientes) {
-    if (g !== null) {
-      nombresDeGrupo.set(g.id, g.nombre);
-    }
-  }
-  const grupos = [...nombresDeGrupo].sort(([, a], [, b]) =>
-    a.localeCompare(b, "es"),
-  );
-  const hayLibres = clientes.some(({ grupo: g }) => g === null);
-
-  const buscado = normal(buscar);
-  const digitos = buscar.replace(/\D/g, "");
-  const filtrados = clientes.filter(
-    (c) =>
-      (grupo === "" ||
-        (grupo === "sin" ? c.grupo === null : c.grupo?.id === grupo)) &&
-      (buscado === "" ||
-        normal(c.razonSocial).includes(buscado) ||
-        normal(c.nombreCorto ?? "").includes(buscado) ||
-        (digitos !== "" && c.cuit.includes(digitos))),
-  );
-  const paginas = Math.max(1, Math.ceil(filtrados.length / POR_PAGINA));
-  const pagina = Math.min(
-    Math.max(1, Number.parseInt(texto(parametros.pagina), 10) || 1),
-    paginas,
-  );
+  const { clientes, total, pagina, paginas, grupos, haySinGrupo } =
+    await listadoDeClientes({
+      buscar,
+      grupo,
+      pagina: Number.parseInt(texto(parametros.pagina), 10) || 1,
+    });
   const vista: Vista = { buscar, grupo, pagina };
   const pedida = ventanaPedida(parametros);
   const filtrado = buscar !== "" || grupo !== "";
 
-  const filas: Fila[] = filtrados
-    .slice((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA)
-    .map((c) => {
-      const datos = resumen.get(c.id);
-      const saldos = textosDe(datos?.cobranza.saldo ?? new Map());
-      return {
-        id: c.id,
-        nombre: c.razonSocial,
-        cuit: formatearCuit(c.cuit),
-        grupo: c.grupo?.nombre ?? "",
-        proveedor: c.proveedores.length > 0,
-        vivos: datos?.vivos ?? 0,
-        saldos,
-        vencido: textosDe(datos?.cobranza.vencido ?? new Map()).length > 0,
-      };
-    });
   const acciones = (id: string) =>
     puedeEscribir ? (
       <div className="flex justify-end gap-0.5">
@@ -247,7 +178,7 @@ export default async function Clientes({ searchParams }: PropsListado) {
                 {nombre}
               </FiltroEnlace>
             ))}
-            {hayLibres ? (
+            {haySinGrupo ? (
               <FiltroEnlace
                 href={enlaceA({ buscar, grupo: "sin", pagina: 1 })}
                 activo={grupo === "sin"}
@@ -258,7 +189,7 @@ export default async function Clientes({ searchParams }: PropsListado) {
           </FilaDeFiltros>
         )}
 
-        {filtrados.length === 0 ? (
+        {total === 0 ? (
           <Vacio
             titulo={
               filtrado
@@ -284,7 +215,7 @@ export default async function Clientes({ searchParams }: PropsListado) {
                   ...(puedeEscribir ? ["Acciones"] : []),
                 ]}
               >
-                {filas.map((fila) => (
+                {clientes.map((fila) => (
                   <tr key={fila.id} className={CLASES_DE_FILA_ENLAZADA}>
                     <td className="w-full max-w-0">
                       <Enlace
@@ -294,11 +225,11 @@ export default async function Clientes({ searchParams }: PropsListado) {
                           "block truncate",
                         )}
                       >
-                        {fila.nombre}
+                        {fila.razonSocial}
                       </Enlace>
                       <span className="block truncate font-mono text-[12px] text-texto-3">
-                        {fila.cuit}
-                        {fila.proveedor ? " · también proveedor" : ""}
+                        {formatearCuit(fila.cuit)}
+                        {fila.esProveedor ? " · también proveedor" : ""}
                       </span>
                     </td>
                     <td className="whitespace-nowrap text-texto-2">
@@ -324,11 +255,13 @@ export default async function Clientes({ searchParams }: PropsListado) {
               </Tabla>
             </div>
             <ListaDeTarjetas>
-              {filas.map((fila) => (
+              {clientes.map((fila) => (
                 <TarjetaDeFila
                   key={fila.id}
                   href={`${ruta}/${fila.id}`}
-                  titulo={<span className="block truncate">{fila.nombre}</span>}
+                  titulo={
+                    <span className="block truncate">{fila.razonSocial}</span>
+                  }
                   derecha={
                     fila.saldos.length === 0 ? undefined : (
                       <span className="shrink-0">
@@ -337,10 +270,10 @@ export default async function Clientes({ searchParams }: PropsListado) {
                     )
                   }
                   accion={acciones(fila.id)}
-                  tono={fila.vencido ? "peligro" : "normal"}
+                  tono={fila.conVencido ? "peligro" : "normal"}
                 >
                   <span className="truncate font-mono text-[12px] text-texto-3">
-                    {fila.cuit}
+                    {formatearCuit(fila.cuit)}
                   </span>
                   <span className="text-[12px] text-texto-2">
                     {[
@@ -354,7 +287,7 @@ export default async function Clientes({ searchParams }: PropsListado) {
               ))}
             </ListaDeTarjetas>
             <Paginas
-              texto={`Página ${pagina} de ${paginas} · ${filtrados.length} en total`}
+              texto={`Página ${pagina} de ${paginas} · ${total} en total`}
               anterior={
                 pagina > 1 ? enlaceA({ ...vista, pagina: pagina - 1 }) : null
               }

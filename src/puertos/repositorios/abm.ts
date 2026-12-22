@@ -242,6 +242,8 @@ export type RepositorioDe<D> = {
   listar(consulta: ConsultaDe<D>): Promise<{
     readonly registros: readonly RegistroDe<D>[];
     readonly total: number;
+    /** La suma de sus importes por moneda, sin paginar; vacía si la entidad no tiene importe. */
+    readonly importes: readonly Importe<Moneda>[];
   }>;
   /** También devuelve uno eliminado: quien llama decide qué hacer con él. */
   buscarPorId(id: string): Promise<RegistroDe<D> | null>;

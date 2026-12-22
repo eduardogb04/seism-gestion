@@ -2,6 +2,7 @@
  * Un gráfico de barras, líneas o ambos. Es SVG
  * dibujado en el servidor con visx: sin JavaScript de cliente, y los colores
  * son clases del tema (`fill-serie-1`, `stroke-borde`...), así cambia con él.
+ * El detalle de cada etiqueta aparece al pasar el mouse, solo con CSS.
  * Para el lector de pantalla, el SVG es una imagen con nombre y los números
  * van en una tabla oculta.
  */
@@ -31,6 +32,8 @@ const COLORES = [
 ] as const;
 
 const ANCHO = 640;
+/** El cuadro con los números que aparece al pasar por una etiqueta. */
+const ANCHO_DEL_DETALLE = 190;
 const ALTO = 260;
 const MARGEN = { arriba: 12, derecha: 12, abajo: 32, izquierda: 88 };
 const NUMERO = new Intl.NumberFormat("es-AR");
@@ -45,12 +48,18 @@ export function Grafico({
   series,
   anchoMinimo,
   formatoDeEje = (valor) => NUMERO.format(valor),
+  conLeyenda = series.length > 1,
+  desdeElFinal = false,
 }: {
   readonly tipo: "barras" | "lineas";
   readonly titulo: string;
   readonly series: readonly Serie[];
   readonly anchoMinimo?: number;
   readonly formatoDeEje?: (valor: number) => string;
+  /** Por defecto, con más de una serie. Se apaga si la pantalla ya la dibuja aparte. */
+  readonly conLeyenda?: boolean;
+  /** Si no entra a lo ancho, arranca corrido hasta lo último (lo más reciente). */
+  readonly desdeElFinal?: boolean;
 }) {
   const etiquetas = [
     ...new Set(series.flatMap(({ puntos }) => puntos.map((p) => p.etiqueta))),
@@ -90,9 +99,10 @@ export function Grafico({
 
   return (
     <figure className="flex flex-col gap-2">
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto" dir={desdeElFinal ? "rtl" : undefined}>
         <svg
           role="img"
+          direction="ltr"
           aria-label={titulo}
           viewBox={`0 0 ${anchoTotal} ${ALTO}`}
           className="h-auto w-full"
@@ -125,9 +135,7 @@ export function Grafico({
                     width={porSerie.bandwidth()}
                     height={Math.abs(y(valor) - y(0))}
                     className={colorDe(posicion).relleno}
-                  >
-                    <title>{`${serie.nombre}, ${etiqueta}: ${textoDe(serie, etiqueta, valor)}`}</title>
-                  </Bar>,
+                  />,
                 ];
               });
             })}
@@ -149,9 +157,7 @@ export function Grafico({
                         cy={y(valor)}
                         r={3}
                         className={colorDe(posicion).relleno}
-                      >
-                        <title>{`${serie.nombre}, ${etiqueta}: ${textoDe(serie, etiqueta, valor)}`}</title>
-                      </circle>
+                      />
                     ))}
                 </Group>
               ),
@@ -179,10 +185,54 @@ export function Grafico({
                 className: "text-texto-suave text-xs",
               }}
             />
+            {etiquetas.map((etiqueta) => (
+              <g key={etiqueta} className="group/dato">
+                <rect
+                  x={(x(etiqueta) ?? 0) - (x.step() - x.bandwidth()) / 2}
+                  y={0}
+                  width={x.step()}
+                  height={alto}
+                  className="fill-texto opacity-0 group-hover/dato:opacity-5"
+                />
+                <foreignObject
+                  x={Math.min(
+                    Math.max(mitad(etiqueta) - ANCHO_DEL_DETALLE / 2, 0),
+                    ancho - ANCHO_DEL_DETALLE,
+                  )}
+                  y={0}
+                  width={ANCHO_DEL_DETALLE}
+                  height={alto}
+                  className="pointer-events-none opacity-0 transition-opacity duration-150 group-hover/dato:opacity-100"
+                >
+                  <div className="rounded-lg border border-borde bg-superficie px-3 py-2 text-xs shadow-flota">
+                    <p className="m-0 mb-1 font-medium text-texto">
+                      {etiqueta}
+                    </p>
+                    {series.map((serie, posicion) => {
+                      const valor = valorDe(serie, etiqueta);
+                      return valor === undefined ? null : (
+                        <p
+                          key={serie.nombre}
+                          className="m-0 flex items-center gap-2 text-texto-2"
+                        >
+                          <span
+                            className={`size-2 rounded-sm ${colorDe(posicion).muestra}`}
+                          />
+                          {serie.nombre}
+                          <span className="cifras ml-auto text-texto">
+                            {textoDe(serie, etiqueta, valor)}
+                          </span>
+                        </p>
+                      );
+                    })}
+                  </div>
+                </foreignObject>
+              </g>
+            ))}
           </Group>
         </svg>
       </div>
-      {series.length > 1 ? (
+      {conLeyenda ? (
         <ul data-leyenda className="flex flex-wrap gap-4 text-sm">
           {series.map(({ nombre, linea }, posicion) => (
             <li key={nombre} className="inline-flex items-center gap-2">

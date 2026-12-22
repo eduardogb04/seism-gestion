@@ -39,6 +39,7 @@ import {
 import { catalogo } from "../../dominio/compartido/errores/catalogo.ts";
 import { nuevoError } from "../../dominio/compartido/errores/error-sistema.ts";
 import { identificadorDesde } from "../../dominio/compartido/identificador.ts";
+import { formatearImporte } from "../../dominio/compartido/importe.ts";
 import {
   leerPeriodo,
   type Periodo,
@@ -50,6 +51,7 @@ import {
   formatearISO,
   type Reloj,
 } from "../../dominio/compartido/reloj.ts";
+import { sumaPorMoneda } from "../../dominio/servicios/avance.ts";
 import type { GeneradorId } from "../../puertos/generador-id.ts";
 import type {
   DatosAbm,
@@ -158,6 +160,8 @@ export type Listado<E extends EntidadAbm> = {
   readonly celdas: Readonly<Record<string, readonly string[]>>;
   /** Cuántos cumplen la búsqueda, en todas las páginas. */
   readonly total: number;
+  /** La suma de los importes por moneda, en todas las páginas: `ARS 1.234,56`. */
+  readonly totales: readonly string[];
   readonly pagina: number;
   readonly paginas: number;
   readonly buscar: string;
@@ -816,7 +820,7 @@ export function crearCasosUsoAbm({
         ({ nombre }) => parametros[nombre] === MARCADA,
       );
       return transaccional.ejecutar(async (repos) => {
-        const { registros, total } = await repos
+        const { registros, total, importes } = await repos
           .abm(definicion.entidad)
           .listar({
             buscaEn: definicion.busqueda.flatMap((columna) => {
@@ -853,6 +857,7 @@ export function crearCasosUsoAbm({
             ]),
           ),
           total,
+          totales: sumaPorMoneda(importes).map(formatearImporte),
           pagina,
           paginas: Math.max(1, Math.ceil(total / REGISTROS_POR_PAGINA)),
           buscar,

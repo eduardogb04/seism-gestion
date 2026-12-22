@@ -1,9 +1,9 @@
 import type { CamposAbm } from "../../../casos-uso/abm/definicion.ts";
+import { hoyISO } from "../../../casos-uso/compartido/hoy.ts";
 import { ACEPTA } from "../../../casos-uso/documentos/documentos.ts";
 import {
   ANIO_FISCAL,
   aDiaFiscal,
-  hoyFiscal,
   ID_FISCAL,
   listarVencimientos,
   mostrarImporteFiscal,
@@ -64,7 +64,7 @@ export default async function ObligacionesFiscales({
 
   const p = await searchParams;
   const { email, rol } = acceso.sesion.usuario;
-  const hoy = hoyFiscal();
+  const hoy = hoyISO();
   const anioPedido = ANIO_FISCAL.safeParse(
     typeof p.anio === "string" ? p.anio : undefined,
   );

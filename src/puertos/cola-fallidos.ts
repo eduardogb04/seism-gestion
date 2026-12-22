@@ -1,7 +1,6 @@
 /**
  * Puerto de la cola de fallidos (F0-25, ADR 0025). *"Nada falla en
- * silencio, y menos la ingesta."* Lo que agotó sus reintentos
- * (`conReintento`, `src/infraestructura/reintento.ts`) queda acá, con su
+ * silencio, y menos la ingesta."* Lo que falló sin remedio queda acá, con su
  * código y lo necesario para volver a intentarlo, hasta que alguien lo
  * resuelve. El panel de salud (F0-26) cuenta los pendientes y lista los más viejos.
  *

@@ -604,6 +604,34 @@ describe("egresos y los tipos de campo que trajeron", () => {
       ]);
     });
 
+    test("el total suma todas las páginas, por moneda, y respeta los filtros", async () => {
+      const centro = await altaDeCentro("Obra de ejemplo");
+      for (let i = 1; i <= 27; i += 1) {
+        await altaDeEgreso(centro, {
+          concepto: `Gasto ${i}`,
+          fecha: "2027-03-10",
+          importe: "10,01",
+        });
+      }
+      await altaDeEgreso(centro, {
+        concepto: "En dólares",
+        fecha: "2027-03-11",
+        importe: "20,00",
+        importeMoneda: "USD",
+      });
+      const listar = (parametros: Record<string, string>) =>
+        casos().listar(EGRESOS, { mes: "2027-03", ...parametros });
+
+      const primera = await listar({});
+      expect(primera.registros).toHaveLength(25);
+      expect(primera.totales).toEqual(["ARS 270,27", "USD 20,00"]);
+      expect((await listar({ pagina: "2" })).totales).toEqual(primera.totales);
+      expect((await listar({ buscar: "dólares" })).totales).toEqual([
+        "USD 20,00",
+      ]);
+      expect((await listar({ mes: "2027-04" })).totales).toEqual([]);
+    });
+
     test("los egresos dados de baja no cuentan en el listado", async () => {
       const [septiembre] = (await casos().listar(EGRESOS, { fecha: "2026-09" }))
         .registros;

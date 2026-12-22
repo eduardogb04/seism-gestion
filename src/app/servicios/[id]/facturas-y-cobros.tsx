@@ -14,7 +14,6 @@ import type {
   CobroVisible,
 } from "../../../casos-uso/servicios/cobros.ts";
 import type { FacturaListada } from "../../../casos-uso/servicios/facturas.ts";
-import { sumarPorMoneda } from "../../_plata/importes-escritos.ts";
 import { ChipVencida } from "../../_plata/piezas.tsx";
 import { clasesDeBoton } from "../../_ui/boton.tsx";
 import { cn } from "../../_ui/cn.ts";
@@ -323,23 +322,21 @@ function FilaDeFactura({
 export function FacturasYCobros({
   facturas,
   cobranza,
+  totales,
+  saldos,
   ruta,
   puedeFacturar,
   puedeCobrar,
 }: {
   readonly facturas: readonly FacturaListada[];
   readonly cobranza: readonly CobranzaDeFactura[];
+  /** El pie: total con IVA y saldo, una línea por moneda. */
+  readonly totales: readonly string[];
+  readonly saldos: readonly string[];
   readonly ruta: string;
   readonly puedeFacturar: boolean;
   readonly puedeCobrar: boolean;
 }) {
-  const totales = sumarPorMoneda(facturas.map(({ total }) => total));
-  const saldos = sumarPorMoneda(
-    facturas.map(
-      ({ id, total }) =>
-        cobranza.find(({ facturaId }) => facturaId === id)?.saldo ?? total,
-    ),
-  );
   return (
     <div className="flex flex-col gap-2">
       <div

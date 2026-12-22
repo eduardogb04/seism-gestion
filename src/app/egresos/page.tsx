@@ -15,6 +15,7 @@ import {
   sinArchivoDelComprobante,
 } from "../../casos-uso/abm/egresos.ts";
 import { PROVEEDORES } from "../../casos-uso/abm/proveedores.ts";
+import { hoyISO } from "../../casos-uso/compartido/hoy.ts";
 import { armado } from "../../infraestructura/arranque/armado.ts";
 import {
   generarPendientes,
@@ -22,9 +23,7 @@ import {
 } from "../../server/gastos-recurrentes.ts";
 import { precargaDeEgreso } from "../../server/obligaciones.ts";
 import { prepararGastoBancario } from "../../server/operaciones/bancos.ts";
-import { hoyISO } from "../_inicio/formato.ts";
 import { EncabezadoDePlata } from "../_plata/encabezado-de-plata.tsx";
-import { centavosDe, montoDe } from "../_plata/importes-escritos.ts";
 import {
   Importe,
   ListaDeTarjetas,
@@ -245,12 +244,6 @@ export default async function Egresos({ searchParams }: PropsListado) {
     };
   });
 
-  const porMoneda = new Map<string, bigint>();
-  for (const { importe } of filas) {
-    const moneda = importe.split(" ")[0] ?? "";
-    porMoneda.set(moneda, (porMoneda.get(moneda) ?? 0n) + centavosDe(importe));
-  }
-
   const conVentana = (clave: "editar" | "baja", id: string) =>
     enlace(ruta, vista, { clave, valor: id });
   const ordenable = (texto: string, columna: string) =>
@@ -463,11 +456,14 @@ export default async function Egresos({ searchParams }: PropsListado) {
               }
             />
             <Totales
-              renglones={[...porMoneda].map(([moneda, centavos]) => ({
-                etiqueta: `Total ${moneda}${paginas > 1 ? " de esta página" : ""}`,
-                valor: `${moneda} ${montoDe(centavos)}`,
-                dato: `data-total-${moneda.toLowerCase()}`,
-              }))}
+              renglones={listado.totales.map((valor) => {
+                const moneda = valor.slice(0, 3);
+                return {
+                  etiqueta: `Total ${moneda}`,
+                  valor,
+                  dato: `data-total-${moneda.toLowerCase()}`,
+                };
+              })}
             />
           </>
         )}

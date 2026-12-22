@@ -8,7 +8,7 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { hoyISO } from "../app/_inicio/formato.ts";
+import { hoyISO } from "../casos-uso/compartido/hoy.ts";
 import {
   nombreDelPeriodo,
   periodosHastaHoy,

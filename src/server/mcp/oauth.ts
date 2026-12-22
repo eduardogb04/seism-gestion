@@ -6,8 +6,9 @@
  * su hash. Esta capa no sabe de Next ni de Prisma: habla con un `AlmacenOauth`.
  */
 
-import { createHash, randomBytes } from "node:crypto";
+import { createHash } from "node:crypto";
 import type { Rol } from "../../puertos/repositorios/usuarios.ts";
+import { hashDeToken, nuevoToken } from "../subidas-nucleo.ts";
 
 export const DURACION_CODIGO_MS = 10 * 60_000;
 export const DURACION_ACCESO_S = 60 * 60;
@@ -91,14 +92,6 @@ const mal = (
   ok: false,
   error: { error, descripcion },
 });
-
-export function hashDeToken(valor: string): string {
-  return createHash("sha256").update(valor).digest("hex");
-}
-
-export function tokenAleatorio(): string {
-  return randomBytes(32).toString("base64url");
-}
 
 /** PKCE S256: base64url(sha256(verificador)). */
 export function desafioDe(verificador: string): string {
@@ -301,7 +294,7 @@ export async function emitirCodigo(
   usuarioId: string,
   ahora: Date,
 ): Promise<string> {
-  const codigo = tokenAleatorio();
+  const codigo = nuevoToken();
   await almacen.guardarCodigo({
     hash: hashDeToken(codigo),
     clienteId: pedido.cliente.id,
@@ -328,8 +321,8 @@ async function emitirPar(
   resource: string,
   ahora: Date,
 ): Promise<RespuestaDeToken> {
-  const acceso = tokenAleatorio();
-  const renovacion = tokenAleatorio();
+  const acceso = nuevoToken();
+  const renovacion = nuevoToken();
   const base = {
     clienteId,
     usuarioId,

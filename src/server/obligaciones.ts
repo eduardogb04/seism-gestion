@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { nombreDeMoneda } from "../casos-uso/abm/definicion.ts";
+import { hoyISO } from "../casos-uso/compartido/hoy.ts";
 import { nombreDeJurisdiccion } from "../dominio/compartido/fiscal.ts";
 import {
   crearImporte,
@@ -12,15 +13,6 @@ import { leerImpuestosDelMes } from "./impuestos.ts";
 
 export const ANIO_FISCAL = z.coerce.number().int().min(1900).max(9998);
 export const ID_FISCAL = z.uuid();
-
-export function hoyFiscal(): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Argentina/Buenos_Aires",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
-}
 
 export const fechaFiscal = (dia: string) => new Date(`${dia}T00:00:00Z`);
 export const aDiaFiscal = (fecha: Date) => fecha.toISOString().slice(0, 10);
@@ -146,7 +138,7 @@ export async function precargaDeEgreso(id: string) {
     vencimiento: v,
     escrito: {
       concepto: `${v.obligacion.nombre} · ${v.periodo}`,
-      fecha: hoyFiscal(),
+      fecha: hoyISO(),
       vencimiento: aDiaFiscal(v.fecha),
       ...(centro === null ? {} : { centroCostoId: centro.id }),
       ...(proveedor === undefined ? {} : { proveedorId: proveedor.id }),

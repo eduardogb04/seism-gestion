@@ -4,6 +4,7 @@
  * que la abren están en la barra de acciones de cada panel.
  */
 
+import { hoyISO } from "../../../casos-uso/compartido/hoy.ts";
 import type { DetalleDeServicio } from "../../../casos-uso/servicios/servicios.ts";
 import { Boton } from "../../_ui/boton.tsx";
 import { CampoTexto } from "../../_ui/campo-texto.tsx";
@@ -19,9 +20,7 @@ export function VentanaDeTransicion({
   readonly destino: string;
   readonly rutaAlCerrar: string;
 }) {
-  const hoy = new Date().toLocaleDateString("en-CA", {
-    timeZone: "America/Argentina/Buenos_Aires",
-  });
+  const hoy = hoyISO();
   const opcion = transiciones.find(({ valor }) => valor === destino);
   return opcion === undefined ? null : (
     <Ventana titulo={opcion.etiqueta} rutaAlCerrar={rutaAlCerrar}>

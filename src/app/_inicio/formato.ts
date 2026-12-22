@@ -1,3 +1,5 @@
+import { diasHasta, ZONA_DEL_NEGOCIO } from "../../casos-uso/compartido/hoy.ts";
+
 /** `ARS 1.250.000,00` → moneda y número por separado, para dibujarlos con distinto peso. */
 export function partirImporte(valor: string): {
   moneda: string;
@@ -10,21 +12,6 @@ export function partirImporte(valor: string): {
 /** Sin centavos para los números grandes de las tarjetas. */
 export function sinCentavos(numero: string): string {
   return numero.replace(/,\d{2}$/, "");
-}
-
-const ZONA = "America/Argentina/Catamarca";
-
-export function hoyISO(): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: ZONA }).format(
-    new Date(),
-  );
-}
-
-/** Días entre hoy y una fecha `aaaa-mm-dd` (negativo si ya pasó). */
-export function diasHasta(fecha: string): number {
-  const a = Date.parse(`${hoyISO()}T00:00:00Z`);
-  const b = Date.parse(`${fecha.slice(0, 10)}T00:00:00Z`);
-  return Math.round((b - a) / 86_400_000);
 }
 
 export function distancia(fecha: string): string {
@@ -50,7 +37,7 @@ export function saludo(): string {
     new Intl.DateTimeFormat("en-GB", {
       hour: "numeric",
       hour12: false,
-      timeZone: ZONA,
+      timeZone: ZONA_DEL_NEGOCIO,
     }).format(new Date()),
   );
   return hora < 13 ? "Buen día" : hora < 20 ? "Buenas tardes" : "Buenas noches";
@@ -61,7 +48,7 @@ export function fechaLarga(): string {
     weekday: "long",
     day: "numeric",
     month: "long",
-    timeZone: ZONA,
+    timeZone: ZONA_DEL_NEGOCIO,
   }).format(new Date());
   return texto.charAt(0).toUpperCase() + texto.slice(1);
 }

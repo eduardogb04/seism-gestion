@@ -20,6 +20,7 @@ import {
 } from "../../casos-uso/abm/definicion.ts";
 import { TIPOS_DE_SERVICIO } from "../../casos-uso/abm/tipos-de-servicio.ts";
 import { nombreDeFila } from "../../casos-uso/compartido/filas-escritas.ts";
+import { hoyISO } from "../../casos-uso/compartido/hoy.ts";
 import { AJUSTES } from "../../casos-uso/servicios/ajustes.ts";
 import {
   CAMPOS_DE_HITO,
@@ -1199,9 +1200,7 @@ export const destildarHitoConMotivo = definirOperacion({
     { actor },
     { servicioId, clienteId, hitoId, texto: hito, motivo },
   ) {
-    const hoy = new Date().toLocaleDateString("en-CA", {
-      timeZone: "America/Argentina/Buenos_Aires",
-    });
+    const hoy = hoyISO();
     await armado().planificacion.cambiarRealizadoDeHito(actor, hitoId, false);
     await armado().sucesos.crear(
       actor,

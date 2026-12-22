@@ -30,13 +30,16 @@ export function rechazoDeMensaje(mensaje: string): RechazoPorCampos {
   return new RechazoPorCampos({ _: mensaje });
 }
 
+/** El valor en JSON, con los `bigint` como texto. */
+export function enJson(valor: unknown): string {
+  return JSON.stringify(valor, (_clave, v: unknown) =>
+    typeof v === "bigint" ? v.toString() : v,
+  );
+}
+
 /** JSON plano: `bigint` como texto, fechas ISO, sin clases ni marcas. */
-export function jsonPlano<T>(valor: T): unknown {
-  return JSON.parse(
-    JSON.stringify(valor, (_clave, v: unknown) =>
-      typeof v === "bigint" ? v.toString() : v,
-    ),
-  ) as unknown;
+export function jsonPlano(valor: unknown): unknown {
+  return JSON.parse(enJson(valor)) as unknown;
 }
 
 /** `aaaa-mm`. */

@@ -165,11 +165,6 @@ export function rangoDelPeriodo(periodo: Periodo): {
   return { desde: `${periodo.desde}-01`, hasta: `${siguiente}-01` };
 }
 
-/** El mes que sigue a `mes` (`AAAA-MM`). */
-export function mesSiguiente(mes: string): string {
-  return mesDe(mes, 1);
-}
-
 function nombreDe(mes: string): {
   readonly nombre: string;
   readonly anio: string;

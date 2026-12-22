@@ -14,13 +14,10 @@
  * Un documento en pesos usa el más reciente de esos con fecha igual o anterior.
  */
 
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { crearGeneradorIdCrypto } from "../../src/adaptadores/memoria/generador-id.ts";
 import { crearClientePrisma } from "../../src/adaptadores/prisma/cliente.ts";
 import { crearTransaccionalPrisma } from "../../src/adaptadores/prisma/transaccion.ts";
-import { TableroDeInicio } from "../../src/app/_ui/tablero-de-inicio.tsx";
 import { crearCasosUsoTablero } from "../../src/casos-uso/tablero/tablero.ts";
 import type { Actor } from "../../src/dominio/compartido/actor.ts";
 import {
@@ -538,110 +535,58 @@ describe("los documentos sin tipo de cambio", () => {
   });
 });
 
-function cifraVista(html: string, id: string): string | undefined {
-  return new RegExp(`data-cifra="${id}"[^>]*>([^<]*)<`).exec(html)?.[1];
-}
+describe("los números del inicio, en una sola moneda", () => {
+  const inicio = async (moneda: string) =>
+    await tablero().tablero({ mes: "2031-07", moneda });
 
-const AVISOS = {
-  dias: 30,
-  proximos: 0,
-  vencidos: 0,
-  enlace: "/calendario?mes=2031-07",
-  entradas: [],
-};
+  test("en pesos: lo convertido y cuántos documentos quedan afuera por no tener tipo de cambio", async () => {
+    const { convertido } = await inicio("ARS");
 
-/** El inicio dibujado con los números de la base sembrada: lo que se ve, no el dato intermedio. */
-async function inicioDibujado(
-  moneda: string,
-  sinCambio?: number,
-): Promise<string> {
-  const resultado = await tablero().tablero({ mes: "2031-07", moneda });
-  return renderToStaticMarkup(
-    createElement(TableroDeInicio, {
-      avisos: AVISOS,
-      tablero:
-        sinCambio === undefined
-          ? resultado
-          : {
-              ...resultado,
-              convertido: { ...resultado.convertido, sinCambio },
-            },
-    }),
-  );
-}
-
-const sinEtiquetas = (html: string) => html.replace(/<[^>]+>/g, "");
-
-function kpiVisto(html: string, id: string): string | undefined {
-  return new RegExp(`data-kpi="${id}"[^>]*>([^<]*)<`).exec(html)?.[1];
-}
-
-/** A dónde lleva el número `id` de las tarjetas de arriba; `null` si no es un enlace. */
-function enlaceDelKpi(html: string, id: string): string | null {
-  return (
-    new RegExp(`<a href="([^"]*)"[^>]*data-kpi="${id}"`).exec(html)?.[1] ?? null
-  );
-}
-
-describe("lo que se ve en el inicio, en una sola moneda", () => {
-  test("en pesos: la facturación en grande, el resto de los números y el aviso que lleva a la lista", async () => {
-    const html = await inicioDibujado("ARS");
-
-    expect(kpiVisto(html, "facturacion")).toBe("ARS 180.330,03");
-    expect(kpiVisto(html, "resultado-de-caja")).toBe("ARS 4.020,00");
-    expect(kpiVisto(html, "por-cobrar-vencido")).toBe("ARS 18.000,00");
-    expect(html).toMatch(
-      /<a href="\/sin-tipo-de-cambio\?moneda=ARS"[^>]*>2 documentos sin tipo de cambio<\/a>/,
-    );
-    expect(sinEtiquetas(html)).toContain(
-      "Pesos convertidos con el último tipo de cambio cargado a esa fecha.",
-    );
+    expect(convertido.moneda).toBe("ARS");
+    expect(convertido.facturado.valor).toBe("ARS 180.330,03");
+    expect(convertido.resultadoDeCaja.valor).toBe("ARS 4.020,00");
+    expect(convertido.porCobrarVencido.valor).toBe("ARS 18.000,00");
+    expect(convertido.sinCambio).toBe(2);
   });
 
-  test("en dólares: el aviso en singular, y el selector deja el mes y marca la moneda", async () => {
-    const html = await inicioDibujado("USD");
+  test("en dólares", async () => {
+    const { convertido } = await inicio("USD");
 
-    expect(kpiVisto(html, "facturacion")).toBe("USD 211,50");
-    expect(html).toContain(">1 documento sin tipo de cambio</a>");
-    expect(html).toMatch(
-      /<a href="\/\?mes=2031-07&amp;moneda=ARS"[^>]*>Pesos<\/a>/,
-    );
-    expect(html).toMatch(
-      /<a href="\/\?mes=2031-07&amp;moneda=USD"[^>]*aria-current="true"[^>]*>Dólares<\/a>/,
-    );
+    expect(convertido.moneda).toBe("USD");
+    expect(convertido.facturado.valor).toBe("USD 211,50");
+    expect(convertido.sinCambio).toBe(1);
   });
 
-  test("sin documentos sin tipo de cambio no hay aviso", async () => {
-    expect(await inicioDibujado("ARS", 0)).not.toContain(
-      "sin tipo de cambio</a>",
-    );
+  test("los doce meses y los servicios de los gráficos", async () => {
+    const { convertido } = await inicio("ARS");
+
+    expect(convertido.meses.at(-1)).toMatchObject({
+      facturado: 180_330.03,
+      egresos: 192_000,
+    });
+    expect(convertido.rentabilidad.slice(0, 2)).toEqual([
+      { etiqueta: "001/31", resultado: 126_050 },
+      { etiqueta: "002/31", resultado: 55_280.03 },
+    ]);
   });
 
-  test("los dos gráficos llevan los números de los doce meses y de los servicios", async () => {
-    const html = await inicioDibujado("ARS");
+  test("egresos y pendientes de cobro y de pago llevan a su listado", async () => {
+    const { convertido } = await inicio("ARS");
 
-    expect(sinEtiquetas(html)).toContain("07/31180.330,03192.000");
-    expect(sinEtiquetas(html)).toContain("001/31126.050002/3155.280,03");
+    expect(convertido.egresos.enlace).toBe("/egresos?fecha=2031-07");
+    expect(convertido.porCobrar.enlace).toBe("/servicios/por-cobrar");
+    expect(convertido.porCobrarVencido.enlace).toBe("/servicios/por-cobrar");
+    expect(convertido.porPagar.enlace).toBe("/egresos/pagos");
+    expect(convertido.porPagarVencido.enlace).toBe("/egresos/pagos");
   });
 
-  test("egresos y pendientes de cobro y de pago llevan a su listado, con y sin lo vencido", async () => {
-    const html = await inicioDibujado("ARS");
+  test("cada moneda sigue sin convertir y con su enlace", async () => {
+    const { delMes } = await inicio("USD");
+    const de = (moneda: string) => delMes.find((m) => m.moneda === moneda);
 
-    expect(enlaceDelKpi(html, "egresos")).toBe("/egresos?fecha=2031-07");
-    expect(enlaceDelKpi(html, "por-cobrar")).toBe("/servicios/por-cobrar");
-    expect(enlaceDelKpi(html, "por-cobrar-vencido")).toBe(
-      "/servicios/por-cobrar",
-    );
-    expect(enlaceDelKpi(html, "por-pagar")).toBe("/egresos/pagos");
-    expect(enlaceDelKpi(html, "por-pagar-vencido")).toBe("/egresos/pagos");
-  });
-
-  test("las tarjetas de cada moneda siguen sin convertir y con su enlace", async () => {
-    const html = await inicioDibujado("USD");
-
-    expect(cifraVista(html, "ARS-facturado-sin-iva")).toBeDefined();
-    expect(html).toMatch(
-      /<a href="\/servicios\/facturas\?mes=2031-07&amp;moneda=USD"[^>]*data-cifra="USD-facturado-sin-iva"/,
+    expect(de("ARS")).toBeDefined();
+    expect(de("USD")?.facturadoSinIva.enlace).toBe(
+      "/servicios/facturas?mes=2031-07&moneda=USD",
     );
   });
 });

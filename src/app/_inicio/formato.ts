@@ -76,10 +76,3 @@ export function variacion(actual: number, anterior: number): number | null {
   if (anterior === 0) return null;
   return Math.round(((actual - anterior) / Math.abs(anterior)) * 100);
 }
-
-export function compacto(n: number): string {
-  return new Intl.NumberFormat("es-AR", {
-    notation: "compact",
-    maximumFractionDigits: 1,
-  }).format(n);
-}

@@ -40,7 +40,6 @@ Este archivo entero y todo `docs/adr/` es demasiado para leer en cada tarea (M-0
 | `main`, ramas, el ruleset de GitHub | *Rama principal protegida* |
 | Next.js, variables de entorno, `src/app`, `src/instrumentation.ts` | *Next.js y entorno* |
 | `Dockerfile`, `.dockerignore`, `scripts/imagen.ts` | *Imagen Docker* |
-| `infra/`, el servidor del ensayo, Oracle | *El servidor del ensayo (Oracle)* |
 | `prisma/`, `schema.prisma`, una migración, `docker-compose.yml` (Postgres) | *Base de datos* |
 | `Identificador<Marca>`, `CodigoLegible` | *Identificadores* |
 | Un test nuevo, o dónde va | *Testing: en qué nivel va cada cosa* |
@@ -285,37 +284,6 @@ Decisiones y porqués en el ADR 0007. En corto:
   (o dejá que lo haga el check `ci`, que los corre igual), y si cambia algo de lo de arriba,
   actualizá esta sección y el ADR.
 
-## El servidor del ensayo (Oracle)
-
-F0-12. El deploy de Fase 0 va a una instancia **Oracle Always Free** (AMD micro, 1 GB de RAM). Es
-una **prueba de habitabilidad, no de carga**, y se rige por tres reglas del diseño:
-
-- **Nada que no esté en git o en un respaldo externo vive ahí.** Oracle recupera las instancias con
-  uso bajo sostenido; si un martes apaga la nuestra, se perdió una máquina, no información.
-- **La máquina nunca compila.** Con 1 GB de RAM el build se queda sin memoria: CI construye la
-  imagen y el servidor solo la corre.
-- **El servidor no se toca a mano.** Todo lo que hay ahí lo puso `infra/oracle/bootstrap.sh`. Si
-  hace falta algo nuevo en la instancia, se agrega **al script**, no por SSH.
-
-`infra/oracle/bootstrap.sh` deja una instancia recién creada lista para correr contenedores:
-sistema actualizado, 2 GB de swap, usuario `deploy` sin contraseña con `sudo` limitado a
-`/usr/bin/docker`, SSH solo por clave `ed25519`, el puerto 80 abierto en el firewall local de la
-imagen, journald con rotación, y Docker con su plugin `compose`. Corre **solo en Ubuntu** (en otra
-imagen se niega a arrancar) y es **idempotente**: termina imprimiendo `Cambios aplicados: N`, y la
-segunda corrida tiene que decir `0`. Decisiones y porqués: `docs/adr/0013-bootstrap-de-la-instancia-oracle.md`.
-Paso a paso para una persona: `RUNBOOK.md`, sección 4.
-
-Lo que hace falta saber si tu tarea toca el servidor:
-
-- **Allá los comandos van con `sudo docker …`** (y `sudo docker compose …`): `deploy` no está en el
-  grupo `docker`, a propósito (ADR 0013).
-- **Ni una IP, usuario, clave ni dato real en el script:** parámetros y valores de ejemplo. El repo
-  es público.
-- **La lista de seguridad de la VCN no la toca el script** (es la consola de Oracle): abre 22 y 80
-  **solo desde una IP**, y es un paso del RUNBOOK.
-- **Nada de esto lo prueba CI:** no hay instancia contra la cual correrlo. Se prueba a mano y se
-  registra en `docs/ensayos/`, con la plantilla `docs/ensayos/PLANTILLA-oracle-bootstrap.md`.
-  **El ensayo todavía no se hizo:** la instancia no existe.
 
 ## Base de datos
 
@@ -990,18 +958,6 @@ para no esperar el intervalo real, y afirmando la expresión real aparte. Si el 
 que la imagen no tiene, `npm run imagen:prueba` lo detecta (el worker no arranca). Dos réplicas del
 worker correrían cada job dos veces: en Fase 0 hay una sola (ADR 0025).
 
-**...una llamada con reintento (F0-25).** Con `conReintento(fn, politica)` de
-`src/infraestructura/reintento.ts`, armado una vez con `crearConReintento({ cola, log })` (la cola
-de fallidos sale de `arranque/`). `politica`: `origen` (quién falla, por ejemplo
-`ingesta.correo`), `carga` (un objeto JSON con lo necesario para reintentar a mano; **nunca un
-secreto**: queda en la base) y, si hace falta, `intentos` (3 por defecto) y `esperas`
-(`[1000, 10000, 60000]` ms por defecto). Si agota: queda una fila en `fallidos` con el código del
-último error, se loguea con `INF-0002` y **se relanza** `INF-0002`: el que llama se entera siempre.
-No lo envuelvas en un `catch` que siga como si nada. En el test, pasá `esperar` en la política
-para no dormir y afirmá la secuencia de esperas. El aviso al administrador sale por `avisar` (M-05, ADR 0030):
-`crearConReintento({ cola, log, avisar })`, con `avisar` armado en `arranque/avisos.ts`; si `avisar`
-lanza, se loguea con su código y `conReintento` relanza igual `INF-0002`.
-
 **...un caso de uso que escribe (F0-33, ADR 0029).** Es imposible escribir sin identidad, y lo
 obliga el compilador, no la disciplina:
 
@@ -1188,7 +1144,6 @@ prisma.config.ts     configuración de la CLI de Prisma: rutas y DATABASE_URL
 docker-compose.yml   servicios locales: Postgres 16, MinIO y minio-init (el bucket; F0-27) y, detrás de perfiles, la app para el e2e (`e2e`) y el worker (`worker`, F0-25)
 Dockerfile           imagen multi-stage de la app y del worker (F0-25: otro comando, misma imagen) · .dockerignore
 docs/                arquitectura.md (capas y límites) · convenciones-base.md (migraciones) · adr/ · ensayos/ (registro de cada ensayo de deploy)
-infra/               oracle/bootstrap.sh (levanta la instancia del ensayo, F0-12) · servidor/ (compose del servidor, F0-13)
 .github/             workflows/ci.yml (el check `ci` y el job `publicar`) · CODEOWNERS · dependabot.yml
 ```
 

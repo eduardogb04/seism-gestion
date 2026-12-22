@@ -5,7 +5,6 @@ import type { LineaDeAvance } from "../../../casos-uso/servicios/cobros.ts";
 import type { CotizacionListada } from "../../../casos-uso/servicios/cotizaciones.ts";
 import { ETIQUETAS_DE_ESTADO } from "../../../casos-uso/servicios/formulario.ts";
 import type { DetalleDeServicio } from "../../../casos-uso/servicios/servicios.ts";
-import type { Accion } from "../../_ui/panel.tsx";
 import type { TarjetaKpi } from "../../_ui/tarjeta-kpi.tsx";
 
 export type Parametros = Readonly<
@@ -49,26 +48,6 @@ export function cotizacionVigente(
       mayor === null || cotizacion.version > mayor.version ? cotizacion : mayor,
     null,
   );
-}
-
-/**
- * Los cambios de etapa que ofrece el servicio, para la barra de acciones: el
- * `principal` (si lo hay) sale aparte y el resto va a las salidas.
- */
-export function transicionesDelPanel(
-  { transiciones }: DetalleDeServicio,
-  ruta: string,
-  principal?: string,
-): { readonly principal: Accion | null; readonly salidas: readonly Accion[] } {
-  const accion = ({ valor, etiqueta }: (typeof transiciones)[number]) => ({
-    texto: etiqueta,
-    href: `${ruta}?pasar=${valor}`,
-  });
-  const elegida = transiciones.find(({ valor }) => valor === principal);
-  return {
-    principal: elegida === undefined ? null : accion(elegida),
-    salidas: transiciones.filter((otra) => otra !== elegida).map(accion),
-  };
 }
 
 /** Lo facturado (con IVA) y lo cobrado, por moneda y sin convertir: con más de una moneda, va en el título para que las tarjetas no se repitan. */

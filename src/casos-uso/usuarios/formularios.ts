@@ -16,7 +16,6 @@ import {
   type Identificador,
   identificadorDesde,
 } from "../../dominio/compartido/identificador.ts";
-import type { Rol } from "../../puertos/repositorios/usuarios.ts";
 import { ROLES } from "./roles.ts";
 
 /** El largo máximo de un email (RFC 5321): más que eso no es un email. */
@@ -36,35 +35,6 @@ function leer<T>(esquema: z.ZodType<T>, valor: unknown, campo: string): T {
   return leido.data;
 }
 
-export function datosDeAlta(entrada: {
-  readonly nombre: unknown;
-  readonly email: unknown;
-  readonly rol: unknown;
-}): { readonly nombre: string; readonly email: string; readonly rol: Rol } {
-  return {
-    nombre: leer(esquemaNombre, entrada.nombre, "nombre"),
-    email: leer(esquemaEmail, entrada.email, "email"),
-    rol: leer(esquemaRol, entrada.rol, "rol"),
-  };
-}
-
-/** Lo que se edita de un usuario: su nombre y su rol (el email no se cambia). */
-export function datosDeEdicion(entrada: {
-  readonly usuarioId: unknown;
-  readonly nombre: unknown;
-  readonly rol: unknown;
-}): {
-  readonly usuarioId: Identificador<"Usuario">;
-  readonly nombre: string;
-  readonly rol: Rol;
-} {
-  return {
-    usuarioId: datosDeUsuario(entrada),
-    nombre: leer(esquemaNombre, entrada.nombre, "nombre"),
-    rol: leer(esquemaRol, entrada.rol, "rol"),
-  };
-}
-
 /** El id del usuario sobre el que se actúa (revocar, reactivar). */
 export function datosDeUsuario(entrada: {
   readonly usuarioId: unknown;
@@ -72,14 +42,4 @@ export function datosDeUsuario(entrada: {
   return identificadorDesde<"Usuario">(
     leer(esquemaUsuarioId, entrada.usuarioId, "usuarioId"),
   );
-}
-
-export function datosDeCambioDeRol(entrada: {
-  readonly usuarioId: unknown;
-  readonly rol: unknown;
-}): { readonly usuarioId: Identificador<"Usuario">; readonly rol: Rol } {
-  return {
-    usuarioId: datosDeUsuario(entrada),
-    rol: leer(esquemaRol, entrada.rol, "rol"),
-  };
 }

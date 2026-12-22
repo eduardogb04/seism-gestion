@@ -15,7 +15,7 @@ import {
   type Importe,
   type Moneda,
 } from "../compartido/importe.ts";
-import { restarEnMoneda, sumarEnMoneda } from "../compartido/saldo.ts";
+import { restarEnMoneda } from "../compartido/saldo.ts";
 
 export const CLASES_DE_AJUSTE = ["recargo", "descuento"] as const;
 export type ClaseDeAjuste = (typeof CLASES_DE_AJUSTE)[number];
@@ -90,25 +90,6 @@ export function excesoDeDescuento<M extends Moneda>(
   saldo: Importe<M>,
 ): Importe<M> {
   return crearImporte(saldo.centavos < 0n ? -saldo.centavos : 0n, saldo.moneda);
-}
-
-/** El total de los recargos aprobados que todavía no se facturaron, en `moneda`. */
-export function recargosSinFacturar(
-  ajustes: readonly AjusteParaCuentas[],
-  moneda: Moneda,
-): Importe<Moneda> {
-  let suma = crearImporte(0n, moneda);
-  for (const ajuste of ajustes) {
-    if (
-      ajuste.clase === "recargo" &&
-      ajuste.estado === "aprobado" &&
-      !ajuste.facturado &&
-      ajuste.importe.moneda === moneda
-    ) {
-      suma = sumarEnMoneda(suma, ajuste.importe);
-    }
-  }
-  return suma;
 }
 
 /**

@@ -28,8 +28,6 @@ export type GrupoDeResumen = {
   readonly items: readonly ItemDeResumen[];
 };
 
-/** Cuántos mails por día admite el plan gratis de Resend. */
-export const TOPE_DIARIO_DEL_PLAN = 100;
 /** Con este número de envíos en el día el job se frena y avisa. */
 export const TOPE_DIARIO_DE_SEGURIDAD = 90;
 

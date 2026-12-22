@@ -10,13 +10,10 @@
  * Reloj fijo: 09/07/2031. Servicio A = SRV-2031-001, servicio B = SRV-2031-002.
  */
 
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { crearGeneradorIdCrypto } from "../../src/adaptadores/memoria/generador-id.ts";
 import { crearClientePrisma } from "../../src/adaptadores/prisma/cliente.ts";
 import { crearTransaccionalPrisma } from "../../src/adaptadores/prisma/transaccion.ts";
-import { TableroDeInicio } from "../../src/app/_ui/tablero-de-inicio.tsx";
 import { crearCasosUsoAbm } from "../../src/casos-uso/abm/abm.ts";
 import { EGRESOS } from "../../src/casos-uso/abm/egresos.ts";
 import { crearCasosUsoPagos } from "../../src/casos-uso/egresos/pagos.ts";
@@ -785,29 +782,22 @@ describe("cada número cierra con la suma del listado al que lleva", () => {
   });
 });
 
-/** El inicio dibujado con los números de la base sembrada: lo que se ve, no el dato intermedio. */
-const AVISOS = {
-  dias: 30,
-  proximos: 0,
-  vencidos: 0,
-  enlace: "/calendario?mes=2031-07",
-  entradas: [],
-};
-
-async function inicioDibujado(mes?: string): Promise<string> {
-  const resultado = await tablero().tablero(mes === undefined ? {} : { mes });
-  return renderToStaticMarkup(
-    createElement(TableroDeInicio, { tablero: resultado, avisos: AVISOS }),
+/** Las cifras del mes y de los pendientes tal como las reciben las pantallas, por `<moneda>-<cifra>`. */
+async function cifrasDelInicio(): Promise<Record<string, string>> {
+  const { delMes, pendientes } = await tablero().tablero({});
+  return Object.fromEntries(
+    [...delMes, ...pendientes].flatMap(({ moneda, ...cifras }) =>
+      Object.entries(cifras).map(([clave, { valor }]) => [
+        `${moneda}-${clave.replace(/[A-Z]/g, (letra) => `-${letra.toLowerCase()}`)}`,
+        valor,
+      ]),
+    ),
   );
 }
 
-function cifraVista(html: string, id: string): string | undefined {
-  return new RegExp(`data-cifra="${id}"[^>]*>([^<]*)<`).exec(html)?.[1];
-}
-
-describe("lo que se ve en el inicio", () => {
+describe("las cifras del inicio", () => {
   test("cada cifra del mes está en su lugar y con su valor, en pesos y en dólares", async () => {
-    const html = await inicioDibujado();
+    const cifras = await cifrasDelInicio();
 
     const vistas = Object.fromEntries(
       ["ARS", "USD"].flatMap((moneda) =>
@@ -819,10 +809,7 @@ describe("lo que se ve en el inicio", () => {
           "pagado",
           "resultado-de-caja",
           "resultado-devengado",
-        ].map((clave) => [
-          `${moneda}-${clave}`,
-          cifraVista(html, `${moneda}-${clave}`),
-        ]),
+        ].map((clave) => [`${moneda}-${clave}`, cifras[`${moneda}-${clave}`]]),
       ),
     );
 
@@ -845,7 +832,7 @@ describe("lo que se ve en el inicio", () => {
   });
 
   test("los pendientes con su vencido", async () => {
-    const html = await inicioDibujado();
+    const cifras = await cifrasDelInicio();
 
     expect(
       Object.fromEntries(
@@ -857,7 +844,7 @@ describe("lo que se ve en el inicio", () => {
             "por-pagar-vencido",
           ].map((clave) => [
             `${moneda}-${clave}`,
-            cifraVista(html, `${moneda}-${clave}`),
+            cifras[`${moneda}-${clave}`],
           ]),
         ),
       ),

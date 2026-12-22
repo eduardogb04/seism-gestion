@@ -268,11 +268,6 @@ export function admiteFactura(
   return ETAPAS_DE_FACTURA[modalidad].includes(estado);
 }
 
-/** Si en `estado` se carga un anticipo (R1): cualquiera sea la modalidad, y sin período. */
-export function admiteAnticipo(estado: EstadoServicio): boolean {
-  return estado === "adjudicado" || estado === "en_ejecucion";
-}
-
 /** Los días que pasó en cada etapa, en el orden del historial: el último tramo llega hasta `ahora`. */
 export function diasPorEtapa(
   historial: HistorialServicio,

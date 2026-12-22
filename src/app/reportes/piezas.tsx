@@ -6,8 +6,6 @@
 import {
   type EstadoDeReporte,
   ETIQUETA_DE_ESTADO,
-  ETIQUETA_DE_TIPO,
-  type TipoDeReporte,
 } from "../../casos-uso/reportes/reportes.ts";
 import { cn } from "../_ui/cn.ts";
 
@@ -30,10 +28,6 @@ export function ChipDeEstado({ estado }: { readonly estado: EstadoDeReporte }) {
       {ETIQUETA_DE_ESTADO[estado]}
     </span>
   );
-}
-
-export function EtiquetaDeTipo({ tipo }: { readonly tipo: TipoDeReporte }) {
-  return <span>{ETIQUETA_DE_TIPO[tipo]}</span>;
 }
 
 /** `01/12/2026 14:35`, en hora de Argentina. */

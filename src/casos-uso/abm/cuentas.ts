@@ -23,6 +23,8 @@ export const CUENTAS: DefinicionAbm<"Cuenta"> = {
         { valor: "banco", etiqueta: "Banco" },
         { valor: "cartera", etiqueta: "Cheques en cartera" },
         { valor: "efectivo", etiqueta: "Efectivo" },
+        // Lo pagado desde acá no resta en el resultado (ver tablero).
+        { valor: "socios", etiqueta: "De los socios" },
       ],
     },
     moneda: {

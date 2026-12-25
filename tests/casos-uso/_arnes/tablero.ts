@@ -96,10 +96,14 @@ export function ayudasDelTablero(contexto: ContextoDelTablero) {
       return pasa(resultado, "el centro").registro.valor.id;
     },
 
-    async altaDeCuenta(nombre: string, moneda: Moneda): Promise<string> {
+    async altaDeCuenta(
+      nombre: string,
+      moneda: Moneda,
+      tipo = "banco",
+    ): Promise<string> {
       const resultado = await abm().crear(contexto.admin(), CUENTAS, {
         nombre,
-        tipo: "banco",
+        tipo,
         moneda,
         observaciones: "",
         activa: "si",

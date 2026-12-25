@@ -47,8 +47,10 @@ export type Convertido = {
   readonly pagado: Cifra;
   /** Cobrado menos pagado. */
   readonly resultadoDeCaja: Cifra;
-  /** Facturado sin IVA menos los egresos de proyecto y de gestión administrativa. */
+  /** Facturado sin IVA menos los egresos de proyecto y de gestión administrativa que no pagaron los socios. */
   readonly resultadoDevengado: Cifra;
+  /** Los egresos del mes que no restan en el resultado porque se pagaron desde cuentas de los socios. */
+  readonly pagadoPorSocios: Cifra;
   readonly porCobrar: Cifra;
   readonly porCobrarVencido: Cifra;
   readonly porPagar: Cifra;
@@ -58,6 +60,8 @@ export type Convertido = {
     readonly mes: string;
     readonly facturado: number;
     readonly egresos: number;
+    /** El mismo cálculo que `resultadoDevengado`, mes por mes. */
+    readonly resultado: number;
   }[];
   /** Resultado de siempre de los diez servicios de mayor facturación; el resto, en «Otros». */
   readonly rentabilidad: readonly {
@@ -172,7 +176,24 @@ export async function armarConvertido(
     filas.filter((fila) => fila.mes === mes.mes);
   const facturado = suma(delMes(facturadoDoceMeses));
   const egresosDelMes = delMes(egresosDoceMeses);
-  const devengados = suma(egresosDelMes.filter(({ clase }) => devenga(clase)));
+  // Lo que pagaron los socios no resta: de cada egreso queda solo el resto.
+  const queDevengan = <T extends (typeof egresosDoceMeses)[number]>(
+    filas: readonly T[],
+  ) => filas.filter(({ clase }) => devenga(clase));
+  const sinLoDeSocios = (filas: typeof egresosDoceMeses) =>
+    suma(
+      queDevengan(filas).map((fila) => ({
+        ...fila,
+        importe: restarEnMoneda(fila.importe, fila.deSocios),
+      })),
+    );
+  const devengados = sinLoDeSocios(egresosDelMes);
+  const pagadoPorSocios = suma(
+    queDevengan(egresosDelMes).map((fila) => ({
+      ...fila,
+      importe: fila.deSocios,
+    })),
+  );
 
   const pendiente = (pendientes: readonly Pendiente[], soloVencidos: boolean) =>
     suma(
@@ -204,6 +225,7 @@ export async function armarConvertido(
     pagado: cifra(pagadoDelMes),
     resultadoDeCaja: cifra(restarEnMoneda(cobradoDelMes, pagadoDelMes)),
     resultadoDevengado: cifra(restarEnMoneda(facturado, devengados)),
+    pagadoPorSocios: cifra(pagadoPorSocios),
     porCobrar: cifra(pendiente(porCobrar, false), "/servicios/por-cobrar"),
     porCobrarVencido: cifra(
       pendiente(porCobrar, true),
@@ -218,6 +240,12 @@ export async function armarConvertido(
       ),
       egresos: enUnidades(
         suma(egresosDoceMeses.filter((fila) => fila.mes === doce)),
+      ),
+      resultado: enUnidades(
+        restarEnMoneda(
+          suma(facturadoDoceMeses.filter((fila) => fila.mes === doce)),
+          sinLoDeSocios(egresosDoceMeses.filter((fila) => fila.mes === doce)),
+        ),
       ),
     })),
     rentabilidad: [

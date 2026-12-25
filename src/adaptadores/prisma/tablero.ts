@@ -25,6 +25,12 @@ const alicuota = z.literal(ALICUOTAS_IVA);
 
 /** El importe sin IVA de la factura `f`, con el signo de su tipo. */
 const IMPORTE_CON_SIGNO = Prisma.sql`CASE WHEN f.tipo = ANY(${[...TIPOS_QUE_RESTAN]}::text[]) THEN -f.importe_centavos ELSE f.importe_centavos END`;
+/** La parte del egreso `e` que se pagó desde una cuenta de los socios. */
+const DE_SOCIOS = Prisma.sql`LEAST(e.importe_centavos, COALESCE((
+  SELECT SUM(ps.importe_centavos)
+    FROM pagos ps
+    JOIN cuentas cs ON cs.id = ps.cuenta_id
+   WHERE ps.egreso_id = e.id AND ps.eliminado_en IS NULL AND cs.tipo = 'socios'), 0))::bigint`;
 const clase = z.enum([
   "proyecto",
   "gestion_administrativa",
@@ -50,6 +56,7 @@ const esquemaEgresosDeUnCentro = z.object({
   centro: z.string(),
   clase,
   total_centavos: z.bigint(),
+  socios_centavos: z.bigint(),
 });
 
 const esquemaFacturaDeLaLista = z.object({
@@ -99,6 +106,7 @@ const esquemaEgresoDeUnMes = z.object({
   ...montoConCambio,
   mes: z.string(),
   clase,
+  socios_centavos: z.bigint(),
 });
 
 const esquemaMontoDeUnServicio = z.object({
@@ -264,7 +272,8 @@ export function crearRepositorioTableroPrisma(
         esquemaEgresosDeUnCentro,
         await cliente.$queryRaw`
           SELECT e.importe_moneda AS moneda, cc.id AS centro_id, cc.nombre AS centro, cc.clase,
-                 SUM(e.importe_centavos)::bigint AS total_centavos
+                 SUM(e.importe_centavos)::bigint AS total_centavos,
+                 SUM(${DE_SOCIOS})::bigint AS socios_centavos
             FROM egresos e
             JOIN centros_costo cc ON cc.id = e.centro_costo_id
            WHERE e.eliminado_en IS NULL AND e.fecha >= ${desde}::date AND e.fecha < ${hasta}::date
@@ -276,6 +285,7 @@ export function crearRepositorioTableroPrisma(
         centro: fila.centro,
         clase: fila.clase,
         total: importeDeColumnas(fila.total_centavos, fila.moneda),
+        deSocios: importeDeColumnas(fila.socios_centavos, fila.moneda),
       }));
     },
 
@@ -352,18 +362,19 @@ export function crearRepositorioTableroPrisma(
         await cliente.$queryRaw`
           ${CAMBIO_DE_CADA_DOCUMENTO}
           SELECT to_char(e.fecha, 'YYYY-MM') AS mes, cc.clase, e.importe_moneda AS moneda, e.importe_centavos,
-                 d.numerador, d.denominador, COUNT(*)::int AS cantidad
+                 d.numerador, d.denominador, ${DE_SOCIOS} AS socios_centavos, COUNT(*)::int AS cantidad
             FROM egresos e
             JOIN centros_costo cc ON cc.id = e.centro_costo_id
             JOIN cambio_de_documento d ON d.id = e.id
            WHERE e.eliminado_en IS NULL AND e.fecha >= ${desde}::date AND e.fecha < ${hasta}::date
-           GROUP BY 1, 2, 3, 4, 5, 6
-           ORDER BY 1, 2, 3, 4, 5, 6`,
+           GROUP BY 1, 2, 3, 4, 5, 6, 7
+           ORDER BY 1, 2, 3, 4, 5, 6, 7`,
       );
       return filas.map((fila) => ({
         mes: fila.mes,
         clase: fila.clase,
         ...montoDe(fila),
+        deSocios: importeDeColumnas(fila.socios_centavos, fila.moneda),
       }));
     },
 
@@ -418,7 +429,8 @@ export function crearRepositorioTableroPrisma(
         esquemaMontoDeUnServicio,
         await cliente.$queryRaw`
           ${CAMBIO_DE_CADA_DOCUMENTO}
-          SELECT s.id AS servicio_id, s.codigo, e.importe_moneda AS moneda, e.importe_centavos,
+          SELECT s.id AS servicio_id, s.codigo, e.importe_moneda AS moneda,
+                 (e.importe_centavos - ${DE_SOCIOS})::bigint AS importe_centavos,
                  d.numerador, d.denominador, COUNT(*)::int AS cantidad
             FROM egresos e
             JOIN centros_costo cc ON cc.id = e.centro_costo_id

@@ -201,7 +201,7 @@ export function crearCasosUsoTablero({
             moneda,
             egresosDe(moneda)
               .filter(({ clase }) => devenga(clase))
-              .map(({ total }) => total),
+              .map(({ total, deSocios }) => restarEnMoneda(total, deSocios)),
           );
           const cobradoEnMoneda = sumaEn(moneda, cobrado);
           const pagadoEnMoneda = sumaEn(moneda, pagado);

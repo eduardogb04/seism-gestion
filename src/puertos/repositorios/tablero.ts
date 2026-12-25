@@ -41,6 +41,8 @@ export type EgresosDeUnCentro = {
   readonly centro: string;
   readonly clase: ClaseDeCentro;
   readonly total: Importe<Moneda>;
+  /** La parte de `total` pagada desde cuentas de los socios. */
+  readonly deSocios: Importe<Moneda>;
 };
 
 export type FacturaDeLaLista = {
@@ -79,7 +81,11 @@ export type PagoDeLaLista = {
 /** Los documentos de un mes (`AAAA-MM`) con el mismo importe y tipo de cambio. */
 export type MontoDeUnMes = MontoParaConvertir & { readonly mes: string };
 
-export type EgresoDeUnMes = MontoDeUnMes & { readonly clase: ClaseDeCentro };
+export type EgresoDeUnMes = MontoDeUnMes & {
+  readonly clase: ClaseDeCentro;
+  /** La parte de cada `importe` pagada desde cuentas de los socios. */
+  readonly deSocios: Importe<Moneda>;
+};
 
 export type MontoDeUnServicio = MontoParaConvertir & {
   readonly servicioId: string;

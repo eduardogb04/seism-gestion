@@ -1459,7 +1459,7 @@ Da de alta un registro de Cuentas. Los campos obligatorios y sus reglas son los 
 | Campo | Tipo | Obligatorio | Restricciones |
 |---|---|---|---|
 | nombre | string | no | máx. largo 500 |
-| tipo | `banco` \| `cartera` \| `efectivo` | no |  |
+| tipo | `banco` \| `cartera` \| `efectivo` \| `socios` | no |  |
 | moneda | `ARS` \| `USD` | no |  |
 | observaciones | string | no | máx. largo 5000 |
 | proveedorId | string | no | máx. largo 64 |
@@ -1474,7 +1474,7 @@ Cambia un registro de Cuentas por su id. Se envían todos los campos, como en el
 | Campo | Tipo | Obligatorio | Restricciones |
 |---|---|---|---|
 | nombre | string | no | máx. largo 500 |
-| tipo | `banco` \| `cartera` \| `efectivo` | no |  |
+| tipo | `banco` \| `cartera` \| `efectivo` \| `socios` | no |  |
 | moneda | `ARS` \| `USD` | no |  |
 | observaciones | string | no | máx. largo 5000 |
 | proveedorId | string | no | máx. largo 64 |

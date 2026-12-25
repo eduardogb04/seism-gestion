@@ -527,6 +527,42 @@ describe("egresos por clase de centro de costo", () => {
   });
 });
 
+describe("lo pagado desde una cuenta de los socios", () => {
+  test("no resta en el resultado ni en la rentabilidad del servicio, pero sigue en egresos y en pagado", async () => {
+    const socios = await altaDeCuenta("Cuenta de socios", "ARS", "socios");
+    // El pago de 400,00 sobre el egreso de obra de 600,00 del servicio A: se saca solo esa parte.
+    const pago = await cliente().pago.findFirstOrThrow({
+      where: { importeCentavos: 40_000n, eliminadoEn: null },
+    });
+    await cliente().pago.update({
+      where: { id: pago.id },
+      data: { cuentaId: socios },
+    });
+    try {
+      const resultado = await tablero().tablero({ moneda: "ARS" });
+      expect(valores(delMes(resultado, "ARS"))).toMatchObject({
+        egresos: "ARS 2.150,00",
+        pagado: "ARS 500,00",
+        resultadoDeCaja: "ARS 921,00",
+        resultadoDevengado: "ARS 2.251,50",
+      });
+      const { convertido } = resultado;
+      expect(convertido.resultadoDevengado.valor).toBe("ARS 1.102.251,50");
+      expect(convertido.pagadoPorSocios.valor).toBe("ARS 400,00");
+      expect(convertido.meses.at(-1)?.resultado).toBe(1102251.5);
+      expect(await rentabilidadEnPesos()).toEqual([
+        { etiqueta: "001/31", resultado: 1123961 },
+        { etiqueta: "002/31", resultado: 1750.5 },
+      ]);
+    } finally {
+      await cliente().pago.update({
+        where: { id: pago.id },
+        data: { cuentaId: pago.cuentaId },
+      });
+    }
+  });
+});
+
 /** `ARS 1.234,50` o `1.234,50` como un importe. */
 function importeDe(texto: string, moneda: Moneda): Importe<Moneda> {
   const monto = texto.startsWith(moneda)

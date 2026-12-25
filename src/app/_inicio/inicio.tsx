@@ -630,7 +630,7 @@ export function Inicio({
   const vencidas = tareas.filter((t) => t.urgencia === "vencida").length;
   const facturado = c.meses.map((m) => m.facturado);
   const egresos = c.meses.map((m) => m.egresos);
-  const resultado = c.meses.map((m) => m.facturado - m.egresos);
+  const resultado = c.meses.map((m) => m.resultado);
   const fact = aNumero(c.facturado.valor);
   const cobradoPct =
     fact > 0
@@ -721,6 +721,14 @@ export function Inicio({
             etiqueta="Resultado"
             cifra={c.resultadoDevengado}
             serie={resultado}
+            pie={
+              aNumero(c.pagadoPorSocios.valor) > 0 ? (
+                <span>
+                  Sin <span className="cifras">{c.pagadoPorSocios.valor}</span>{" "}
+                  pagados por socios
+                </span>
+              ) : undefined
+            }
             orden={7}
             tono={
               aNumero(c.resultadoDevengado.valor) >= 0

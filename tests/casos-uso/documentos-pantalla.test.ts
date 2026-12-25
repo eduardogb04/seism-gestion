@@ -150,6 +150,8 @@ const CAMPOS = {
   importe: "12.500,00",
   importeMoneda: "ARS",
   observaciones: "",
+  // El campo oculto de los hitos: así lo manda el navegador cuando no se leyó con IA.
+  hitos: "[]",
 };
 
 async function cargada(nombre = "cotizacion.pdf"): Promise<string> {
@@ -201,6 +203,7 @@ beforeEach(async () => {
     reloj: reloj(),
   });
   punto.armado = {
+    prisma: cliente(),
     sesion,
     servicios: crearCasosUsoServicios(dependencias),
     cotizaciones: crearCasosUsoCotizaciones({
@@ -363,7 +366,9 @@ describe("órdenes de compra y facturas desde el formulario: el documento es opc
     observaciones: "",
   };
   const FACTURA = {
-    numero: "0000-0001",
+    letra: "A",
+    puntoVenta: "1",
+    numeroComprobante: "1",
     fecha: "2031-07-08",
     vencimiento: "2031-08-08",
     importe: "400,00",

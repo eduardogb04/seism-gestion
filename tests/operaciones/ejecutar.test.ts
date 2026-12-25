@@ -1,14 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
+import { camposDeMovimiento } from "../../src/casos-uso/compartido/movimientos.ts";
 import { catalogo } from "../../src/dominio/compartido/errores/catalogo.ts";
 import { nuevoError } from "../../src/dominio/compartido/errores/error-sistema.ts";
 import { identificadorDesde } from "../../src/dominio/compartido/identificador.ts";
+import { entradaDeCampos } from "../../src/server/operaciones/campos.ts";
+import { registrarPagoDeEgreso } from "../../src/server/operaciones/egresos.ts";
 import { ejecutarOperacion } from "../../src/server/operaciones/ejecutar.ts";
 import {
   definirOperacion,
   type Llamador,
   RechazoPorCampos,
 } from "../../src/server/operaciones/operacion.ts";
+import { cobrarFactura } from "../../src/server/operaciones/servicios.ts";
 
 const llamador: Llamador = {
   actor: { tipo: "persona", usuarioId: identificadorDesde<"Usuario">("u-1") },
@@ -47,6 +51,42 @@ describe("ejecutarOperacion", () => {
       { n: "a" },
     );
     expect(!r.ok && Object.keys(r.errores ?? {})).toEqual(["n"]);
+  });
+
+  it("un texto demasiado largo se dice en castellano y con el tope", async () => {
+    const r = await ejecutarOperacion(
+      definirOperacion({
+        ...falsa(async () => 1),
+        entrada: z.object({ nota: z.string().max(5) }).strict(),
+        ejecutar: async () => 1,
+      }),
+      llamador,
+      { nota: "demasiado" },
+    );
+    expect(!r.ok && r.errores).toEqual({
+      nota: "Es demasiado largo: hasta 5 caracteres.",
+    });
+  });
+
+  it("la fuente de un tipo de cambio es texto libre: una frase entera entra", () => {
+    const esquema = entradaDeCampos([
+      ["cambio", { tipo: "tipoDeCambio", etiqueta: "Tipo de cambio" } as never],
+    ]);
+    expect(
+      esquema.safeParse({
+        cambio: "1.200,00",
+        cambioFuente: "Banco Nación, dólar divisa vendedor, cierre del día",
+      }).success,
+    ).toBe(true);
+  });
+
+  it("el pago y el cobro toman todos los campos de su formulario", () => {
+    const campos = camposDeMovimiento("USD").map(([nombre]) => nombre);
+    for (const { entrada } of [registrarPagoDeEgreso, cobrarFactura]) {
+      expect(Object.keys(entrada.shape)).toEqual(
+        expect.arrayContaining(campos),
+      );
+    }
   });
 
   it("devuelve el valor con una entrada válida", async () => {

@@ -18,20 +18,12 @@
  * bytes.
  *
  * Con argumentos (`node scripts/sin-marcas-conflicto.ts <archivo>...`) mira
- * solo esos archivos y no aplica la excepción: así `npm run lint:fixtures`
- * prueba que rechaza (`tests/fixtures/lint/conflicto/`). `npm run lint` lo
- * corre después de `sin-error-crudo`.
+ * solo esos archivos. `npm run lint` lo corre después de `sin-error-crudo`.
  */
 
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import process from "node:process";
-
-/**
- * La única excepción: los fixtures que prueban este script tienen marcadores
- * a propósito (`rechazado.md`). Sin ella, el script se rechazaría a sí mismo.
- */
-const CARPETA_EXCEPTUADA = "tests/fixtures/lint/conflicto/";
 
 /** Cuántos bytes se miran buscando un byte nulo para decidir si es binario. */
 const BYTES_PARA_DETECTAR_BINARIO = 8000;
@@ -63,9 +55,7 @@ function archivosVersionados(): string[] {
     encoding: "utf8",
     maxBuffer: 64 * 1024 * 1024,
   });
-  return salida
-    .split("\0")
-    .filter((ruta) => ruta !== "" && !ruta.startsWith(CARPETA_EXCEPTUADA));
+  return salida.split("\0").filter((ruta) => ruta !== "");
 }
 
 function violacionesEn(ruta: string): Violacion[] {

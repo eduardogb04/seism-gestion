@@ -48,9 +48,9 @@ en `error`). Si uno se viola, el comando sale distinto de 0 y, desde F0-05, CI q
 | `src/casos-uso` | `src/dominio`, `src/puertos` | `src/adaptadores`, `src/app`, `src/worker`, `src/infraestructura`, `@prisma/*` | `casos-uso-sin-afuera` |
 | `src/puertos` | `src/dominio` (y otros puertos) | Todo lo demás, paquetes npm y módulos de Node incluidos | `puertos-solo-dominio` |
 | `src/adaptadores` | `src/dominio`, `src/puertos`, `src/infraestructura`, paquetes npm, Node | `src/casos-uso`, `src/app`, `src/worker` | `adaptadores-sin-casos-uso-ni-entradas` |
-| `src/app` (con `src/instrumentation.ts`) y `src/worker` | `src/casos-uso`, `src/puertos`, `src/infraestructura` (incluido `arranque/`), **tipos** de `src/dominio` | `src/adaptadores` directo; **valores** de `src/dominio` | `adaptadores-solo-en-arranque` · `app-worker-dominio-solo-tipos` |
+| `src/app` (con `src/instrumentation.ts`) y `src/worker` | `src/casos-uso`, `src/puertos`, `src/infraestructura` (incluido `arranque/`), `src/dominio` | `src/adaptadores` directo | `adaptadores-solo-en-arranque` |
 | `src/infraestructura` | Sin restricciones propias, salvo la del punto de armado | `src/adaptadores`, excepto desde `src/infraestructura/arranque/` | `adaptadores-solo-en-arranque` |
-| Todo lo analizado | — | Ciclos de dependencias (también los que existen solo por tipos) | `no-circular` |
+| Todo lo analizado | — | Ciclos de dependencias (también los que existen solo por tipos; no los que corta un `import()`) | `no-circular` |
 | `src/` | — | Módulos sueltos: que no importan nada y que nadie importa | `no-orphans` |
 
 ### El punto de armado
@@ -62,25 +62,11 @@ de `arranque/`, nunca de `adaptadores/`; el resto de `infraestructura` (entorno,
 importa adaptadores. Cambiar un proveedor es tocar un adaptador y `arranque/`, nada más. Ver
 ADR 0004.
 
-### Dominio desde las entradas: leer tipos sí, escribir no
+### Dominio desde las entradas
 
-`app` y `worker` pueden **nombrar** tipos del dominio (para tipar lo que muestran o lo que reciben
-de un caso de uso), pero no **ejecutar** nada del dominio: toda operación pasa por un caso de uso.
-En la práctica:
-
-| Forma | Se permite |
-|---|---|
-| `import type { X } from "../dominio/..."` | Sí |
-| `export type { X } from "../dominio/..."` | Sí |
-| `type Y = import("../dominio/...").X` | Sí |
-| `import { crearX } from "../dominio/..."` (un valor) | No: `app-worker-dominio-solo-tipos` |
-| `import { crearX, type X } from "../dominio/..."` (mixto) | No: trae un valor |
-| `import { type X } from "../dominio/..."` (inline, sin valores) | No, pero lo frena **Biome**, no dependency-cruiser |
-
-La última fila es un hueco conocido: dependency-cruiser marca ese import como de solo tipos, pero
-TypeScript (con `verbatimModuleSyntax`) lo deja en el JavaScript y el módulo del dominio se carga
-igual. La regla `useImportType` de Biome (en `error`, `npm run lint`) lo rechaza y exige
-`import type`. Ver ADR 0004.
+`app` y `worker` pueden usar las funciones puras del dominio (formatos, listas, cuentas). Escribir
+sigue pasando por una operación o un caso de uso, que es donde están el permiso y la auditoría
+(ADR 0051).
 
 ### Lo que la tabla del plan no dice textual
 
@@ -107,26 +93,13 @@ igual. La regla `useImportType` de Biome (en `error`, `npm run lint`) lo rechaza
   nombre sin que nadie los importe: `page`, `layout` y `route` en cualquier carpeta de
   `src/app/`, y `src/instrumentation.ts` (ADR 0005). Son puntos de entrada, no código muerto; un
   `.tsx` suelto con otro nombre sí es huérfano.
-- **`tests/fixtures/`** queda fuera del análisis: son archivos que **tienen** que violar reglas.
+- **`tests/fixtures/`** queda fuera del análisis: archivos rotos a propósito que usan algunos tests.
 - **El cliente generado de Prisma** (`src/adaptadores/prisma/generado/`, F0-08, ADR 0008) sí se
-  analiza: es un adaptador más, y las reglas por capa le aplican a quien lo importe (el fixture de
-  `casos-uso-sin-afuera` lo prueba). Solo `no-circular` ignora los ciclos que **empiezan** en él:
+  analiza: es un adaptador más, y las reglas por capa le aplican a quien lo importe. Solo `no-circular` ignora los ciclos que **empiezan** en él:
   Prisma genera archivos que se importan entre sí.
-
-## Cómo se prueba
-
-`npm run limites:fixtures` (`scripts/limites-fixtures.ts`) corre dependency-cruiser sobre cada
-carpeta de `tests/fixtures/limites/`, **una por regla** y cada una por separado. Cada fixture
-replica la estructura `src/...` que la regla necesita y trae archivos que la violan y archivos que
-no (el caso permitido: el `import type` del dominio desde `app`, el punto de armado importando un
-adaptador, el dominio importando del dominio). El script sale 0 solo si cada fixture fue
-rechazado por su regla y exactamente desde los archivos esperados; sale 1 si alguno pasa, si lo
-rechaza otra regla, si un archivo permitido aparece como violación, o si hay una regla sin fixture.
 
 ## Cómo se cambia un límite
 
 1. Un ADR nuevo en `docs/adr/` que diga qué cambia y por qué.
 2. La regla en `.dependency-cruiser.cjs`, comentada en castellano.
-3. Su fixture en `tests/fixtures/limites/<nombre-de-la-regla>/`, declarado en
-   `scripts/limites-fixtures.ts` (el script falla si una regla no tiene fixture).
-4. Esta página y `AGENTS.md`.
+3. Esta página y `AGENTS.md`.

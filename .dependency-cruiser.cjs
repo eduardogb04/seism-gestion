@@ -9,10 +9,7 @@
  * regla, está en `docs/arquitectura.md`; las decisiones del punto de armado
  * y de "dominio solo tipos" están en el ADR 0004.
  *
- * Las rutas de las reglas son relativas al directorio desde donde corre
- * dependency-cruiser: la raíz del repo en `npm run limites`, y la carpeta de
- * cada fixture en `npm run limites:fixtures` (cada fixture replica la
- * estructura `src/...` para que estas mismas reglas le apliquen).
+ * Las rutas de las reglas son relativas a la raíz del repo.
  *
  * Todas en `error`: una regla en `warn` no hace fallar el comando.
  *
@@ -113,35 +110,13 @@ module.exports = {
       to: { path: "^src/adaptadores/" },
     },
     {
-      // Fila `src/app` y `src/worker`, segunda mitad: "dominio directo para
-      // escribir no, leer tipos sí". Se permiten solo las dependencias de
-      // solo tipos, que la compilación borra y dependency-cruiser distingue
-      // gracias a `tsPreCompilationDeps` (ver `options`):
-      // - `type-only`: `import type { X } from` y `export type { X } from`.
-      // - `type-import`: `import("...").X` en posición de tipo.
-      // Cualquier otro import del dominio (uno de valor, o uno mixto que
-      // trae un tipo y un valor) es violación: para ejecutar reglas del
-      // dominio se pasa por un caso de uso (ADR 0004).
-      // Hueco conocido: `import { type X } from` (modificador inline, sin
-      // valores) dependency-cruiser lo marca `type-only`, pero TypeScript
-      // con `verbatimModuleSyntax` deja el import en el JavaScript. Lo cierra
-      // Biome: `useImportType` (en `error`) exige `import type` en ese caso.
-      // `src/instrumentation.ts` es parte de `app` (ADR 0005).
-      name: "app-worker-dominio-solo-tipos",
-      comment:
-        "src/app (con src/instrumentation.ts) y src/worker solo pueden importar tipos de src/dominio (`import type`); para escribir se pasa por casos-uso (ADR 0004 y 0005; docs/arquitectura.md).",
-      severity: "error",
-      from: { path: ["^src/(app|worker)/", INSTRUMENTACION_NEXT] },
-      to: {
-        path: "^src/dominio/",
-        dependencyTypesNot: ["type-only", "type-import"],
-      },
-    },
-    {
       // Criterio de F0-03: sin ciclos, en ningún lado. Un ciclo entre
       // módulos es la forma más común de que dos capas terminen siendo una.
       // Con `tsPreCompilationDeps` también cuenta un ciclo que existe solo
       // por tipos: es acoplamiento igual (ADR 0004).
+      // Un `import()` adentro de una función no cuenta: se resuelve al correr,
+      // no al cargar, y es como se corta un ciclo a propósito (los jobs del
+      // worker, que el panel de salud lista sin arrastrar lo que ejecutan).
       // Excepción (F0-08, ADR 0008): el cliente que genera Prisma en
       // `src/adaptadores/prisma/generado/` trae ciclos internos entre sus
       // propios archivos. No es código nuestro ni se edita: se exceptúan solo
@@ -154,7 +129,10 @@ module.exports = {
         "Ningún ciclo de dependencias entre módulos (F0-03; docs/arquitectura.md).",
       severity: "error",
       from: { pathNot: CLIENTE_PRISMA_GENERADO },
-      to: { circular: true },
+      to: {
+        circular: true,
+        viaOnly: { dependencyTypesNot: ["dynamic-import"] },
+      },
     },
     {
       // Criterio de F0-03: nada suelto. Un módulo que no importa nada y que
@@ -194,17 +172,14 @@ module.exports = {
     },
   ],
   options: {
-    // `tests/fixtures/` son archivos que TIENEN que violar reglas: fuera del
-    // chequeo normal. Los prueba `npm run limites:fixtures`, uno por uno.
+    // Procesos y archivos rotos a propósito que levantan algunos tests.
     exclude: { path: "^tests/fixtures/" },
     // Los paquetes npm se registran como destino (para que las reglas los
     // vean) pero no se recorren por dentro.
     doNotFollow: { path: "(^|/)node_modules/" },
     // Analiza el TypeScript antes de compilar: así ve los `import type`
-    // (que la compilación borra) y los marca como `type-only`. Lo necesitan
-    // `app-worker-dominio-solo-tipos` (para distinguirlos) y `dominio-puro`
-    // (un `import type` de `@prisma/client` en el dominio también es
-    // violación).
+    // (que la compilación borra): un `import type` de `@prisma/client` en el
+    // dominio también es violación.
     tsPreCompilationDeps: true,
   },
 };

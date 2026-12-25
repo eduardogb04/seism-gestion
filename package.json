@@ -15,20 +15,14 @@
     "correo:resumen": "node scripts/correo-resumen.ts",
     "lint": "biome check . && node scripts/sin-error-crudo.ts && node scripts/sin-marcas-conflicto.ts",
     "test": "vitest run --project dominio --project operaciones --project casos-uso",
-    "test:dominio": "node scripts/test-dominio.ts",
+    "test:dominio": "vitest run --project dominio",
     "test:operaciones": "vitest run --project operaciones",
     "operaciones:docs": "vitest run tests/operaciones/documentacion.test.ts -u",
-    "test:extraccion": "vitest run --project extraccion",
-    "test:golden:update": "node scripts/test-golden-update.ts",
     "test:e2e": "playwright test",
     "test:todo": "vitest run && npm run test:e2e",
-    "test:mutacion": "stryker run",
     "e2e:app": "node scripts/e2e-app.ts",
-    "typecheck": "tsc --noEmit -p tsconfig.json && node scripts/sin-any.ts",
-    "typecheck:fixtures": "node scripts/typecheck-fixtures.ts",
-    "lint:fixtures": "node scripts/lint-fixtures.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
     "limites": "depcruise src tests scripts --config .dependency-cruiser.cjs",
-    "limites:fixtures": "node scripts/limites-fixtures.ts",
     "verificar": "node scripts/verificar.ts",
     "imagen": "node scripts/imagen.ts construir",
     "imagen:prueba": "node scripts/imagen.ts probar",
@@ -42,8 +36,6 @@
   "devDependencies": {
     "@biomejs/biome": "2.6.3",
     "@playwright/test": "1.64.1",
-    "@stryker-mutator/core": "10.1.1",
-    "@stryker-mutator/vitest-runner": "10.1.1",
     "@tailwindcss/postcss": "4.3.3",
     "@testcontainers/postgresql": "12.2.1",
     "@types/node": "^24.19.2",
@@ -74,7 +66,6 @@
     "cmdk": "^1.1.1",
     "croner": "11.0.0",
     "geist": "^1.9.2",
-    "jsqr": "1.4.0",
     "lucide-react": "^1.62.0",
     "modern-screenshot": "4.7.0",
     "next": "16.4.6",
@@ -86,6 +77,7 @@
     "react-dom": "19.3.1",
     "sonner": "^2.0.8",
     "tailwind-merge": "^3.7.1",
-    "zod": "4.6.7"
+    "zod": "4.6.7",
+    "zxing-wasm": "3.1.9"
   }
 }

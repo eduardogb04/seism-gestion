@@ -73,14 +73,15 @@ export function AltaEnLinea({
 
   return (
     <>
-      <div className="mt-1.5">
+      {/* El nombre de un proveedor largo se corta: el botón no se sale en el celular. */}
+      <div className="mt-1.5 [&>button]:max-w-full">
         <Boton
           variante={destacado ? "primario" : "fantasma"}
           type="button"
           onClick={() => setAbierto(true)}
         >
           <Plus aria-hidden="true" />
-          {boton ?? titulo}
+          <span className="truncate">{boton ?? titulo}</span>
         </Boton>
       </div>
       {abierto

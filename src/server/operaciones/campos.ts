@@ -19,6 +19,8 @@ const ausente = (valor: unknown) =>
 
 const texto = (maximo: number) => z.string().max(maximo);
 const numero = z.union([z.number(), z.string().max(30)]);
+/** La fuente de un tipo de cambio es texto libre: «Banco Nación, vendedor, 22/12/2026». */
+export const LARGO_DE_FUENTE = 200;
 const siNo = z.union([z.boolean(), z.enum(["si", "on", "true", "false", ""])]);
 const id = z.string().max(64);
 const dia = z.string().max(10);
@@ -61,7 +63,7 @@ function companeros(
     return { [nombreDeMoneda(nombre)]: texto(10) };
   }
   if (campo.tipo === "tipoDeCambio") {
-    return { [nombreDeFuente(nombre)]: texto(20) };
+    return { [nombreDeFuente(nombre)]: texto(LARGO_DE_FUENTE) };
   }
   return {};
 }

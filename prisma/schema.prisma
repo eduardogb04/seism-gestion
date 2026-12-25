@@ -177,6 +177,8 @@ model Usuario {
   correosEnviados         CorreoEnviado[]
   obligacionesPresentadas ObligacionVencimiento[]
   cierresDeMes            CierreDeMes[]
+  mcpCodigos              McpCodigo[]
+  mcpTokens               McpToken[]
 
   @@map("usuarios")
 }
@@ -1678,6 +1680,7 @@ model McpCodigo {
   clienteId     String     @map("cliente_id") @db.Uuid
   cliente       McpCliente @relation(fields: [clienteId], references: [id], onDelete: Cascade)
   usuarioId     String     @map("usuario_id") @db.Uuid
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
   redirectUri   String     @map("redirect_uri")
   codeChallenge String     @map("code_challenge")
   resource      String
@@ -1694,6 +1697,7 @@ model McpToken {
   clienteId  String     @map("cliente_id") @db.Uuid
   cliente    McpCliente @relation(fields: [clienteId], references: [id], onDelete: Cascade)
   usuarioId  String     @map("usuario_id") @db.Uuid
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
   resource   String
   creadoEn   DateTime   @map("creado_en") @db.Timestamptz(3)
   expiraEn   DateTime   @map("expira_en") @db.Timestamptz(3)

@@ -39,6 +39,9 @@ function ventana(page: Page, titulo: string) {
   return page.getByRole("dialog", { name: titulo });
 }
 
+/** El listado abre en el mes de hoy: acá se pide el tramo de los egresos de ejemplo. */
+const EGRESOS = "/egresos?desde=2026-08&hasta=2026-11";
+
 test.beforeEach(async ({ browser, baseURL }) => {
   await asegurarOperadora(browser, baseURL);
 });
@@ -47,19 +50,16 @@ test("una operadora da de alta (con el monto mal escrito primero), filtra, edita
   page,
 }) => {
   await entrarComo(page, OPERADORA);
-  await page.goto("/egresos");
+  await page.goto(EGRESOS);
 
   // 1. El listado de la semilla: lo más nuevo primero, el importe con su moneda.
   await expect(page.getByRole("heading", { name: "Plata" })).toBeVisible();
-  const menu = page.getByRole("navigation", { name: "Secciones" });
-  await expect(menu.getByRole("link", { name: "Egresos" })).toHaveAttribute(
-    "aria-current",
-    "page",
-  );
-  await expect(page.getByRole("row").nth(1)).toContainText("12/10/2026");
-  await expect(page.getByRole("row").nth(1)).toContainText(/ARSs*180.000,00/);
+  await expect(
+    page.getByRole("link", { name: "Egresos", exact: true }),
+  ).toHaveAttribute("aria-current", "page");
+  await expect(fila(page, /12\/10\/2026/)).toContainText(/ARS\s*180[.]000,00/);
   await expect(fila(page, /Notebook para el equipo/)).toContainText(
-    /USDs*1.200,00/,
+    /USD\s*1[.]200,00/,
   );
   await expect(fila(page, /Honorarios contables/)).toContainText("30/09/2026");
 
@@ -71,7 +71,7 @@ test("una operadora da de alta (con el monto mal escrito primero), filtra, edita
     "date",
   );
   await expect(page.getByLabel("Vencimiento")).toHaveAttribute("type", "date");
-  await page.getByLabel("Fecha", { exact: true }).fill("2026-11-05");
+  await page.getByLabel("Fecha", { exact: true }).fill("2026-11-25");
   await page.getByLabel("Concepto").fill("Alquiler de depósito");
   await ventana(page, "Alta de egreso")
     .getByLabel("Centro de costo")
@@ -102,7 +102,7 @@ test("una operadora da de alta (con el monto mal escrito primero), filtra, edita
   await expect(page.getByLabel("Importe", { exact: true })).toHaveValue("abc");
   await expect(page.getByLabel("Moneda de Importe")).toHaveValue("USD");
   await expect(page.getByLabel("Fecha", { exact: true })).toHaveValue(
-    "2026-11-05",
+    "2026-11-25",
   );
   await expect(page.getByLabel("Concepto")).toHaveValue("Alquiler de depósito");
   await expect(
@@ -112,23 +112,22 @@ test("una operadora da de alta (con el monto mal escrito primero), filtra, edita
   await page.getByLabel("Importe", { exact: true }).fill("2.500,50");
   await page.getByRole("button", { name: "Guardar" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(fila(page, /Alquiler de depósito/)).toContainText("05/11/2026");
+  await page.goto(EGRESOS);
+  await expect(fila(page, /Alquiler de depósito/)).toContainText("25/11/2026");
   await expect(fila(page, /Alquiler de depósito/)).toContainText(
-    /USDs*2.500,50/,
+    /USD\s*2[.]500,50/,
   );
   // Es el más nuevo: queda primero.
   await expect(page.getByRole("row").nth(1)).toContainText(
     "Alquiler de depósito",
   );
 
-  // 3. Filtro por mes y por centro de costo.
-  await page.getByLabel("Mes").selectOption("2026-11");
-  await page.getByRole("button", { name: "Buscar" }).click();
-  await expect(page).toHaveURL(/[?&]fecha=2026-11(&|$)/);
+  // 3. Filtro por período y por centro de costo.
+  await page.goto("/egresos?desde=2026-11&hasta=2026-11");
   await expect(fila(page, /Alquiler de depósito/)).toBeVisible();
   await expect(fila(page, /Combustible/)).toHaveCount(0);
 
-  await page.getByLabel("Mes").selectOption("");
+  await page.goto(EGRESOS);
   await page.getByLabel("Centro de costo").selectOption({ label: "Vehículos" });
   await page.getByRole("button", { name: "Buscar" }).click();
   await expect(page).toHaveURL(/[?&]centroCostoId=/);
@@ -160,7 +159,7 @@ test("una operadora da de alta (con el monto mal escrito primero), filtra, edita
   await expect(fila(page, /Combustible de octubre/)).toBeVisible();
 
   // 5. Baja del que se creó, con su confirmación.
-  await page.goto("/egresos");
+  await page.goto(EGRESOS);
   await fila(page, /Alquiler de depósito/)
     .getByRole("link", { name: "Dar de baja" })
     .click();
@@ -171,7 +170,7 @@ test("una operadora da de alta (con el monto mal escrito primero), filtra, edita
   await expect(page.locator("[data-codigo-error]")).toHaveCount(0);
 
   // 6. Cada fila lleva a la pantalla del egreso, con sus pagos.
-  await page.goto("/egresos");
+  await page.goto(EGRESOS);
   await fila(page, /03\/09\/2026/)
     .getByRole("link", { name: "Combustible" })
     .click();
@@ -180,7 +179,7 @@ test("una operadora da de alta (con el monto mal escrito primero), filtra, edita
   await expect(page.getByText(/ARS.?150[.]000,00/).first()).toBeVisible();
 
   // 7. Editar un egreso con pagos, por debajo de lo pagado: el mensaje al lado del importe.
-  await page.goto("/egresos");
+  await page.goto(EGRESOS);
   await fila(page, /03\/09\/2026/)
     .getByRole("link", { name: "Editar" })
     .click();
@@ -209,7 +208,7 @@ test("un egreso de proyecto pide servicio y se guarda con su comprobante; uno de
   page,
 }) => {
   await entrarComo(page, OPERADORA);
-  await page.goto("/egresos");
+  await page.goto(EGRESOS);
   await page.getByRole("link", { name: "Registrar egreso" }).click();
   const alta = ventana(page, "Alta de egreso");
   await alta.getByLabel("Fecha", { exact: true }).fill("2026-08-10");
@@ -248,6 +247,7 @@ test("un egreso de proyecto pide servicio y se guarda con su comprobante; uno de
   });
   await page.getByRole("button", { name: "Guardar" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.goto(EGRESOS);
   await expect(fila(page, /Repuestos para tanque/)).toContainText("10/08/2026");
 
   // 3. Se ve en la pantalla del servicio, con el total por moneda, y el comprobante se descarga.
@@ -269,15 +269,18 @@ test("un egreso de proyecto pide servicio y se guarda con su comprobante; uno de
   await expect(page).toHaveURL(/\/egresos\/[0-9a-f-]{36}$/);
   const [descarga] = await Promise.all([
     page.waitForEvent("download"),
-    page.getByRole("link", { name: /factura-ejemplo\.pdf/ }).click(),
+    page.getByRole("link", { name: /^Repuestos para tanque.*\.pdf/ }).click(),
   ]);
-  expect(descarga.suggestedFilename()).toBe("factura-ejemplo.pdf");
+  // El comprobante se renombra solo, con el concepto y la fecha.
+  expect(descarga.suggestedFilename()).toBe(
+    "Repuestos para tanque 2026-08-10.pdf",
+  );
   const archivo = await descarga.path();
   expect(archivo).not.toBeNull();
   expect((await readFile(archivo ?? "")).equals(PDF_DE_EJEMPLO)).toBe(true);
 
   // 4. De administración: con servicio se rechaza; sin servicio se guarda.
-  await page.goto("/egresos");
+  await page.goto(EGRESOS);
   await page.getByRole("link", { name: "Registrar egreso" }).click();
   const otro = ventana(page, "Alta de egreso");
   await otro.getByLabel("Fecha", { exact: true }).fill("2026-08-11");
@@ -295,6 +298,7 @@ test("un egreso de proyecto pide servicio y se guarda con su comprobante; uno de
   await elegido.selectOption({ label: "Ninguno" });
   await page.getByRole("button", { name: "Guardar" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.goto(EGRESOS);
   await expect(fila(page, /Papelería de oficina/)).toContainText("11/08/2026");
 
   // Se dan de baja: *Por pagar* y los totales de las demás pruebas quedan como estaban.

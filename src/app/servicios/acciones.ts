@@ -197,14 +197,16 @@ export async function cargarCotizacion(
   const archivo = await archivoSubidoEn(formulario);
   const escrito = escritoEn(formulario);
   const op = operaciones.cargarCotizacion;
-  // H1: los hitos que la persona dejó tildados viajan como JSON en un campo oculto.
-  const hitos = hitosDelFormulario(escrito.hitos);
+  // H1: los hitos que la persona dejó tildados viajan como JSON en un campo oculto,
+  // que no va tal cual a la operación: ahí es una lista, y vacía no se manda.
+  const { hitos: hitosEnJson, ...campos } = escrito;
+  const hitos = hitosDelFormulario(hitosEnJson);
   return terminar(
     escrito,
     await ejecutarDesdePantalla(
       op,
       {
-        ...soloCamposDe(op.entrada, escrito),
+        ...soloCamposDe(op.entrada, campos),
         servicioId,
         ...(hitos.length === 0 ? {} : { hitos }),
       },

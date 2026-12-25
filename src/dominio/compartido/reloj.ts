@@ -15,7 +15,7 @@
  *
  * Quién lo hace cumplir: la regla `style/noRestrictedGlobals` de `biome.json`,
  * que marca error ante cualquier uso de la global `Date` dentro de
- * `src/dominio/**` (probada por `npm run lint:fixtures`), y
+ * `src/dominio/**`, y
  * dependency-cruiser, que impide que el dominio importe nada de afuera.
  */
 

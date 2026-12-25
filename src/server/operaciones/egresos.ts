@@ -25,6 +25,7 @@ import {
   PARAMETROS_DE_PERIODO,
   sinAusentes,
 } from "./ayudas.ts";
+import { LARGO_DE_FUENTE } from "./campos.ts";
 import { definirOperacion, type Operacion } from "./operacion.ts";
 
 const ID = z.string().max(64);
@@ -65,7 +66,7 @@ export function escritoDeLineas(
 export const registrarPagoDeEgreso = definirOperacion({
   nombre: "egresos.registrar_pago",
   descripcion:
-    "Registra un pago de un egreso: fecha (aaaa-mm-dd), importe en la moneda del egreso, id de la cuenta desde la que se paga y observaciones opcionales. No puede superar el saldo. Para emitir desde un banco, usá chequeFormato (fisico o echeq), chequeNumero y chequeFechaPago. Para endosar desde una cartera, indicá chequeId y el importe completo en la misma moneda del egreso. Devuelve ok.",
+    "Registra un pago de un egreso: fecha (aaaa-mm-dd), importe en la moneda del egreso, id de la cuenta desde la que se paga y observaciones opcionales. Si la cuenta es de otra moneda, tipoDeCambio (pesos por dólar) y fuenteDelCambio. No puede superar el saldo. Para emitir desde un banco, usá chequeFormato (fisico o echeq), chequeNumero y chequeFechaPago. Para endosar desde una cartera, indicá chequeId y el importe completo en la misma moneda del egreso. Devuelve ok.",
   tipo: "escritura",
   usaIa: false,
   entrada: z
@@ -74,6 +75,8 @@ export const registrarPagoDeEgreso = definirOperacion({
       fecha: z.string().max(10).optional(),
       importe: NUMERO.optional(),
       cuentaId: ID.optional(),
+      tipoDeCambio: z.string().max(40).optional(),
+      fuenteDelCambio: z.string().max(LARGO_DE_FUENTE).optional(),
       chequeId: ID.optional(),
       chequeFormato: z.enum(["fisico", "echeq"]).optional(),
       chequeNumero: z.string().max(40).optional(),

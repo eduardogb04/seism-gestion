@@ -14,6 +14,7 @@ import type { Escrito } from "../../casos-uso/abm/definicion.ts";
 import type { ArchivoSubido } from "../../casos-uso/documentos/documentos.ts";
 import { actorDeSesion } from "../../casos-uso/sesion/acceso.ts";
 import { codigoDeError } from "../../casos-uso/sesion/errores.ts";
+import { log } from "../../infraestructura/log.ts";
 import {
   ejecutarOperacion,
   type ResultadoDeOperacion,
@@ -134,6 +135,19 @@ export function soloCamposDe(
     if (valor !== undefined) {
       campos[clave] = valor;
     }
+  }
+  // Un campo completo que la operación no conoce se perdería callado: queda en el
+  // log por su nombre, nunca con su valor. Los de Next empiezan con «$»
+  // y las filas (`retencion.0.tipo`) las arma cada acción.
+  const descartados = Object.keys(escrito).filter(
+    (clave) =>
+      !(clave in esquema.shape) &&
+      !clave.startsWith("$") &&
+      !clave.includes(".") &&
+      escrito[clave] !== "",
+  );
+  if (descartados.length > 0) {
+    log.warn({ descartados }, "campos del formulario que la operación no toma");
   }
   return campos;
 }

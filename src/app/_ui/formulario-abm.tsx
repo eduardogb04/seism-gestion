@@ -153,6 +153,7 @@ function Control({
       return (
         <CampoCambio
           {...comunes}
+          error={comunes.error ?? estado.errores[nombreDeFuente(nombre)]}
           nombreFuente={nombreDeFuente(nombre)}
           fuenteInicial={estado.escrito[nombreDeFuente(nombre)] ?? ""}
         />
@@ -303,6 +304,8 @@ export function FormularioAbm({
   const formulario = useRef<HTMLFormElement>(null);
   const enviandoAhora = useRef(false);
   const primero = useRef(inicial);
+  // Un rechazo que ningún control muestra (un campo oculto): nunca en silencio.
+  const [sinLugar, setSinLugar] = useState(false);
 
   // Rechazado por el servidor: el foco al primer campo inválido o al error general.
   useEffect(() => {
@@ -317,11 +320,25 @@ export function FormularioAbm({
       return;
     }
     const raiz = formulario.current;
+    setSinLugar(
+      Object.keys(estado.errores).length > 0 &&
+        !raiz?.querySelector(
+          '[aria-invalid="true"], [data-error-de-campo], [role="alert"]:not([data-sin-lugar])',
+        ),
+    );
     const objetivo =
       raiz?.querySelector<HTMLElement>('[aria-invalid="true"]') ??
       raiz?.querySelector<HTMLElement>('[role="alert"]');
     objetivo?.focus();
   }, [estado, variante]);
+
+  useEffect(() => {
+    if (sinLugar) {
+      formulario.current
+        ?.querySelector<HTMLElement>("[data-sin-lugar]")
+        ?.focus();
+    }
+  }, [sinLugar]);
 
   useEffect(() => {
     enviandoAhora.current = enviando;
@@ -395,6 +412,17 @@ export function FormularioAbm({
           {estado.errores._}
         </p>
       )}
+      {sinLugar ? (
+        <p
+          role="alert"
+          data-sin-lugar
+          tabIndex={-1}
+          className="m-0 text-sm text-peligro"
+        >
+          No se guardó: el sistema rechazó un dato que no se ve en esta
+          pantalla. Lo que escribiste sigue acá; avisá con «Reportar».
+        </p>
+      ) : null}
       <EscritoEnVivo value={vivo}>
         <ErroresEnVivo value={estado.errores}>
           <div className="flex flex-col gap-4">

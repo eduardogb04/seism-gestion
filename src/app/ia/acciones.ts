@@ -2,7 +2,7 @@
 
 /**
  * Las acciones de lectura de documentos con IA (A1). Reciben lo que armó el
- * navegador (imágenes JPEG de hasta dos páginas y, si lo encontró, el texto
+ * navegador (imágenes JPEG de hasta cuatro páginas y, si lo encontró, el texto
  * del QR) y devuelven los datos para completar el formulario. **No guardan
  * nada**: la persona revisa y guarda con el botón de siempre. El nombre del
  * archivo no llega acá ni al modelo. Aparte, `pedirSubidaDelLector` da el

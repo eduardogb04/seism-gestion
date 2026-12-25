@@ -8,9 +8,8 @@
  * - Prefijo por módulo (`PREFIJOS`) y cuatro dígitos. El próximo número de un
  *   prefijo es el siguiente al más alto que exista.
  * - **Un código nunca se reutiliza**: una entrada no se borra ni cambia de
- *   tipo. El catálogo entero es un golden file
- *   (`tests/extraccion/golden/catalogo-errores.json`) y el test que lo compara
- *   rechaza borrar una entrada o cambiarle el tipo, aun regenerando.
+ *   tipo. Lo cuida `tests/dominio/catalogo-errores.test.ts`, con la lista
+ *   versionada de códigos.
  * - `descripcion` es lo que ve la persona en pantalla; `queHacer`, lo que
  *   tiene que hacer ella o quien lo mire en el log.
  *

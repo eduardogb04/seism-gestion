@@ -183,6 +183,10 @@ export type ArgumentosDeEgreso = {
   readonly adjuntoId: string;
   readonly servicio: string | null;
   readonly gastosGenerales: boolean;
+  /** El CUIT que escribió la persona porque no se leyó en el comprobante. */
+  readonly cuitProveedor: string | null;
+  /** Registrarlo sin proveedor: la persona no tiene el CUIT. */
+  readonly sinProveedor: boolean;
 };
 
 /** Todo lo que el asistente puede pedirle al sistema, siempre con la persona que habla. */

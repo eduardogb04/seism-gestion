@@ -488,6 +488,8 @@ export function crearAsistente(
         adjuntoId: p.data.adjunto_id,
         servicio: p.data.servicio,
         gastosGenerales: p.data.gastos_generales,
+        cuitProveedor: p.data.cuit_proveedor,
+        sinProveedor: p.data.sin_proveedor,
       });
     }
     if (!preparacion.ok) {

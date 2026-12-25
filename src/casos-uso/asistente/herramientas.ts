@@ -55,6 +55,17 @@ export const ESQUEMAS = {
         .boolean()
         .nullish()
         .transform((valor) => valor ?? false),
+      // Lo escribe la persona cuando en el comprobante no se pudo leer.
+      cuit_proveedor: z
+        .string()
+        .trim()
+        .max(20)
+        .nullish()
+        .transform((valor) => valor || null),
+      sin_proveedor: z
+        .boolean()
+        .nullish()
+        .transform((valor) => valor ?? false),
     })
     .strict()
     .refine(
@@ -185,7 +196,7 @@ export const DEFINICIONES: readonly DefinicionDeHerramienta[] = [
   {
     nombre: "registrar_egreso_desde_adjunto",
     descripcion:
-      "PROPONE registrar un egreso leyendo el comprobante que la persona adjuntó al chat (la persona confirma). Pasá el adjunto_id que figura en su mensaje y, o bien el servicio, o bien gastos_generales=true. Si el proveedor del comprobante no está cargado, la misma propuesta lo da de alta (marcado para revisar): no hace falta otra herramienta.",
+      "PROPONE registrar un egreso leyendo el comprobante que la persona adjuntó al chat (la persona confirma). Pasá el adjunto_id que figura en su mensaje y, o bien el servicio, o bien gastos_generales=true. Si el proveedor del comprobante no está cargado, la misma propuesta lo da de alta (marcado para revisar): no hace falta otra herramienta. Si responde que no pudo leer el CUIT, pedíselo a la persona y volvé a llamar con cuit_proveedor tal como lo escriba (nunca lo inventes ni lo completes vos), o con sin_proveedor=true si no lo tiene.",
     parametros: objeto(
       {
         adjunto_id: { type: "string" },
@@ -196,6 +207,16 @@ export const DEFINICIONES: readonly DefinicionDeHerramienta[] = [
         gastos_generales: {
           type: "boolean",
           description: "true si es un gasto general, sin servicio.",
+        },
+        cuit_proveedor: {
+          type: "string",
+          description:
+            "Solo el CUIT del proveedor que escribió la persona en el chat.",
+        },
+        sin_proveedor: {
+          type: "boolean",
+          description:
+            "true si la persona pide registrarlo sin proveedor porque no tiene el CUIT.",
         },
       },
       ["adjunto_id"],

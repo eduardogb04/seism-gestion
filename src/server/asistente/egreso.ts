@@ -9,7 +9,10 @@
 import { MARCADA } from "../../casos-uso/abm/definicion.ts";
 import { EGRESOS } from "../../casos-uso/abm/egresos.ts";
 import { PROVEEDORES } from "../../casos-uso/abm/proveedores.ts";
-import { normalizarCuit } from "../../dominio/compartido/cuit.ts";
+import {
+  formatearCuit,
+  normalizarCuit,
+} from "../../dominio/compartido/cuit.ts";
 import { identificadorDesde } from "../../dominio/compartido/identificador.ts";
 import { armado } from "../../infraestructura/arranque/armado.ts";
 import type {
@@ -116,21 +119,39 @@ export async function prepararEgresoDeAdjunto(
     observaciones: "Cargado con el asistente a partir de un archivo adjunto.",
   };
   // Un proveedor que no está cargado se propone dar de alta en la misma
-  // confirmación, marcado «Para revisar» (pedido de Eduardo, 02/12). Solo con
-  // razón social y un CUIT válido; si no, el egreso va sin proveedor.
+  // confirmación, marcado «Para revisar» (pedido de Eduardo, 02/12). Si no se
+  // leyó su CUIT, se le pide a la persona antes de proponer (25/12).
   const leido = lectura.proveedor;
-  const cuitNuevo =
-    leido !== null && leido.id === null && leido.cuit !== null
-      ? normalizarCuit(leido.cuit)
-      : null;
-  const proveedorNuevo =
+  const porCrear =
     leido !== null &&
     leido.id === null &&
-    cuitNuevo !== null &&
     leido.razonSocial !== null &&
-    PROVEEDORES.rolesQueEscriben.some((rol) => rol === persona.rol)
+    !argumentos.sinProveedor &&
+    PROVEEDORES.rolesQueEscriben.some((rol) => rol === persona.rol);
+  const cuitNuevo = porCrear
+    ? normalizarCuit(argumentos.cuitProveedor ?? leido.cuit ?? "")
+    : null;
+  if (porCrear && cuitNuevo === null) {
+    return {
+      ok: false,
+      motivo:
+        argumentos.cuitProveedor === null
+          ? `No pude leer el CUIT de «${leido.razonSocial}», que no está cargado como proveedor. Pedíselo a la persona para darlo de alta; si no lo tiene, registralo sin proveedor.`
+          : `El CUIT «${argumentos.cuitProveedor}» no es válido (no coincide el dígito verificador). Pedile a la persona que lo revise.`,
+    };
+  }
+  // Con el CUIT escrito a mano puede aparecer uno que ya estaba cargado.
+  const yaCargado =
+    cuitNuevo === null
+      ? null
+      : await prisma.proveedor.findFirst({
+          where: { cuit: cuitNuevo, eliminadoEn: null },
+          select: { razonSocial: true },
+        });
+  const proveedorNuevo =
+    porCrear && cuitNuevo !== null
       ? {
-          razonSocial: leido.razonSocial,
+          razonSocial: leido.razonSocial ?? "",
           cuit: cuitNuevo,
           condicionIva: leido.condicionIva ?? "",
         }
@@ -150,11 +171,13 @@ export async function prepararEgresoDeAdjunto(
         servicio === null
           ? `Gasto general · ${centro.nombre}`
           : `${servicio.codigo} · ${servicio.titulo}`,
-        proveedorNuevo !== null
-          ? `Proveedor nuevo: «${proveedorNuevo.razonSocial}» (CUIT ${leido?.cuit ?? proveedorNuevo.cuit}). Se da de alta marcado «Para revisar».`
-          : lectura.proveedor === null
-            ? "Proveedor sin leer"
-            : `Proveedor: ${lectura.proveedor.razonSocial ?? lectura.proveedor.cuit ?? "sin leer"}${lectura.proveedor.id === null ? " (no está cargado: el egreso va sin proveedor)" : ""}`,
+        yaCargado !== null
+          ? `Proveedor: ${yaCargado.razonSocial}`
+          : proveedorNuevo !== null
+            ? `Proveedor nuevo: «${proveedorNuevo.razonSocial}» (CUIT ${formatearCuit(proveedorNuevo.cuit)}). Se da de alta marcado «Para revisar».`
+            : lectura.proveedor === null
+              ? "Proveedor sin leer"
+              : `Proveedor: ${lectura.proveedor.razonSocial ?? lectura.proveedor.cuit ?? "sin leer"}${lectura.proveedor.id === null ? " (no está cargado: el egreso va sin proveedor)" : ""}`,
         ...avisos.map((aviso) => `Aviso: ${aviso}`),
         `Se adjunta el archivo original. Costo de la lectura: USD ${lectura.costoUsd}.`,
       ],
